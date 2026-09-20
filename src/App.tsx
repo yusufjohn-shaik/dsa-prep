@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { 
   WEEK_1_MISSION, 
   WEEK_1_DAYS 
 } from './data/week1Schedule';
-import { Task, DaySchedule } from './types';
+import { Task } from './types';
 import { 
   checkSupabaseConnection, 
   fetchTasksFromStorage, 
@@ -21,17 +21,12 @@ import { SupabaseSetupModal } from './components/SupabaseSetupModal';
 import { 
   Sparkles, 
   Flame, 
-  Target, 
   AlertTriangle, 
-  Calendar, 
   Filter, 
-  CheckCircle2, 
-  Code2, 
-  Layers, 
-  BookOpen, 
   Laptop, 
   Briefcase 
 } from 'lucide-react';
+
 
 export function App() {
   // Flatten initial tasks

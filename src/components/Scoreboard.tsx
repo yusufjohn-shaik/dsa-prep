@@ -1,5 +1,6 @@
 import React from 'react';
-import { Target, CheckCircle2, Trophy, Flame, Code, BookOpen, Laptop, Briefcase, GitCommit } from 'lucide-react';
+import { Trophy, Flame, Code, BookOpen, Laptop, Briefcase, GitCommit } from 'lucide-react';
+
 import { Task } from '../types';
 
 interface ScoreboardProps {

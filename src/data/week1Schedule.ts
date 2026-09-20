@@ -1,4 +1,4 @@
-import { DaySchedule } from '../types';
+import { DaySchedule, WeeklyScoreboard } from '../types';
 
 export const WEEK_1_MISSION = {
   title: "Week 1: Linked List → Mastered",

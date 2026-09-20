@@ -1,5 +1,6 @@
 import React from 'react';
-import { X, ShieldAlert, Cpu, Code2, Database, Network, Binary, Layers, Terminal } from 'lucide-react';
+import { X, ShieldAlert, Cpu, Code2, Binary, Terminal } from 'lucide-react';
+
 
 interface PipelineModalProps {
   isOpen: boolean;

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { X, Copy, Check, ExternalLink, Database, Sparkles, RefreshCw } from 'lucide-react';
-import { checkSupabaseConnection, SupabaseStatus } from '../lib/supabase';
+import { X, Copy, Check, ExternalLink, Database, RefreshCw } from 'lucide-react';
+import { SupabaseStatus } from '../lib/supabase';
+
 
 interface SupabaseSetupModalProps {
   isOpen: boolean;

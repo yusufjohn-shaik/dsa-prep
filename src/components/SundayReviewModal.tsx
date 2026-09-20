@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { X, CheckCircle, Save, Sparkles, BookOpen } from 'lucide-react';
+import { X, CheckCircle, Save, BookOpen } from 'lucide-react';
+
 import { WeeklyReflection } from '../types';
 import { fetchReflection, saveReflection } from '../lib/supabase';
 

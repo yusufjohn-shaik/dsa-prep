@@ -3,13 +3,11 @@ import {
   Terminal, 
   Timer, 
   Database, 
-  Sparkles, 
   BookOpen, 
-  Flame, 
-  GitBranch, 
-  ExternalLink 
+  GitBranch 
 } from 'lucide-react';
 import { SupabaseStatus } from '../lib/supabase';
+
 
 interface HeaderProps {
   onOpenPipeline: () => void;

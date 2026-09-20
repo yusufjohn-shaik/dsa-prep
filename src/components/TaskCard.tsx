@@ -4,15 +4,14 @@ import {
   Circle, 
   ExternalLink, 
   FileText, 
-  Sparkles, 
   ChevronDown, 
   ChevronUp, 
   Clock, 
-  AlertCircle,
-  HelpCircle,
-  Code,
+  HelpCircle, 
+  Code, 
   Flame
 } from 'lucide-react';
+
 import confetti from 'canvas-confetti';
 import { Task, SessionType } from '../types';
 

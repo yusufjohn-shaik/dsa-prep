@@ -1,4 +1,6 @@
+import React from 'react';
 import { Skull, CheckCircle2 } from 'lucide-react';
+import { DaySchedule, Task } from '../types';
 
 interface DaySelectorProps {
   days: DaySchedule[];

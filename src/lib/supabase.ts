@@ -51,7 +51,12 @@ export async function fetchTasksFromStorage(initialTasks: Task[], weekNumber: nu
       const parsed = JSON.parse(localSaved);
       baseTasks = initialTasks.map(t => {
         const found = parsed[t.id];
-        return found ? { ...t, isCompleted: found.isCompleted, notes: found.notes || '' } : t;
+        return found ? { 
+          ...t, 
+          isCompleted: found.isCompleted, 
+          notes: found.notes || '',
+          isAlreadySolved: found.isAlreadySolved !== undefined ? found.isAlreadySolved : t.isAlreadySolved
+        } : t;
       });
     } catch (e) {
       console.error('Error parsing localStorage tasks', e);
@@ -106,7 +111,11 @@ export async function updateTaskInStorage(task: Task, weekNumber: number = 1): P
   try {
     const localSaved = localStorage.getItem(storageKey);
     const parsed = localSaved ? JSON.parse(localSaved) : {};
-    parsed[task.id] = { isCompleted: task.isCompleted, notes: task.notes || '' };
+    parsed[task.id] = { 
+      isCompleted: task.isCompleted, 
+      notes: task.notes || '',
+      isAlreadySolved: task.isAlreadySolved
+    };
     localStorage.setItem(storageKey, JSON.stringify(parsed));
   } catch (e) {
     console.error('Failed to write to local storage', e);

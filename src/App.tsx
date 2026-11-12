@@ -40,7 +40,7 @@ export function App() {
   const initialAllTasks: Task[] = currentDays.flatMap((d) => d.tasks);
   const [tasks, setTasks] = useState<Task[]>(initialAllTasks);
   const [selectedDay, setSelectedDay] = useState<string>('Monday');
-  const [filterType, setFilterType] = useState<'all' | 'leetcode' | 'incomplete'>('all');
+  const [filterType, setFilterType] = useState<'all' | 'leetcode' | 'incomplete' | 'new_only'>('all');
   
   // Modals & Widgets
   const [isPipelineOpen, setIsPipelineOpen] = useState(false);
@@ -96,6 +96,20 @@ export function App() {
       const next = prev.map((t) => {
         if (t.id === taskId) {
           const updated = { ...t, notes };
+          updateTaskInStorage(updated, selectedWeek);
+          return updated;
+        }
+        return t;
+      });
+      return next;
+    });
+  };
+
+  const handleToggleAlreadySolved = (taskId: string) => {
+    setTasks((prev) => {
+      const next = prev.map((t) => {
+        if (t.id === taskId) {
+          const updated = { ...t, isAlreadySolved: !t.isAlreadySolved };
           updateTaskInStorage(updated, selectedWeek);
           return updated;
         }
@@ -216,6 +230,17 @@ export function App() {
               >
                 Incomplete Only
               </button>
+              <button
+                onClick={() => setFilterType('new_only')}
+                className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+                  filterType === 'new_only'
+                    ? 'bg-amber-600 text-white font-semibold'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                title="Show only problems not yet credited on LeetCode"
+              >
+                New Only (+1 Count)
+              </button>
             </div>
           </div>
 
@@ -236,6 +261,8 @@ export function App() {
               dayTasks = dayTasks.filter((t) => t.leetcodeNum);
             } else if (filterType === 'incomplete') {
               dayTasks = dayTasks.filter((t) => !t.isCompleted);
+            } else if (filterType === 'new_only') {
+              dayTasks = dayTasks.filter((t) => t.leetcodeNum && !t.isAlreadySolved);
             }
 
             const isTestDay = daySchedule.day === 'Saturday';
@@ -300,6 +327,7 @@ export function App() {
                         task={task}
                         onToggle={handleToggleTask}
                         onSaveNotes={handleSaveNotes}
+                        onToggleAlreadySolved={handleToggleAlreadySolved}
                       />
                     ))}
                   </div>

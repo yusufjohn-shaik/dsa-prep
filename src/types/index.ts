@@ -25,6 +25,7 @@ export interface Task {
   specialBadge?: string;
   reflectionPrompt?: string;
   isMemoryRecall?: boolean;
+  isAlreadySolved?: boolean;
 }
 
 export interface DaySchedule {

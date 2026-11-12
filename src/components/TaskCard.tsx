@@ -9,7 +9,8 @@ import {
   Clock, 
   HelpCircle, 
   Code, 
-  Flame
+  Flame,
+  BookmarkCheck
 } from 'lucide-react';
 
 import confetti from 'canvas-confetti';
@@ -19,6 +20,7 @@ interface TaskCardProps {
   task: Task;
   onToggle: (taskId: string) => void;
   onSaveNotes: (taskId: string, notes: string) => void;
+  onToggleAlreadySolved?: (taskId: string) => void;
 }
 
 const SESSION_LABELS: Record<SessionType, { label: string; bg: string; text: string; border: string }> = {
@@ -38,7 +40,12 @@ const DIFFICULTY_COLORS = {
   Hard: 'bg-rose-500/20 text-rose-400 border-rose-500/30',
 };
 
-export const TaskCard: React.FC<TaskCardProps> = ({ task, onToggle, onSaveNotes }) => {
+export const TaskCard: React.FC<TaskCardProps> = ({ 
+  task, 
+  onToggle, 
+  onSaveNotes, 
+  onToggleAlreadySolved 
+}) => {
   const [showNotes, setShowNotes] = useState(false);
   const [notesText, setNotesText] = useState(task.notes || '');
 
@@ -99,6 +106,14 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onToggle, onSaveNotes 
               </span>
             )}
 
+            {/* Already Solved on LC Badge */}
+            {task.isAlreadySolved && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1">
+                <BookmarkCheck className="w-3 h-3 text-amber-400" />
+                Solved on LC • Revision
+              </span>
+            )}
+
             {/* Special Badge (e.g. Composite Boss Problem) */}
             {task.specialBadge && (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center gap-1">
@@ -137,6 +152,14 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onToggle, onSaveNotes 
             </p>
           )}
 
+          {/* Already Solved Note */}
+          {task.isAlreadySolved && (
+            <div className="mt-2.5 text-[11px] text-amber-300/90 bg-amber-950/30 border border-amber-500/25 rounded-lg px-2.5 py-1.5 flex items-center gap-2">
+              <BookmarkCheck className="w-4 h-4 text-amber-400 flex-shrink-0" />
+              <span>Already in your LeetCode solved count! Great for quick revision, or prioritize fresh problems to boost your 500 count.</span>
+            </div>
+          )}
+
           {/* Deep Understanding / Reflection Prompt */}
           {task.reflectionPrompt && (
             <div className="mt-2.5 p-3 rounded-lg bg-indigo-950/30 border border-indigo-500/30 text-xs text-indigo-200 flex items-start gap-2">
@@ -148,7 +171,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onToggle, onSaveNotes 
             </div>
           )}
 
-          {/* LeetCode link & Notes Toggle */}
+          {/* LeetCode link & Notes Toggle & Solved Toggle */}
           <div className="mt-3 flex flex-wrap items-center gap-3 pt-2 border-t border-slate-800/60">
             {task.leetcodeUrl && (
               <a
@@ -161,6 +184,21 @@ export const TaskCard: React.FC<TaskCardProps> = ({ task, onToggle, onSaveNotes 
                 Solve on LeetCode
                 <ExternalLink className="w-3 h-3 text-slate-400" />
               </a>
+            )}
+
+            {task.leetcodeUrl && onToggleAlreadySolved && (
+              <button
+                onClick={() => onToggleAlreadySolved(task.id)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors ${
+                  task.isAlreadySolved
+                    ? 'text-amber-300 bg-amber-500/15 border border-amber-500/30 hover:bg-amber-500/25'
+                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800 border border-slate-700/60'
+                }`}
+                title={task.isAlreadySolved ? 'Click to unmark' : 'Click to tag as already solved on LC'}
+              >
+                <BookmarkCheck className={`w-3.5 h-3.5 ${task.isAlreadySolved ? 'text-amber-400' : 'text-slate-400'}`} />
+                {task.isAlreadySolved ? 'Tagged: Solved' : 'Tag as Solved on LC'}
+              </button>
             )}
 
             <button

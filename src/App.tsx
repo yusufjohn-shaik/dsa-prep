@@ -3,6 +3,10 @@ import {
   WEEK_1_MISSION, 
   WEEK_1_DAYS 
 } from './data/week1Schedule';
+import { 
+  WEEK_2_MISSION, 
+  WEEK_2_DAYS 
+} from './data/week2Schedule';
 import { Task } from './types';
 import { 
   checkSupabaseConnection, 
@@ -29,9 +33,11 @@ import {
 
 
 export function App() {
-  // Flatten initial tasks
-  const initialAllTasks: Task[] = WEEK_1_DAYS.flatMap((d) => d.tasks);
+  const [selectedWeek, setSelectedWeek] = useState<number>(2);
+  const currentDays = selectedWeek === 2 ? WEEK_2_DAYS : WEEK_1_DAYS;
+  const currentMission = selectedWeek === 2 ? WEEK_2_MISSION : WEEK_1_MISSION;
 
+  const initialAllTasks: Task[] = currentDays.flatMap((d) => d.tasks);
   const [tasks, setTasks] = useState<Task[]>(initialAllTasks);
   const [selectedDay, setSelectedDay] = useState<string>('Monday');
   const [filterType, setFilterType] = useState<'all' | 'leetcode' | 'incomplete'>('all');
@@ -48,10 +54,10 @@ export function App() {
     hasTable: false,
   });
 
-  // Load tasks on mount
+  // Load tasks on mount or week change
   useEffect(() => {
-    // Initial fetch from storage / Supabase
-    fetchTasksFromStorage(initialAllTasks).then((loaded) => {
+    const weekTasks: Task[] = currentDays.flatMap((d) => d.tasks);
+    fetchTasksFromStorage(weekTasks, selectedWeek).then((loaded) => {
       setTasks(loaded);
     });
 
@@ -61,10 +67,10 @@ export function App() {
     // Auto-select today if applicable
     const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     const currentDayName = daysOfWeek[new Date().getDay()];
-    if (WEEK_1_DAYS.some((d) => d.day === currentDayName)) {
+    if (currentDays.some((d) => d.day === currentDayName)) {
       setSelectedDay(currentDayName);
     }
-  }, []);
+  }, [selectedWeek]);
 
   const refreshSupabaseStatus = async () => {
     const status = await checkSupabaseConnection();
@@ -76,7 +82,7 @@ export function App() {
       const next = prev.map((t) => {
         if (t.id === taskId) {
           const updated = { ...t, isCompleted: !t.isCompleted };
-          updateTaskInStorage(updated);
+          updateTaskInStorage(updated, selectedWeek);
           return updated;
         }
         return t;
@@ -90,7 +96,7 @@ export function App() {
       const next = prev.map((t) => {
         if (t.id === taskId) {
           const updated = { ...t, notes };
-          updateTaskInStorage(updated);
+          updateTaskInStorage(updated, selectedWeek);
           return updated;
         }
         return t;
@@ -101,8 +107,8 @@ export function App() {
 
   // Filter tasks to display
   const daysToRender = selectedDay === 'ALL'
-    ? WEEK_1_DAYS
-    : WEEK_1_DAYS.filter((d) => d.day === selectedDay);
+    ? currentDays
+    : currentDays.filter((d) => d.day === selectedDay);
 
   return (
     <div className="min-h-screen bg-[#090d16] text-slate-100 flex flex-col selection:bg-indigo-500 selection:text-white">
@@ -113,6 +119,8 @@ export function App() {
         onOpenSundayReview={() => setIsSundayReviewOpen(true)}
         onOpenSupabaseSetup={() => setIsSupabaseSetupOpen(true)}
         supabaseStatus={supabaseStatus}
+        selectedWeek={selectedWeek}
+        onSelectWeek={setSelectedWeek}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-8 py-6 sm:py-8">
@@ -121,21 +129,21 @@ export function App() {
           <div className="relative z-10">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 mb-3">
               <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Week 1 Mission</span>
+              <span>Week {selectedWeek} Mission</span>
             </div>
 
             <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-              {WEEK_1_MISSION.title}
+              {currentMission.title}
             </h2>
 
             <p className="mt-2 text-sm sm:text-base text-slate-300 max-w-3xl leading-relaxed">
               <strong className="text-indigo-400">Goal: </strong>
-              {WEEK_1_MISSION.goal}
+              {currentMission.goal}
             </p>
 
             {/* Daily System Breakdown Badges */}
             <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {WEEK_1_MISSION.dailyBreakdown.map((item, idx) => (
+              {currentMission.dailyBreakdown.map((item, idx) => (
                 <div
                   key={idx}
                   className="p-3 rounded-xl bg-slate-950/70 border border-slate-800/80 flex flex-col justify-between"
@@ -155,7 +163,7 @@ export function App() {
               <Flame className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
               <div>
                 <strong className="text-indigo-300">DSA Rule: </strong>
-                {WEEK_1_MISSION.dsaRule}
+                {currentMission.dsaRule}
               </div>
             </div>
           </div>
@@ -166,7 +174,7 @@ export function App() {
 
         {/* Day Selector & Tabs */}
         <DaySelector
-          days={WEEK_1_DAYS}
+          days={currentDays}
           selectedDay={selectedDay}
           onSelectDay={setSelectedDay}
           tasks={tasks}

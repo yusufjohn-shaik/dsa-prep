@@ -41,8 +41,9 @@ export async function checkSupabaseConnection(): Promise<SupabaseStatus> {
 /**
  * Load tasks from Supabase, falling back to LocalStorage
  */
-export async function fetchTasksFromStorage(initialTasks: Task[]): Promise<Task[]> {
-  const localSaved = localStorage.getItem(LOCAL_STORAGE_TASKS_KEY);
+export async function fetchTasksFromStorage(initialTasks: Task[], weekNumber: number = 1): Promise<Task[]> {
+  const storageKey = `dsa_prep_tasks_week_${weekNumber}`;
+  const localSaved = localStorage.getItem(storageKey);
   let baseTasks = initialTasks;
 
   if (localSaved) {
@@ -61,7 +62,7 @@ export async function fetchTasksFromStorage(initialTasks: Task[]): Promise<Task[
     const { data, error } = await supabase
       .from('tasks')
       .select('*')
-      .eq('week_number', 1);
+      .eq('week_number', weekNumber);
 
     if (!error && data && data.length > 0) {
       const dbMap = new Map<string, { is_completed: boolean; notes: string }>(
@@ -85,7 +86,7 @@ export async function fetchTasksFromStorage(initialTasks: Task[]): Promise<Task[
       merged.forEach(t => {
         saveObj[t.id] = { isCompleted: t.isCompleted, notes: t.notes };
       });
-      localStorage.setItem(LOCAL_STORAGE_TASKS_KEY, JSON.stringify(saveObj));
+      localStorage.setItem(storageKey, JSON.stringify(saveObj));
 
       return merged;
     }
@@ -99,13 +100,14 @@ export async function fetchTasksFromStorage(initialTasks: Task[]): Promise<Task[
 /**
  * Upsert task state in both Supabase and LocalStorage
  */
-export async function updateTaskInStorage(task: Task): Promise<void> {
+export async function updateTaskInStorage(task: Task, weekNumber: number = 1): Promise<void> {
+  const storageKey = `dsa_prep_tasks_week_${weekNumber}`;
   // Always update local storage first for snappy UI
   try {
-    const localSaved = localStorage.getItem(LOCAL_STORAGE_TASKS_KEY);
+    const localSaved = localStorage.getItem(storageKey);
     const parsed = localSaved ? JSON.parse(localSaved) : {};
     parsed[task.id] = { isCompleted: task.isCompleted, notes: task.notes || '' };
-    localStorage.setItem(LOCAL_STORAGE_TASKS_KEY, JSON.stringify(parsed));
+    localStorage.setItem(storageKey, JSON.stringify(parsed));
   } catch (e) {
     console.error('Failed to write to local storage', e);
   }
@@ -115,7 +117,7 @@ export async function updateTaskInStorage(task: Task): Promise<void> {
     const { error } = await supabase.from('tasks').upsert(
       {
         id: task.id,
-        week_number: 1,
+        week_number: weekNumber,
         day: task.day,
         session_type: task.sessionType,
         title: task.title,

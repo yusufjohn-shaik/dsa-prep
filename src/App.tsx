@@ -340,7 +340,7 @@ export function App() {
           "Stop collecting technologies. Your next level comes from depth: DSA + CS fundamentals + Web/backend + serious projects."
         </p>
         <p className="mt-2 text-slate-400">
-          Built for <strong className="text-white">Shaik Yusuf John</strong> • Week 1: Linked List Mastery
+          Built by <strong className="text-white">Shaik Yusuf John</strong> • Week 1: Linked List Mastery
         </p>
       </footer>
     </div>

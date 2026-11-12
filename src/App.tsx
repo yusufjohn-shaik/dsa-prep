@@ -7,7 +7,10 @@ import {
   WEEK_2_MISSION, 
   WEEK_2_DAYS 
 } from './data/week2Schedule';
+import solvedList from './data/solved.json';
 import { Task } from './types';
+
+const SOLVED_PROBLEM_IDS = new Set<number>(solvedList.map((q) => q.id));
 import { 
   checkSupabaseConnection, 
   fetchTasksFromStorage, 
@@ -56,9 +59,19 @@ export function App() {
 
   // Load tasks on mount or week change
   useEffect(() => {
-    const weekTasks: Task[] = currentDays.flatMap((d) => d.tasks);
+    const weekTasks: Task[] = currentDays.flatMap((d) => d.tasks).map((t) => ({
+      ...t,
+      isAlreadySolved: t.isAlreadySolved || (t.leetcodeNum ? SOLVED_PROBLEM_IDS.has(t.leetcodeNum) : false)
+    }));
+    
     fetchTasksFromStorage(weekTasks, selectedWeek).then((loaded) => {
-      setTasks(loaded);
+      const synced = loaded.map((t) => ({
+        ...t,
+        isAlreadySolved: t.isAlreadySolved !== undefined
+          ? t.isAlreadySolved
+          : (t.leetcodeNum ? SOLVED_PROBLEM_IDS.has(t.leetcodeNum) : false)
+      }));
+      setTasks(synced);
     });
 
     // Check Supabase connection

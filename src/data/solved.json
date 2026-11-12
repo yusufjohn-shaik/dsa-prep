@@ -1,0 +1,1556 @@
+[
+  {
+    "id": 4070,
+    "title": "Minimum Rotations to Dial a Number I",
+    "slug": "minimum-rotations-to-dial-a-number-i",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3986,
+    "title": "Number of Elapsed Seconds Between Two Times",
+    "slug": "number-of-elapsed-seconds-between-two-times",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3982,
+    "title": "Sum of Integers with Maximum Digit Range",
+    "slug": "sum-of-integers-with-maximum-digit-range",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3987,
+    "title": "Minimum Total Cost to Process All Elements",
+    "slug": "minimum-total-cost-to-process-all-elements",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3963,
+    "title": "Create Grid With Exactly One Path",
+    "slug": "create-grid-with-exactly-one-path",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3954,
+    "title": "Sum of Compatible Numbers in Range I",
+    "slug": "sum-of-compatible-numbers-in-range-i",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3936,
+    "title": "Minimum Swaps to Move Zeros to End",
+    "slug": "minimum-swaps-to-move-zeros-to-end",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3941,
+    "title": "Password Strength",
+    "slug": "password-strength",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3940,
+    "title": "Limit Occurrences in Sorted Array",
+    "slug": "limit-occurrences-in-sorted-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3950,
+    "title": "Exactly One Consecutive Set Bits Pair",
+    "slug": "exactly-one-consecutive-set-bits-pair",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3951,
+    "title": "Minimum Energy to Maintain Brightness",
+    "slug": "minimum-energy-to-maintain-brightness",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3931,
+    "title": "Check Adjacent Digit Differences",
+    "slug": "check-adjacent-digit-differences",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3937,
+    "title": "Minimum Operations to Make Array Modulo Alternating I",
+    "slug": "minimum-operations-to-make-array-modulo-alternating-i",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3925,
+    "title": "Concatenate Array With Reverse",
+    "slug": "concatenate-array-with-reverse",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3918,
+    "title": "Sum of Primes Between Number and Its Reverse",
+    "slug": "sum-of-primes-between-number-and-its-reverse",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3917,
+    "title": "Count Indices With Opposite Parity",
+    "slug": "count-indices-with-opposite-parity",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3909,
+    "title": "Compare Sums of Bitonic Parts",
+    "slug": "compare-sums-of-bitonic-parts",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3912,
+    "title": "Valid Elements in an Array",
+    "slug": "valid-elements-in-an-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3955,
+    "title": "Valid Binary Strings With Cost Limit",
+    "slug": "valid-binary-strings-with-cost-limit",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3908,
+    "title": "Valid Digit Number",
+    "slug": "valid-digit-number",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3904,
+    "title": "Smallest Stable Index II",
+    "slug": "smallest-stable-index-ii",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3903,
+    "title": "Smallest Stable Index I",
+    "slug": "smallest-stable-index-i",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3913,
+    "title": "Sort Vowels by Frequency",
+    "slug": "sort-vowels-by-frequency",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3894,
+    "title": "Traffic Signal Color",
+    "slug": "traffic-signal-color",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3875,
+    "title": "Construct Uniform Parity Array I",
+    "slug": "construct-uniform-parity-array-i",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3871,
+    "title": "Count Commas in Range II",
+    "slug": "count-commas-in-range-ii",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3870,
+    "title": "Count Commas in Range",
+    "slug": "count-commas-in-range",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3838,
+    "title": "Weighted Word Mapping",
+    "slug": "weighted-word-mapping",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3794,
+    "title": "Reverse String Prefix",
+    "slug": "reverse-string-prefix",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3783,
+    "title": "Mirror Distance of an Integer",
+    "slug": "mirror-distance-of-an-integer",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3754,
+    "title": "Concatenate Non-Zero Digits and Multiply by Sum I",
+    "slug": "concatenate-non-zero-digits-and-multiply-by-sum-i",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3736,
+    "title": "Minimum Moves to Equal Array Elements III",
+    "slug": "minimum-moves-to-equal-array-elements-iii",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3731,
+    "title": "Find Missing Elements",
+    "slug": "find-missing-elements",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3760,
+    "title": "Maximum Substrings With Distinct Start",
+    "slug": "maximum-substrings-with-distinct-start",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3718,
+    "title": "Smallest Missing Multiple of K",
+    "slug": "smallest-missing-multiple-of-k",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3701,
+    "title": "Compute Alternating Sum",
+    "slug": "compute-alternating-sum",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3751,
+    "title": "Total Waviness of Numbers in Range I",
+    "slug": "total-waviness-of-numbers-in-range-i",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3668,
+    "title": "Restore Finishing Order",
+    "slug": "restore-finishing-order",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3658,
+    "title": "GCD of Odd and Even Sums",
+    "slug": "gcd-of-odd-and-even-sums",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3666,
+    "title": "Minimum Operations to Equalize Binary String",
+    "slug": "minimum-operations-to-equalize-binary-string",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 3643,
+    "title": "Flip Square Submatrix Vertically",
+    "slug": "flip-square-submatrix-vertically",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3644,
+    "title": "Maximum K to Sort a Permutation",
+    "slug": "maximum-k-to-sort-a-permutation",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3600,
+    "title": "Maximize Spanning Tree Stability with Upgrades",
+    "slug": "maximize-spanning-tree-stability-with-upgrades",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 3567,
+    "title": "Minimum Absolute Difference in Sliding Submatrix",
+    "slug": "minimum-absolute-difference-in-sliding-submatrix",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3541,
+    "title": "Find Most Frequent Vowel and Consonant",
+    "slug": "find-most-frequent-vowel-and-consonant",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3550,
+    "title": "Smallest Index With Digit Sum Equal to Index",
+    "slug": "smallest-index-with-digit-sum-equal-to-index",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3536,
+    "title": "Maximum Product of Two Digits",
+    "slug": "maximum-product-of-two-digits",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3548,
+    "title": "Equal Sum Grid Partition II",
+    "slug": "equal-sum-grid-partition-ii",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 3546,
+    "title": "Equal Sum Grid Partition I",
+    "slug": "equal-sum-grid-partition-i",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3551,
+    "title": "Minimum Swaps to Sort by Digit Sum",
+    "slug": "minimum-swaps-to-sort-by-digit-sum",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3512,
+    "title": "Minimum Operations to Make Array Sum Divisible by K",
+    "slug": "minimum-operations-to-make-array-sum-divisible-by-k",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3516,
+    "title": "Find Closest Person",
+    "slug": "find-closest-person",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3498,
+    "title": "Reverse Degree of a String",
+    "slug": "reverse-degree-of-a-string",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3467,
+    "title": "Transform Array by Parity",
+    "slug": "transform-array-by-parity",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3474,
+    "title": "Lexicographically Smallest Generated String",
+    "slug": "lexicographically-smallest-generated-string",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 3345,
+    "title": "Smallest Divisible Digit Product I",
+    "slug": "smallest-divisible-digit-product-i",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3300,
+    "title": "Minimum Element After Replacement With Digit Sum",
+    "slug": "minimum-element-after-replacement-with-digit-sum",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3285,
+    "title": "Find Indices of Stable Mountains",
+    "slug": "find-indices-of-stable-mountains",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3289,
+    "title": "The Two Sneaky Numbers of Digitville",
+    "slug": "the-two-sneaky-numbers-of-digitville",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3280,
+    "title": "Convert Date to Binary",
+    "slug": "convert-date-to-binary",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3296,
+    "title": "Minimum Number of Seconds to Make Mountain Height Zero",
+    "slug": "minimum-number-of-seconds-to-make-mountain-height-zero",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3212,
+    "title": "Count Submatrices With Equal Frequency of X and Y",
+    "slug": "count-submatrices-with-equal-frequency-of-x-and-y",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3190,
+    "title": "Find Minimum Operations to Make All Elements Divisible by Three",
+    "slug": "find-minimum-operations-to-make-all-elements-divisible-by-three",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3120,
+    "title": "Count the Number of Special Characters I",
+    "slug": "count-the-number-of-special-characters-i",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3130,
+    "title": "Find All Possible Stable Binary Arrays II",
+    "slug": "find-all-possible-stable-binary-arrays-ii",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 3129,
+    "title": "Find All Possible Stable Binary Arrays I",
+    "slug": "find-all-possible-stable-binary-arrays-i",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3110,
+    "title": "Score of a String",
+    "slug": "score-of-a-string",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3105,
+    "title": "Longest Strictly Increasing or Strictly Decreasing Subarray",
+    "slug": "longest-strictly-increasing-or-strictly-decreasing-subarray",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3070,
+    "title": "Count Submatrices with Top-Left Element and Sum Less Than k",
+    "slug": "count-submatrices-with-top-left-element-and-sum-less-than-k",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3065,
+    "title": "Minimum Operations to Exceed Threshold Value I",
+    "slug": "minimum-operations-to-exceed-threshold-value-i",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3024,
+    "title": "Type of Triangle",
+    "slug": "type-of-triangle",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3014,
+    "title": "Minimum Number of Pushes to Type Word I",
+    "slug": "minimum-number-of-pushes-to-type-word-i",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2996,
+    "title": "Smallest Missing Integer Greater Than Sequential Prefix Sum",
+    "slug": "smallest-missing-integer-greater-than-sequential-prefix-sum",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2946,
+    "title": "Matrix Similarity After Cyclic Shifts",
+    "slug": "matrix-similarity-after-cyclic-shifts",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2942,
+    "title": "Find Words Containing Character",
+    "slug": "find-words-containing-character",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2894,
+    "title": "Divisible and Non-divisible Sums Difference",
+    "slug": "divisible-and-non-divisible-sums-difference",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2913,
+    "title": "Subarrays Distinct Element Sum of Squares I",
+    "slug": "subarrays-distinct-element-sum-of-squares-i",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2906,
+    "title": "Construct Product Matrix",
+    "slug": "construct-product-matrix",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 2839,
+    "title": "Check if Strings Can be Made Equal With Operations I",
+    "slug": "check-if-strings-can-be-made-equal-with-operations-i",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2840,
+    "title": "Check if Strings Can be Made Equal With Operations II",
+    "slug": "check-if-strings-can-be-made-equal-with-operations-ii",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 2824,
+    "title": "Count Pairs Whose Sum is Less than Target",
+    "slug": "count-pairs-whose-sum-is-less-than-target",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2784,
+    "title": "Check if Array is Good",
+    "slug": "check-if-array-is-good",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2798,
+    "title": "Number of Employees Who Met the Target",
+    "slug": "number-of-employees-who-met-the-target",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2778,
+    "title": "Sum of Squares of Special Elements ",
+    "slug": "sum-of-squares-of-special-elements",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2703,
+    "title": "Return Length of Arguments Passed",
+    "slug": "return-length-of-arguments-passed",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2769,
+    "title": "Find the Maximum Achievable Number",
+    "slug": "find-the-maximum-achievable-number",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2667,
+    "title": "Create Hello World Function",
+    "slug": "create-hello-world-function",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2652,
+    "title": "Sum Multiples",
+    "slug": "sum-multiples",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2651,
+    "title": "Calculate Delayed Arrival Time",
+    "slug": "calculate-delayed-arrival-time",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2574,
+    "title": "Left and Right Sum Differences",
+    "slug": "left-and-right-sum-differences",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2573,
+    "title": "Find the String with LCP",
+    "slug": "find-the-string-with-lcp",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 2540,
+    "title": "Minimum Common Value",
+    "slug": "minimum-common-value",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2520,
+    "title": "Count the Digits That Divide a Number",
+    "slug": "count-the-digits-that-divide-a-number",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2469,
+    "title": "Convert the Temperature",
+    "slug": "convert-the-temperature",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2427,
+    "title": "Number of Common Factors",
+    "slug": "number-of-common-factors",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2418,
+    "title": "Sort the People",
+    "slug": "sort-the-people",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2413,
+    "title": "Smallest Even Multiple",
+    "slug": "smallest-even-multiple",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2235,
+    "title": "Add Two Integers",
+    "slug": "add-two-integers",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2283,
+    "title": "Check if Number Has Equal Digit Count and Digit Value",
+    "slug": "check-if-number-has-equal-digit-count-and-digit-value",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2267,
+    "title": " Check if There Is a Valid Parentheses String Path",
+    "slug": "check-if-there-is-a-valid-parentheses-string-path",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 2144,
+    "title": "Minimum Cost of Buying Candies With Discount",
+    "slug": "minimum-cost-of-buying-candies-with-discount",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2119,
+    "title": "A Number After a Double Reversal",
+    "slug": "a-number-after-a-double-reversal",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2114,
+    "title": "Maximum Number of Words Found in Sentences",
+    "slug": "maximum-number-of-words-found-in-sentences",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2095,
+    "title": "Delete the Middle Node of a Linked List",
+    "slug": "delete-the-middle-node-of-a-linked-list",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 2089,
+    "title": "Find Target Indices After Sorting Array",
+    "slug": "find-target-indices-after-sorting-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2078,
+    "title": "Two Furthest Houses With Different Colors",
+    "slug": "two-furthest-houses-with-different-colors",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2037,
+    "title": "Minimum Number of Moves to Seat Everyone",
+    "slug": "minimum-number-of-moves-to-seat-everyone",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2011,
+    "title": "Final Value of Variable After Performing Operations",
+    "slug": "final-value-of-variable-after-performing-operations",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1980,
+    "title": "Find Unique Binary String",
+    "slug": "find-unique-binary-string",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1979,
+    "title": "Find Greatest Common Divisor of Array",
+    "slug": "find-greatest-common-divisor-of-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1967,
+    "title": "Number of Strings That Appear as Substrings in Word",
+    "slug": "number-of-strings-that-appear-as-substrings-in-word",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1929,
+    "title": "Concatenation of Array",
+    "slug": "concatenation-of-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1920,
+    "title": "Build Array from Permutation",
+    "slug": "build-array-from-permutation",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1925,
+    "title": "Count Square Sum Triples",
+    "slug": "count-square-sum-triples",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1888,
+    "title": "Minimum Number of Flips to Make the Binary String Alternating",
+    "slug": "minimum-number-of-flips-to-make-the-binary-string-alternating",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1886,
+    "title": "Determine Whether Matrix Can Be Obtained By Rotation",
+    "slug": "determine-whether-matrix-can-be-obtained-by-rotation",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1878,
+    "title": "Get Biggest Three Rhombus Sums in a Grid",
+    "slug": "get-biggest-three-rhombus-sums-in-a-grid",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1822,
+    "title": "Sign of the Product of an Array",
+    "slug": "sign-of-the-product-of-an-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1816,
+    "title": "Truncate Sentence",
+    "slug": "truncate-sentence",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1784,
+    "title": "Check if Binary String Has at Most One Segment of Ones",
+    "slug": "check-if-binary-string-has-at-most-one-segment-of-ones",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1796,
+    "title": "Second Largest Digit in a String",
+    "slug": "second-largest-digit-in-a-string",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1773,
+    "title": "Count Items Matching a Rule",
+    "slug": "count-items-matching-a-rule",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1758,
+    "title": "Minimum Changes To Make Alternating Binary String",
+    "slug": "minimum-changes-to-make-alternating-binary-string",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1752,
+    "title": "Check if Array Is Sorted and Rotated",
+    "slug": "check-if-array-is-sorted-and-rotated",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1727,
+    "title": "Largest Submatrix With Rearrangements",
+    "slug": "largest-submatrix-with-rearrangements",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1720,
+    "title": "Decode XORed Array",
+    "slug": "decode-xored-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1732,
+    "title": "Find the Highest Altitude",
+    "slug": "find-the-highest-altitude",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1689,
+    "title": "Partitioning Into Minimum Number Of Deci-Binary Numbers",
+    "slug": "partitioning-into-minimum-number-of-deci-binary-numbers",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1688,
+    "title": "Count of Matches in Tournament",
+    "slug": "count-of-matches-in-tournament",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1661,
+    "title": "Average Time of Process per Machine",
+    "slug": "average-time-of-process-per-machine",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1680,
+    "title": "Concatenation of Consecutive Binary Numbers",
+    "slug": "concatenation-of-consecutive-binary-numbers",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1678,
+    "title": "Goal Parser Interpretation",
+    "slug": "goal-parser-interpretation",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1672,
+    "title": "Richest Customer Wealth",
+    "slug": "richest-customer-wealth",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1684,
+    "title": "Count the Number of Consistent Strings",
+    "slug": "count-the-number-of-consistent-strings",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1662,
+    "title": "Check If Two String Arrays are Equivalent",
+    "slug": "check-if-two-string-arrays-are-equivalent",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1614,
+    "title": "Maximum Nesting Depth of the Parentheses",
+    "slug": "maximum-nesting-depth-of-the-parentheses",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1622,
+    "title": "Fancy Sequence",
+    "slug": "fancy-sequence",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 1594,
+    "title": "Maximum Non Negative Product in a Matrix",
+    "slug": "maximum-non-negative-product-in-a-matrix",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1582,
+    "title": "Special Positions in a Binary Matrix",
+    "slug": "special-positions-in-a-binary-matrix",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1545,
+    "title": "Find Kth Bit in Nth Binary String",
+    "slug": "find-kth-bit-in-nth-binary-string",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1544,
+    "title": "Make The String Great",
+    "slug": "make-the-string-great",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1536,
+    "title": "Minimum Swaps to Arrange a Binary Grid",
+    "slug": "minimum-swaps-to-arrange-a-binary-grid",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1528,
+    "title": "Shuffle String",
+    "slug": "shuffle-string",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1541,
+    "title": "Minimum Insertions to Balance a Parentheses String",
+    "slug": "minimum-insertions-to-balance-a-parentheses-string",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1512,
+    "title": "Number of Good Pairs",
+    "slug": "number-of-good-pairs",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1523,
+    "title": "Count Odd Numbers in an Interval Range",
+    "slug": "count-odd-numbers-in-an-interval-range",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1486,
+    "title": "XOR Operation in an Array",
+    "slug": "xor-operation-in-an-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1480,
+    "title": "Running Sum of 1d Array",
+    "slug": "running-sum-of-1d-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1491,
+    "title": "Average Salary Excluding the Minimum and Maximum Salary",
+    "slug": "average-salary-excluding-the-minimum-and-maximum-salary",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1470,
+    "title": "Shuffle the Array",
+    "slug": "shuffle-the-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1464,
+    "title": "Maximum Product of Two Elements in an Array",
+    "slug": "maximum-product-of-two-elements-in-an-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1475,
+    "title": "Final Prices With a Special Discount in a Shop",
+    "slug": "final-prices-with-a-special-discount-in-a-shop",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1461,
+    "title": "Check If a String Contains All Binary Codes of Size K",
+    "slug": "check-if-a-string-contains-all-binary-codes-of-size-k",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1431,
+    "title": "Kids With the Greatest Number of Candies",
+    "slug": "kids-with-the-greatest-number-of-candies",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1404,
+    "title": "Number of Steps to Reduce a Number in Binary Representation to One",
+    "slug": "number-of-steps-to-reduce-a-number-in-binary-representation-to-one",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1415,
+    "title": "The k-th Lexicographical String of All Happy Strings of Length n",
+    "slug": "the-k-th-lexicographical-string-of-all-happy-strings-of-length-n",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1389,
+    "title": "Create Target Array in the Given Order",
+    "slug": "create-target-array-in-the-given-order",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1385,
+    "title": "Find the Distance Value Between Two Arrays",
+    "slug": "find-the-distance-value-between-two-arrays",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1365,
+    "title": "How Many Numbers Are Smaller Than the Current Number",
+    "slug": "how-many-numbers-are-smaller-than-the-current-number",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1356,
+    "title": "Sort Integers by The Number of 1 Bits",
+    "slug": "sort-integers-by-the-number-of-1-bits",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1323,
+    "title": "Maximum 69 Number",
+    "slug": "maximum-69-number",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1342,
+    "title": "Number of Steps to Reduce a Number to Zero",
+    "slug": "number-of-steps-to-reduce-a-number-to-zero",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1290,
+    "title": "Convert Binary Number in a Linked List to Integer",
+    "slug": "convert-binary-number-in-a-linked-list-to-integer",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1281,
+    "title": "Subtract the Product and Sum of Digits of an Integer",
+    "slug": "subtract-the-product-and-sum-of-digits-of-an-integer",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1221,
+    "title": "Split a String in Balanced Strings",
+    "slug": "split-a-string-in-balanced-strings",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1108,
+    "title": "Defanging an IP Address",
+    "slug": "defanging-an-ip-address",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1051,
+    "title": "Height Checker",
+    "slug": "height-checker",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1025,
+    "title": "Divisor Game",
+    "slug": "divisor-game",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1022,
+    "title": "Sum of Root To Leaf Binary Numbers",
+    "slug": "sum-of-root-to-leaf-binary-numbers",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1021,
+    "title": "Remove Outermost Parentheses",
+    "slug": "remove-outermost-parentheses",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1009,
+    "title": "Complement of Base 10 Integer",
+    "slug": "complement-of-base-10-integer",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 509,
+    "title": "Fibonacci Number",
+    "slug": "fibonacci-number",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 942,
+    "title": "DI String Match",
+    "slug": "di-string-match",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 921,
+    "title": "Minimum Add to Make Parentheses Valid",
+    "slug": "minimum-add-to-make-parentheses-valid",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 876,
+    "title": "Middle of the Linked List",
+    "slug": "middle-of-the-linked-list",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 867,
+    "title": "Transpose Matrix",
+    "slug": "transpose-matrix",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 856,
+    "title": "Score of Parentheses",
+    "slug": "score-of-parentheses",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 836,
+    "title": "Rectangle Overlap",
+    "slug": "rectangle-overlap",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 832,
+    "title": "Flipping an Image",
+    "slug": "flipping-an-image",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 796,
+    "title": "Rotate String",
+    "slug": "rotate-string",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 704,
+    "title": "Binary Search",
+    "slug": "binary-search",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 771,
+    "title": "Jewels and Stones",
+    "slug": "jewels-and-stones",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 709,
+    "title": "To Lower Case",
+    "slug": "to-lower-case",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 728,
+    "title": "Self Dividing Numbers",
+    "slug": "self-dividing-numbers",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 682,
+    "title": "Baseball Game",
+    "slug": "baseball-game",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 678,
+    "title": "Valid Parenthesis String",
+    "slug": "valid-parenthesis-string",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 645,
+    "title": "Set Mismatch",
+    "slug": "set-mismatch",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 628,
+    "title": "Maximum Product of Three Numbers",
+    "slug": "maximum-product-of-three-numbers",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 584,
+    "title": "Find Customer Referee",
+    "slug": "find-customer-referee",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 561,
+    "title": "Array Partition",
+    "slug": "array-partition",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 557,
+    "title": "Reverse Words in a String III",
+    "slug": "reverse-words-in-a-string-iii",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 485,
+    "title": "Max Consecutive Ones",
+    "slug": "max-consecutive-ones",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 462,
+    "title": "Minimum Moves to Equal Array Elements II",
+    "slug": "minimum-moves-to-equal-array-elements-ii",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 453,
+    "title": "Minimum Moves to Equal Array Elements",
+    "slug": "minimum-moves-to-equal-array-elements",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 434,
+    "title": "Number of Segments in a String",
+    "slug": "number-of-segments-in-a-string",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 414,
+    "title": "Third Maximum Number",
+    "slug": "third-maximum-number",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 412,
+    "title": "Fizz Buzz",
+    "slug": "fizz-buzz",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 344,
+    "title": "Reverse String",
+    "slug": "reverse-string",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 342,
+    "title": "Power of Four",
+    "slug": "power-of-four",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 326,
+    "title": "Power of Three",
+    "slug": "power-of-three",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 292,
+    "title": "Nim Game",
+    "slug": "nim-game",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 287,
+    "title": "Find the Duplicate Number",
+    "slug": "find-the-duplicate-number",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 283,
+    "title": "Move Zeroes",
+    "slug": "move-zeroes",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 263,
+    "title": "Ugly Number",
+    "slug": "ugly-number",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 258,
+    "title": "Add Digits",
+    "slug": "add-digits",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 242,
+    "title": "Valid Anagram",
+    "slug": "valid-anagram",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 238,
+    "title": "Product of Array Except Self",
+    "slug": "product-of-array-except-self",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 237,
+    "title": "Delete Node in a Linked List",
+    "slug": "delete-node-in-a-linked-list",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 231,
+    "title": "Power of Two",
+    "slug": "power-of-two",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 217,
+    "title": "Contains Duplicate",
+    "slug": "contains-duplicate",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 206,
+    "title": "Reverse Linked List",
+    "slug": "reverse-linked-list",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 203,
+    "title": "Remove Linked List Elements",
+    "slug": "remove-linked-list-elements",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 195,
+    "title": "Tenth Line",
+    "slug": "tenth-line",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 194,
+    "title": "Transpose File",
+    "slug": "transpose-file",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 193,
+    "title": "Valid Phone Numbers",
+    "slug": "valid-phone-numbers",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 192,
+    "title": "Word Frequency",
+    "slug": "word-frequency",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 189,
+    "title": "Rotate Array",
+    "slug": "rotate-array",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 183,
+    "title": "Customers Who Never Order",
+    "slug": "customers-who-never-order",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 176,
+    "title": "Second Highest Salary",
+    "slug": "second-highest-salary",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 169,
+    "title": "Majority Element",
+    "slug": "majority-element",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 168,
+    "title": "Excel Sheet Column Title",
+    "slug": "excel-sheet-column-title",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 167,
+    "title": "Two Sum II - Input Array Is Sorted",
+    "slug": "two-sum-ii-input-array-is-sorted",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 154,
+    "title": "Find Minimum in Rotated Sorted Array II",
+    "slug": "find-minimum-in-rotated-sorted-array-ii",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 153,
+    "title": "Find Minimum in Rotated Sorted Array",
+    "slug": "find-minimum-in-rotated-sorted-array",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 142,
+    "title": "Linked List Cycle II",
+    "slug": "linked-list-cycle-ii",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 141,
+    "title": "Linked List Cycle",
+    "slug": "linked-list-cycle",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 136,
+    "title": "Single Number",
+    "slug": "single-number",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 125,
+    "title": "Valid Palindrome",
+    "slug": "valid-palindrome",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 121,
+    "title": "Best Time to Buy and Sell Stock",
+    "slug": "best-time-to-buy-and-sell-stock",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 104,
+    "title": "Maximum Depth of Binary Tree",
+    "slug": "maximum-depth-of-binary-tree",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 94,
+    "title": "Binary Tree Inorder Traversal",
+    "slug": "binary-tree-inorder-traversal",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 88,
+    "title": "Merge Sorted Array",
+    "slug": "merge-sorted-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 83,
+    "title": "Remove Duplicates from Sorted List",
+    "slug": "remove-duplicates-from-sorted-list",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 82,
+    "title": "Remove Duplicates from Sorted List II",
+    "slug": "remove-duplicates-from-sorted-list-ii",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 70,
+    "title": "Climbing Stairs",
+    "slug": "climbing-stairs",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 69,
+    "title": "Sqrt(x)",
+    "slug": "sqrtx",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 67,
+    "title": "Add Binary",
+    "slug": "add-binary",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 66,
+    "title": "Plus One",
+    "slug": "plus-one",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 58,
+    "title": "Length of Last Word",
+    "slug": "length-of-last-word",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 50,
+    "title": "Pow(x, n)",
+    "slug": "powx-n",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 43,
+    "title": "Multiply Strings",
+    "slug": "multiply-strings",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 34,
+    "title": "Find First and Last Position of Element in Sorted Array",
+    "slug": "find-first-and-last-position-of-element-in-sorted-array",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 32,
+    "title": "Longest Valid Parentheses",
+    "slug": "longest-valid-parentheses",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 29,
+    "title": "Divide Two Integers",
+    "slug": "divide-two-integers",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 28,
+    "title": "Find the Index of the First Occurrence in a String",
+    "slug": "find-the-index-of-the-first-occurrence-in-a-string",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 27,
+    "title": "Remove Element",
+    "slug": "remove-element",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 26,
+    "title": "Remove Duplicates from Sorted Array",
+    "slug": "remove-duplicates-from-sorted-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 21,
+    "title": "Merge Two Sorted Lists",
+    "slug": "merge-two-sorted-lists",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 20,
+    "title": "Valid Parentheses",
+    "slug": "valid-parentheses",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 19,
+    "title": "Remove Nth Node From End of List",
+    "slug": "remove-nth-node-from-end-of-list",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 15,
+    "title": "3Sum",
+    "slug": "3sum",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 13,
+    "title": "Roman to Integer",
+    "slug": "roman-to-integer",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 12,
+    "title": "Integer to Roman",
+    "slug": "integer-to-roman",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 11,
+    "title": "Container With Most Water",
+    "slug": "container-with-most-water",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 9,
+    "title": "Palindrome Number",
+    "slug": "palindrome-number",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 7,
+    "title": "Reverse Integer",
+    "slug": "reverse-integer",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 4,
+    "title": "Median of Two Sorted Arrays",
+    "slug": "median-of-two-sorted-arrays",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 2,
+    "title": "Add Two Numbers",
+    "slug": "add-two-numbers",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1,
+    "title": "Two Sum",
+    "slug": "two-sum",
+    "difficulty": "Easy"
+  }
+]

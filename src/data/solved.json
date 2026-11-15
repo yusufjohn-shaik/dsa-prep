@@ -1,5 +1,23 @@
 [
   {
+    "id": 162,
+    "title": "Find Peak Element",
+    "slug": "find-peak-element",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 852,
+    "title": "Peak Index in a Mountain Array",
+    "slug": "peak-index-in-a-mountain-array",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3364,
+    "title": "Minimum Positive Sum Subarray",
+    "slug": "minimum-positive-sum-subarray",
+    "difficulty": "Easy"
+  },
+  {
     "id": 4070,
     "title": "Minimum Rotations to Dial a Number I",
     "slug": "minimum-rotations-to-dial-a-number-i",

@@ -1,5 +1,11 @@
 [
   {
+    "id": 278,
+    "title": "First Bad Version",
+    "slug": "first-bad-version",
+    "difficulty": "Easy"
+  },
+  {
     "id": 81,
     "title": "Search in Rotated Sorted Array II",
     "slug": "search-in-rotated-sorted-array-ii",

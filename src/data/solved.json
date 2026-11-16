@@ -1,5 +1,11 @@
 [
   {
+    "id": 367,
+    "title": "Valid Perfect Square",
+    "slug": "valid-perfect-square",
+    "difficulty": "Easy"
+  },
+  {
     "id": 278,
     "title": "First Bad Version",
     "slug": "first-bad-version",

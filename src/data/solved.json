@@ -1,5 +1,11 @@
 [
   {
+    "id": 74,
+    "title": "Search a 2D Matrix",
+    "slug": "search-a-2d-matrix",
+    "difficulty": "Medium"
+  },
+  {
     "id": 2243,
     "title": "Calculate Digit Sum of a String",
     "slug": "calculate-digit-sum-of-a-string",

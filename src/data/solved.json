@@ -1,5 +1,17 @@
 [
   {
+    "id": 2243,
+    "title": "Calculate Digit Sum of a String",
+    "slug": "calculate-digit-sum-of-a-string",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 540,
+    "title": "Single Element in a Sorted Array",
+    "slug": "single-element-in-a-sorted-array",
+    "difficulty": "Medium"
+  },
+  {
     "id": 35,
     "title": "Search Insert Position",
     "slug": "search-insert-position",

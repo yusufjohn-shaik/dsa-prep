@@ -1,5 +1,23 @@
 [
   {
+    "id": 345,
+    "title": "Reverse Vowels of a String",
+    "slug": "reverse-vowels-of-a-string",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 392,
+    "title": "Is Subsequence",
+    "slug": "is-subsequence",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2914,
+    "title": "Minimum Number of Changes to Make Binary String Beautiful",
+    "slug": "minimum-number-of-changes-to-make-binary-string-beautiful",
+    "difficulty": "Medium"
+  },
+  {
     "id": 441,
     "title": "Arranging Coins",
     "slug": "arranging-coins",

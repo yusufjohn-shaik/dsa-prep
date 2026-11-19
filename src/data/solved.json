@@ -1,5 +1,17 @@
 [
   {
+    "id": 1539,
+    "title": "Kth Missing Positive Number",
+    "slug": "kth-missing-positive-number",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1351,
+    "title": "Count Negative Numbers in a Sorted Matrix",
+    "slug": "count-negative-numbers-in-a-sorted-matrix",
+    "difficulty": "Easy"
+  },
+  {
     "id": 2269,
     "title": "Find the K-Beauty of a Number",
     "slug": "find-the-k-beauty-of-a-number",

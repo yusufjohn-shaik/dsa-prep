@@ -1,5 +1,17 @@
 [
   {
+    "id": 303,
+    "title": "Range Sum Query - Immutable",
+    "slug": "range-sum-query-immutable",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 724,
+    "title": "Find Pivot Index",
+    "slug": "find-pivot-index",
+    "difficulty": "Easy"
+  },
+  {
     "id": 1539,
     "title": "Kth Missing Positive Number",
     "slug": "kth-missing-positive-number",

@@ -1,5 +1,17 @@
 [
   {
+    "id": 205,
+    "title": "Isomorphic Strings",
+    "slug": "isomorphic-strings",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 383,
+    "title": "Ransom Note",
+    "slug": "ransom-note",
+    "difficulty": "Easy"
+  },
+  {
     "id": 303,
     "title": "Range Sum Query - Immutable",
     "slug": "range-sum-query-immutable",

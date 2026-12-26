@@ -9,6 +9,13 @@
 
   // Per-problem interactive step timestamps & sound cues aligned to each bespoke Canvas scene
   const SCENE_BEATS = {
+    2: [
+      { t: 0.2, label: 'Setup', sfx: 'tick' },
+      { t: 3.2, label: '2 + 5 = 7', sfx: 'step' },
+      { t: 9.2, label: '4 + 6 = 10 (c=1)', sfx: 'chime' },
+      { t: 15.2, label: '3 + 4 + 1 = 8', sfx: 'step' },
+      { t: 22.4, label: 'Solved', sfx: 'solved' },
+    ],
     4: [
       { t: 0.2, label: 'Setup', sfx: 'tick' },
       { t: 2.7, label: 'Append nums2', sfx: 'step' },
@@ -18,6 +25,27 @@
       { t: 12.0, label: 'Middle pair', sfx: 'chime' },
       { t: 14.7, label: 'Median = 4.0', sfx: 'chime' },
       { t: 19.0, label: 'Solved', sfx: 'solved' },
+    ],
+    11: [
+      { t: 0.2, label: 'i=0, j=8 → 8', sfx: 'tick' },
+      { t: 6.9, label: 'i=1, j=8 → 49!', sfx: 'chime' },
+      { t: 11.1, label: 'i=1, j=7 → 18', sfx: 'tick' },
+      { t: 15.3, label: 'i=1, j=6 → 40', sfx: 'step' },
+      { t: 19.5, label: 'i=1, j=5 → 16', sfx: 'tick' },
+      { t: 24.4, label: 'Solved', sfx: 'solved' },
+    ],
+    15: [
+      { t: 0.2, label: 'Sort & i=0', sfx: 'tick' },
+      { t: 8.2, label: 'Found [-1,-1,2]', sfx: 'chime' },
+      { t: 13.2, label: 'Found [-1,0,1]', sfx: 'chime' },
+      { t: 18.2, label: 'Skip dup i=2', sfx: 'error' },
+      { t: 24.4, label: 'Solved', sfx: 'solved' },
+    ],
+    19: [
+      { t: 0.2, label: 'Count c=5', sfx: 'tick' },
+      { t: 8.2, label: 'Walk to c-n=3', sfx: 'step' },
+      { t: 15.2, label: 'Bypass node 4', sfx: 'chime' },
+      { t: 22.4, label: 'Solved', sfx: 'solved' },
     ],
     32: [
       { t: 0.2, label: 'Init -1', sfx: 'tick' },

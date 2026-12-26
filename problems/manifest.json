@@ -32,7 +32,7 @@
     "leetcode_url": "https://leetcode.com/problems/add-two-numbers/",
     "folder": "problems/0002-add-two-numbers",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -105,7 +105,7 @@
     "leetcode_url": "https://leetcode.com/problems/container-with-most-water/",
     "folder": "problems/0011-container-with-most-water",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -159,7 +159,7 @@
     "leetcode_url": "https://leetcode.com/problems/3sum/",
     "folder": "problems/0015-3sum",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -177,7 +177,7 @@
     "leetcode_url": "https://leetcode.com/problems/remove-nth-node-from-end-of-list/",
     "folder": "problems/0019-remove-nth-node-from-end-of-list",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {

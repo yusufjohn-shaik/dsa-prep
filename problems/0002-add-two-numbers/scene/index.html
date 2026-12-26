@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 2 — Add Two Numbers</title>
+<style>html,body{margin:0;background:#07101b;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const CYAN = '#22d3ee';
+const AMBER = '#f59e0b';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 26;
+window.PREVIEW_TIME = 12.5;
+
+const CODE = [
+  'int carry = 0;',
+  'while (l1 || l2 || carry) {',
+  '  int sum = carry;',
+  '  if (l1) { sum += l1->val; l1 = l1->next; }',
+  '  if (l2) { sum += l2->val; l2 = l2->next; }',
+  '  carry = sum / 10;',
+  '  newNode->val = sum % 10;',
+  '  tail->next = newNode; tail = tail->next;',
+  '}',
+  'return head;',
+];
+
+const L1 = [2, 4, 3];
+const L2 = [5, 6, 4];
+const STEPS = [
+  { col: 0, a: 2, b: 5, cIn: 0, sum: 7, d: 7, cOut: 0, line: 6, cap: 'Node 0: 2 + 5 + carry(0) = 7 → write 7, carry = 0' },
+  { col: 1, a: 4, b: 6, cIn: 0, sum: 10, d: 0, cOut: 1, line: 5, cap: 'Node 1: 4 + 6 + carry(0) = 10 → write 0, carry = 1!' },
+  { col: 2, a: 3, b: 4, cIn: 1, sum: 8, d: 8, cOut: 0, line: 7, cap: 'Node 2: 3 + 4 + carry(1) = 8 → write 8, carry = 0' },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#060e18', bg1: '#0f172a', glow: 'rgba(34,211,238,0.12)' });
+  K.drawHeader(ctx, { lc: 2, title: 'Add Two Numbers', tag: 'LINKED LIST + CARRY', lang: 'C', accent: CYAN });
+
+  const idx = t < 3 ? -1 : t < 9 ? 0 : t < 15 ? 1 : t < 21 ? 2 : 3;
+  const st = idx >= 0 && idx < 3 ? STEPS[idx] : null;
+  const pOutro = K.easeInOut(K.seg(t, 22.0, 23.4));
+
+  K.drawCaption(
+    ctx,
+    idx < 0 ? 'Add 342 + 465 stored in reverse linked lists: [2→4→3] + [5→6→4]' :
+    idx === 3 ? 'Result linked list: 7 → 0 → 8  (= 807!)' : st.cap,
+    idx === 3 ? EMERALD : st && st.cOut ? AMBER : CYAN
+  );
+
+  function drawRow(label, arr, y, color, activeCol, showAll = true, count = 3) {
+    ctx.fillStyle = color;
+    ctx.font = '700 22px "Adwaita Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, 110, y + 6);
+
+    for (let i = 0; i < count; i++) {
+      if (!showAll && i > activeCol) continue;
+      const x = 230 + i * 210;
+      const isNow = i === activeCol;
+      ctx.save();
+      if (isNow) { ctx.shadowColor = color; ctx.shadowBlur = 24; }
+      K.roundRect(ctx, x, y - 48, 128, 96, 18);
+      ctx.fillStyle = K.hexAlpha(color, isNow ? 0.28 : 0.14);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = isNow ? 4 : 2.5;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 44px "Adwaita Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(arr[i]), x + 64, y);
+      ctx.restore();
+
+      if (i < count - 1 && (showAll || i < activeCol)) {
+        K.drawArrow(ctx, x + 134, y, x + 202, y, K.hexAlpha(color, 0.7), 3.5);
+      }
+    }
+  }
+
+  drawRow('l1', L1, 320, CYAN, st ? st.col : -1);
+  drawRow('l2', L2, 470, AMBER, st ? st.col : -1);
+
+  // Carry pill
+  const carryVal = st ? st.cOut : 0;
+  K.drawPill(ctx, 500, 588, 300, 52, `carry = ${carryVal}`, carryVal ? AMBER : '#64748b');
+
+  // Result row
+  const resArr = [7, 0, 8];
+  const resCount = idx < 0 ? 0 : idx >= 2 ? 3 : idx + 1;
+  drawRow('res', resArr, 700, EMERALD, st ? st.col : -1, false, resCount);
+
+  K.drawCodePanel(ctx, 980, 260, 870, 560, CODE, st ? st.line : idx === 3 ? 9 : 0, CYAN, 'YOUR C SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: '7 → 0 → 8 (807)',
+    subtitle: 'Single-Pass Linked List Addition With Carry',
+    time: 'O(max(m, n))',
+    space: 'O(max(m, n))',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, CYAN);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

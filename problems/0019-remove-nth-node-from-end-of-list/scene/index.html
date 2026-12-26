@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 19 — Remove Nth Node From End of List</title>
+<style>html,body{margin:0;background:#081214;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const TEAL = '#14b8a6';
+const ROSE = '#f43f5e';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 26;
+window.PREVIEW_TIME = 18.0;
+
+const CODE = [
+  'int c = 1; ListNode* temp = head;',
+  'while (temp->next != NULL) {',
+  '  c++; temp = temp->next;',
+  '}',
+  'if (n == c) return head->next;',
+  'temp = head;',
+  'for (int i = 1; i < c - n; i++)',
+  '  temp = temp->next;',
+  'temp->next = temp->next->next;',
+  'return head;',
+];
+
+const VALS = [1, 2, 3, 4, 5]; // n = 2 -> remove node 4 (index 3)
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#061113', bg1: '#0d1d22', glow: 'rgba(20,184,166,0.13)' });
+  K.drawHeader(ctx, { lc: 19, title: 'Remove Nth Node From End', tag: 'TWO-PASS LENGTH COUNT', lang: 'C++', accent: TEAL });
+
+  const stage = t < 8 ? 0 : t < 15 ? 1 : t < 20 ? 2 : 3;
+  const pOutro = K.easeInOut(K.seg(t, 22.0, 23.4));
+  const caps = [
+    'Pass 1: Count total nodes → c = 5  (target n = 2 from end)',
+    'Pass 2: Walk temp to node c - n = 3 (value 3)',
+    'Rewire temp->next = temp->next->next  (bypass node 4!)',
+    'Done! Linked list is now 1 → 2 → 3 → 5',
+  ];
+  const lines = [2, 7, 8, 9];
+  K.drawCaption(ctx, caps[stage], stage === 2 ? ROSE : stage === 3 ? EMERALD : TEAL);
+
+  const x0 = 110, y = 470, nw = 116, gap = 58;
+
+  // Bypass arc when rewiring
+  if (stage >= 2) {
+    const ax1 = x0 + 2 * (nw + gap) + nw / 2;
+    const ax2 = x0 + 4 * (nw + gap) + nw / 2;
+    ctx.save();
+    ctx.strokeStyle = EMERALD;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(ax1, y - 58);
+    ctx.quadraticCurveTo((ax1 + ax2) / 2, y - 190, ax2, y - 58);
+    ctx.stroke();
+    K.drawPill(ctx, (ax1 + ax2) / 2, y - 150, 210, 42, 'next = next->next', EMERALD);
+    ctx.restore();
+  }
+
+  VALS.forEach((v, i) => {
+    const x = x0 + i * (nw + gap);
+    const isTarget = i === 3;
+    const isTemp = (stage === 0 && i === Math.min(4, Math.floor((t / 8) * 5))) || (stage >= 1 && i === 2);
+    const removed = stage >= 2 && isTarget;
+    const col = removed ? ROSE : isTemp ? TEAL : stage === 3 ? EMERALD : '#64748b';
+
+    ctx.save();
+    ctx.globalAlpha = removed ? 0.35 : 1;
+    if (isTemp) { ctx.shadowColor = TEAL; ctx.shadowBlur = 24; }
+    K.roundRect(ctx, x, y - 54, nw, 108, 20);
+    ctx.fillStyle = K.hexAlpha(col, isTemp ? 0.28 : 0.14);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isTemp || removed ? 4 : 2.5;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 44px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(v), x + nw / 2, y);
+
+    if (isTemp) {
+      ctx.fillStyle = TEAL;
+      ctx.font = '700 18px "Adwaita Mono", monospace';
+      ctx.fillText('temp', x + nw / 2, y + 84);
+    } else if (removed) {
+      ctx.fillStyle = ROSE;
+      ctx.font = '700 18px "Adwaita Mono", monospace';
+      ctx.fillText('skipped', x + nw / 2, y + 84);
+    }
+    ctx.restore();
+
+    if (i < 4 && !(stage >= 2 && (i === 2 || i === 3))) {
+      K.drawArrow(ctx, x + nw + 6, y, x + nw + gap - 8, y, '#64748b', 3.5);
+    }
+  });
+
+  K.drawPill(ctx, 515, 700, 380, 56, stage === 0 ? 'c = 5   •   n = 2' : 'stop at c - n = 3', stage >= 2 ? EMERALD : TEAL);
+
+  K.drawCodePanel(ctx, 1020, 260, 830, 560, CODE, lines[stage], TEAL, 'YOUR C++ SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: '1 → 2 → 3 → 5',
+    subtitle: 'Count Length → Walk to (c - n) → Skip Next',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, TEAL);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

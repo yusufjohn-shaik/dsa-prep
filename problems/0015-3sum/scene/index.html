@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 15 — 3Sum</title>
+<style>html,body{margin:0;background:#0a0814;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const VIOLET = '#a855f7';
+const EMERALD = '#10b981';
+const AMBER = '#f59e0b';
+const SKY = '#38bdf8';
+
+window.SCENE_DURATION = 28;
+window.PREVIEW_TIME = 16.0;
+
+const CODE = [
+  'nums.sort()',
+  'for i in range(n):',
+  '  if i > 0 and nums[i] == nums[i-1]: continue',
+  '  left, right = i + 1, n - 1',
+  '  while left < right:',
+  '    total = nums[i] + nums[left] + nums[right]',
+  '    if total == 0:',
+  '      res.append([nums[i], nums[left], nums[right]])',
+  '      skip_dups(left, right); left += 1; right -= 1',
+  '    elif total < 0: left += 1',
+  '    else: right -= 1',
+];
+
+const NUMS = [-4, -1, -1, 0, 1, 2];
+const STEPS = [
+  { i: 0, l: 1, r: 5, sum: -3, line: 9, cap: 'Sorted! i=0 (-4): -4 + -1 + 2 = -3 < 0 → left++', found: [] },
+  { i: 1, l: 2, r: 5, sum: 0, line: 7, cap: 'i=1 (-1): -1 + -1 + 2 = 0 → FOUND [-1, -1, 2]!', found: [[-1, -1, 2]] },
+  { i: 1, l: 3, r: 4, sum: 0, line: 7, cap: 'i=1 (-1): -1 + 0 + 1 = 0 → FOUND [-1, 0, 1]!', found: [[-1, -1, 2], [-1, 0, 1]] },
+  { i: 2, l: 3, r: 5, sum: 0, line: 2, cap: 'i=2 (-1) == nums[1] → SKIP duplicate anchor!', found: [[-1, -1, 2], [-1, 0, 1]] },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#090712', bg1: '#150f24', glow: 'rgba(168,85,247,0.13)' });
+  K.drawHeader(ctx, { lc: 15, title: '3Sum', tag: 'SORT + TWO POINTERS', lang: 'PYTHON', accent: VIOLET });
+
+  const idx = t < 3 ? 0 : Math.min(STEPS.length - 1, Math.floor((t - 3) / 5.0));
+  const st = STEPS[idx];
+  const pOutro = K.easeInOut(K.seg(t, 24.0, 25.4));
+
+  K.drawCaption(ctx, st.cap, st.sum === 0 && idx < 3 ? EMERALD : idx === 3 ? AMBER : VIOLET);
+
+  const x0 = 100, y = 390, cw = 116, gap = 18;
+  NUMS.forEach((v, k) => {
+    const x = x0 + k * (cw + gap);
+    const isI = k === st.i;
+    const isL = k === st.l;
+    const isR = k === st.r;
+    const col = isI ? VIOLET : isL ? SKY : isR ? AMBER : '#475569';
+    ctx.save();
+    if (isI || isL || isR) { ctx.shadowColor = col; ctx.shadowBlur = 22; }
+    K.roundRect(ctx, x, y, cw, 116, 18);
+    ctx.fillStyle = K.hexAlpha(col, isI || isL || isR ? 0.28 : 0.10);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isI || isL || isR ? 4 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 40px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(v), x + cw / 2, y + 58);
+
+    const lbl = isI ? 'i' : isL ? 'L' : isR ? 'R' : `[${k}]`;
+    ctx.fillStyle = col;
+    ctx.font = '700 20px "Adwaita Mono", monospace';
+    ctx.fillText(lbl, x + cw / 2, y + 148);
+    ctx.restore();
+  });
+
+  // Live sum badge
+  K.drawPill(ctx, 500, 620, 440, 62, `sum = ${NUMS[st.i]} + ${NUMS[st.l]} + ${NUMS[st.r]} = ${st.sum}`, st.sum === 0 ? EMERALD : VIOLET);
+
+  // Found triplets vault
+  K.roundRect(ctx, 130, 700, 740, 150, 18);
+  ctx.fillStyle = 'rgba(16,185,129,0.08)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(EMERALD, 0.45);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = EMERALD;
+  ctx.font = '700 18px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('FOUND TRIPLETS (res)', 160, 738);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 30px "Adwaita Mono", monospace';
+  ctx.fillText(st.found.length ? st.found.map(f => `[${f.join(', ')}]`).join('    ') : '(none yet)', 160, 796);
+
+  K.drawCodePanel(ctx, 970, 260, 880, 590, CODE, st.line, VIOLET, 'YOUR PYTHON SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: '[-1,-1,2] & [-1,0,1]',
+    subtitle: 'Sort Once → Fix i → Converge Left & Right',
+    time: 'O(n²)',
+    space: 'O(1) extra',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, VIOLET);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

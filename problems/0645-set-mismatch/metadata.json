@@ -1,0 +1,14 @@
+{
+  "id": 645,
+  "title": "Set Mismatch",
+  "slug": "set-mismatch",
+  "difficulty": "Easy",
+  "submission_id": 2084466299,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "20.7 MB",
+  "timestamp": 1785227866,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/set-mismatch/"
+}

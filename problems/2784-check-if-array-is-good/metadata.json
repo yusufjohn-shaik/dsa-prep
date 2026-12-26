@@ -1,0 +1,14 @@
+{
+  "id": 2784,
+  "title": "Check if Array is Good",
+  "slug": "check-if-array-is-good",
+  "difficulty": "Easy",
+  "submission_id": 2003104027,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "1 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1778773993,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/check-if-array-is-good/"
+}

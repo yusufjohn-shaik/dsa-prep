@@ -1,0 +1,14 @@
+{
+  "id": 183,
+  "title": "Customers Who Never Order",
+  "slug": "customers-who-never-order",
+  "difficulty": "Easy",
+  "submission_id": 2191794109,
+  "lang": "oraclesql",
+  "lang_verbose": "Oracle",
+  "runtime": "532 ms",
+  "memory": "0B",
+  "timestamp": 1794122205,
+  "solution_file": "solution.sql",
+  "leetcode_url": "https://leetcode.com/problems/customers-who-never-order/"
+}

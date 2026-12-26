@@ -1,0 +1,14 @@
+{
+  "id": 3783,
+  "title": "Mirror Distance of an Integer",
+  "slug": "mirror-distance-of-an-integer",
+  "difficulty": "Easy",
+  "submission_id": 1981582146,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.1 MB",
+  "timestamp": 1776501808,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/mirror-distance-of-an-integer/"
+}

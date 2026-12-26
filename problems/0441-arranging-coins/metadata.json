@@ -1,0 +1,14 @@
+{
+  "id": 441,
+  "title": "Arranging Coins",
+  "slug": "arranging-coins",
+  "difficulty": "Easy",
+  "submission_id": 2198028141,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "1 ms",
+  "memory": "8.7 MB",
+  "timestamp": 1794923282,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/arranging-coins/"
+}

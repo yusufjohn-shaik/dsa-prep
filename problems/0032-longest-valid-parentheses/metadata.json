@@ -1,0 +1,14 @@
+{
+  "id": 32,
+  "title": "Longest Valid Parentheses",
+  "slug": "longest-valid-parentheses",
+  "difficulty": "Hard",
+  "submission_id": 2160754128,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "11.6 MB",
+  "timestamp": 1791006171,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/longest-valid-parentheses/"
+}

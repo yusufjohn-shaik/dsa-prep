@@ -1,0 +1,14 @@
+{
+  "id": 234,
+  "title": "Palindrome Linked List",
+  "slug": "palindrome-linked-list",
+  "difficulty": "Easy",
+  "submission_id": 2200450827,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "3 ms",
+  "memory": "117.7 MB",
+  "timestamp": 1795252401,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/palindrome-linked-list/"
+}

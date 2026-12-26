@@ -1,0 +1,14 @@
+{
+  "id": 3986,
+  "title": "Number of Elapsed Seconds Between Two Times",
+  "slug": "number-of-elapsed-seconds-between-two-times",
+  "difficulty": "Easy",
+  "submission_id": 2064486712,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1783826548,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/number-of-elapsed-seconds-between-two-times/"
+}

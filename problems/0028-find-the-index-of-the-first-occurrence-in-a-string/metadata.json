@@ -1,0 +1,14 @@
+{
+  "id": 28,
+  "title": "Find the Index of the First Occurrence in a String",
+  "slug": "find-the-index-of-the-first-occurrence-in-a-string",
+  "difficulty": "Easy",
+  "submission_id": 2154914796,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "9.2 MB",
+  "timestamp": 1790509637,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/find-the-index-of-the-first-occurrence-in-a-string/"
+}

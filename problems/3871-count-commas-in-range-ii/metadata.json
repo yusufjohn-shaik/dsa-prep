@@ -1,0 +1,14 @@
+{
+  "id": 3871,
+  "title": "Count Commas in Range II",
+  "slug": "count-commas-in-range-ii",
+  "difficulty": "Medium",
+  "submission_id": 2135891006,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.9 MB",
+  "timestamp": 1788930770,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/count-commas-in-range-ii/"
+}

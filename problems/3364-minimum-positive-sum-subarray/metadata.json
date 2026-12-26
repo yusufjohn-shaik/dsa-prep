@@ -1,0 +1,14 @@
+{
+  "id": 3364,
+  "title": "Minimum Positive Sum Subarray",
+  "slug": "minimum-positive-sum-subarray",
+  "difficulty": "Easy",
+  "submission_id": 2196113247,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "2 ms",
+  "memory": "29.4 MB",
+  "timestamp": 1794679530,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/minimum-positive-sum-subarray/"
+}

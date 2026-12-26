@@ -1,0 +1,14 @@
+{
+  "id": 82,
+  "title": "Remove Duplicates from Sorted List II",
+  "slug": "remove-duplicates-from-sorted-list-ii",
+  "difficulty": "Medium",
+  "submission_id": 2141600897,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "3 ms",
+  "memory": "16.7 MB",
+  "timestamp": 1789392913,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/remove-duplicates-from-sorted-list-ii/"
+}

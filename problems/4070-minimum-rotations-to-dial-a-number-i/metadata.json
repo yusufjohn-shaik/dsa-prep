@@ -1,0 +1,14 @@
+{
+  "id": 4070,
+  "title": "Minimum Rotations to Dial a Number I",
+  "slug": "minimum-rotations-to-dial-a-number-i",
+  "difficulty": "Easy",
+  "submission_id": 2162035036,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.6 MB",
+  "timestamp": 1791113127,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/minimum-rotations-to-dial-a-number-i/"
+}

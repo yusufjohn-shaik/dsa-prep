@@ -1,0 +1,14 @@
+{
+  "id": 3987,
+  "title": "Minimum Total Cost to Process All Elements",
+  "slug": "minimum-total-cost-to-process-all-elements",
+  "difficulty": "Medium",
+  "submission_id": 2064497521,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "215 ms",
+  "memory": "33.4 MB",
+  "timestamp": 1783826915,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/minimum-total-cost-to-process-all-elements/"
+}

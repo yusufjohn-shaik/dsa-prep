@@ -1,0 +1,14 @@
+{
+  "id": 1886,
+  "title": "Determine Whether Matrix Can Be Obtained By Rotation",
+  "slug": "determine-whether-matrix-can-be-obtained-by-rotation",
+  "difficulty": "Easy",
+  "submission_id": 1955542934,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.3 MB",
+  "timestamp": 1774165734,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/determine-whether-matrix-can-be-obtained-by-rotation/"
+}

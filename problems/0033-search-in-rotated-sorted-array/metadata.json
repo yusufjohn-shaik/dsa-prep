@@ -1,0 +1,14 @@
+{
+  "id": 33,
+  "title": "Search in Rotated Sorted Array",
+  "slug": "search-in-rotated-sorted-array",
+  "difficulty": "Medium",
+  "submission_id": 2197287055,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "15.1 MB",
+  "timestamp": 1794831906,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/search-in-rotated-sorted-array/"
+}

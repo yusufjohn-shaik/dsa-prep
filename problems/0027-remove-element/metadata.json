@@ -1,0 +1,14 @@
+{
+  "id": 27,
+  "title": "Remove Element",
+  "slug": "remove-element",
+  "difficulty": "Easy",
+  "submission_id": 2108581883,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "11.8 MB",
+  "timestamp": 1786858808,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/remove-element/"
+}

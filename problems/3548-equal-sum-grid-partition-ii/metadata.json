@@ -1,0 +1,14 @@
+{
+  "id": 3548,
+  "title": "Equal Sum Grid Partition II",
+  "slug": "equal-sum-grid-partition-ii",
+  "difficulty": "Hard",
+  "submission_id": 1960505621,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "1886 ms",
+  "memory": "53.7 MB",
+  "timestamp": 1774583901,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/equal-sum-grid-partition-ii/"
+}

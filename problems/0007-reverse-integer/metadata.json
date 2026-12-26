@@ -1,0 +1,14 @@
+{
+  "id": 7,
+  "title": "Reverse Integer",
+  "slug": "reverse-integer",
+  "difficulty": "Medium",
+  "submission_id": 2092828619,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "5 ms",
+  "memory": "8.6 MB",
+  "timestamp": 1785771461,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/reverse-integer/"
+}

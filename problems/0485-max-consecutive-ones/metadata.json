@@ -1,0 +1,14 @@
+{
+  "id": 485,
+  "title": "Max Consecutive Ones",
+  "slug": "max-consecutive-ones",
+  "difficulty": "Easy",
+  "submission_id": 1977265893,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "23 ms",
+  "memory": "21.9 MB",
+  "timestamp": 1776080332,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/max-consecutive-ones/"
+}

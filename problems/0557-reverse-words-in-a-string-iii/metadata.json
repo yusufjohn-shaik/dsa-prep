@@ -1,0 +1,14 @@
+{
+  "id": 557,
+  "title": "Reverse Words in a String III",
+  "slug": "reverse-words-in-a-string-iii",
+  "difficulty": "Easy",
+  "submission_id": 1983594189,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.8 MB",
+  "timestamp": 1776692035,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/reverse-words-in-a-string-iii/"
+}

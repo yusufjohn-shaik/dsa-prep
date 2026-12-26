@@ -1,0 +1,14 @@
+{
+  "id": 11,
+  "title": "Container With Most Water",
+  "slug": "container-with-most-water",
+  "difficulty": "Medium",
+  "submission_id": 2194076672,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "2 ms",
+  "memory": "62.8 MB",
+  "timestamp": 1794418904,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/container-with-most-water/"
+}

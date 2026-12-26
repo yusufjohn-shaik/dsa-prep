@@ -1,0 +1,14 @@
+{
+  "id": 3551,
+  "title": "Minimum Swaps to Sort by Digit Sum",
+  "slug": "minimum-swaps-to-sort-by-digit-sum",
+  "difficulty": "Medium",
+  "submission_id": 2174511849,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "226 ms",
+  "memory": "168.1 MB",
+  "timestamp": 1792236229,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/minimum-swaps-to-sort-by-digit-sum/"
+}

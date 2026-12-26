@@ -1,0 +1,14 @@
+{
+  "id": 584,
+  "title": "Find Customer Referee",
+  "slug": "find-customer-referee",
+  "difficulty": "Easy",
+  "submission_id": 2100689092,
+  "lang": "oraclesql",
+  "lang_verbose": "Oracle",
+  "runtime": "545 ms",
+  "memory": "0B",
+  "timestamp": 1786297964,
+  "solution_file": "solution.sql",
+  "leetcode_url": "https://leetcode.com/problems/find-customer-referee/"
+}

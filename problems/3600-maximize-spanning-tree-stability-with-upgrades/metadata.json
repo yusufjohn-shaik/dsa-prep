@@ -1,0 +1,14 @@
+{
+  "id": 3600,
+  "title": "Maximize Spanning Tree Stability with Upgrades",
+  "slug": "maximize-spanning-tree-stability-with-upgrades",
+  "difficulty": "Hard",
+  "submission_id": 1945547438,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "1407 ms",
+  "memory": "74.3 MB",
+  "timestamp": 1773280552,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/maximize-spanning-tree-stability-with-upgrades/"
+}

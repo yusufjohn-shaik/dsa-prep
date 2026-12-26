@@ -1,0 +1,14 @@
+{
+  "id": 2540,
+  "title": "Minimum Common Value",
+  "slug": "minimum-common-value",
+  "difficulty": "Easy",
+  "submission_id": 2007103299,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "12 ms",
+  "memory": "41.3 MB",
+  "timestamp": 1779179007,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/minimum-common-value/"
+}

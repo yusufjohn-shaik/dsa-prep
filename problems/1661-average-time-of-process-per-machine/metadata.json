@@ -1,0 +1,14 @@
+{
+  "id": 1661,
+  "title": "Average Time of Process per Machine",
+  "slug": "average-time-of-process-per-machine",
+  "difficulty": "Easy",
+  "submission_id": 2100692785,
+  "lang": "oraclesql",
+  "lang_verbose": "Oracle",
+  "runtime": "372 ms",
+  "memory": "0B",
+  "timestamp": 1786298128,
+  "solution_file": "solution.sql",
+  "leetcode_url": "https://leetcode.com/problems/average-time-of-process-per-machine/"
+}

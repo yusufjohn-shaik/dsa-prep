@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 4 — Median of Two Sorted Arrays</title>
+<style>html,body{margin:0;background:#0b1120;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const ACCENT = '#38bdf8';
+const AMBER = '#f59e0b';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 22;
+window.PREVIEW_TIME = 12.5;
+
+const CODE = [
+  'def findMedianSortedArrays(nums1, nums2):',
+  '    for num in nums2:',
+  '        nums1.append(num)',
+  '    nums1.sort()',
+  '    n = len(nums1)',
+  '    if n % 2 != 0:',
+  '        return nums1[n // 2]',
+  '    else:',
+  '        return (nums1[n//2] + nums1[n//2 - 1]) / 2',
+];
+
+const nums1 = [1, 3, 8];
+const nums2 = [2, 5, 7];
+const merged = [1, 3, 8, 2, 5, 7];
+const sorted = [1, 2, 3, 5, 7, 8];
+
+function drawChip(x, y, val, idx, w, h, color, glow = false) {
+  ctx.save();
+  if (glow) {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 24;
+  }
+  K.roundRect(ctx, x, y, w, h, 18);
+  ctx.fillStyle = K.hexAlpha(color, 0.18);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = glow ? 3.5 : 2.2;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 44px "Adwaita Sans", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(val), x + w / 2, y + h / 2 - 2);
+
+  if (idx !== null) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 18px "Adwaita Mono", monospace';
+    ctx.fillText(`[${idx}]`, x + w / 2, y + h + 24);
+  }
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#07111f', bg1: '#0f172a', glow: 'rgba(56,189,248,0.12)' });
+  K.drawHeader(ctx, {
+    lc: 4,
+    title: 'Median of Two Sorted Arrays',
+    tag: 'MERGE + SORT',
+    lang: 'PYTHON',
+    accent: ACCENT,
+  });
+
+  // Timeline beats
+  const pIntro = K.seg(t, 0, 2.5);
+  const pMerge = K.seg(t, 2.5, 7.0);
+  const pSort = K.seg(t, 7.5, 11.5);
+  const pPick = K.seg(t, 11.8, 16.5);
+  const pOutro = K.easeInOut(K.seg(t, 18.2, 19.6));
+
+  let caption = 'Given two sorted arrays — find the median';
+  let activeLine = 0;
+  if (t >= 2.5 && t < 7.5) {
+    caption = 'Append every element of nums2 into nums1';
+    activeLine = 2;
+  } else if (t >= 7.5 && t < 11.8) {
+    caption = 'Sort the combined array in ascending order';
+    activeLine = 3;
+  } else if (t >= 11.8 && t < 14.5) {
+    caption = 'n = 6 (even) → pick middle pair [2] and [3]';
+    activeLine = 8;
+  } else if (t >= 14.5) {
+    caption = 'Median = (3 + 5) / 2 = 4.0';
+    activeLine = 8;
+  }
+  K.drawCaption(ctx, caption, t >= 14.5 ? EMERALD : ACCENT);
+
+  // Stage area (left side)
+  const cw = 128, ch = 128, gap = 24;
+  const startX = 110;
+
+  if (t < 7.5) {
+    // nums1 lane label
+    ctx.fillStyle = ACCENT;
+    ctx.font = '700 22px "Adwaita Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('nums1', startX, 286);
+
+    // Track bar
+    K.roundRect(ctx, startX - 24, 304, 6 * (cw + gap) - gap + 48, 194, 24);
+    ctx.fillStyle = 'rgba(15,23,42,0.55)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(56,189,248,0.25)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // nums1 elements
+    nums1.forEach((v, i) => {
+      const a = K.easeOut(K.seg(pIntro, i * 0.15, i * 0.15 + 0.5));
+      ctx.save();
+      ctx.globalAlpha = a;
+      drawChip(startX + i * (cw + gap), 330 + (1 - a) * 30, v, i, cw, ch, ACCENT);
+      ctx.restore();
+    });
+
+    // nums2 lane label
+    const n2Alpha = 1 - K.seg(pMerge, 0.8, 1);
+    if (n2Alpha > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = n2Alpha;
+      ctx.fillStyle = AMBER;
+      ctx.font = '700 22px "Adwaita Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('nums2', startX, 578);
+      ctx.restore();
+    }
+
+    // nums2 elements fly into nums1 slots 3,4,5
+    nums2.forEach((v, i) => {
+      const slotProg = K.easeInOut(K.seg(pMerge, i * 0.25, i * 0.25 + 0.45));
+      const fromX = startX + i * (cw + gap);
+      const fromY = 598;
+      const toX = startX + (i + 3) * (cw + gap);
+      const toY = 330;
+      const x = K.lerp(fromX, toX, slotProg);
+      const y = K.lerp(fromY, toY, slotProg) - Math.sin(slotProg * Math.PI) * 56;
+      const showIdx = slotProg > 0.85 ? i + 3 : i;
+      drawChip(x, y, v, showIdx, cw, ch, slotProg > 0.8 ? '#7dd3fc' : AMBER, slotProg > 0.05 && slotProg < 0.95);
+    });
+  } else {
+    // Combined sorted bar chart + chips
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 22px "Adwaita Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('nums1 (combined)', startX, 276);
+
+    const baseLine = 540;
+    const targetSlots = [0, 2, 5, 1, 3, 4]; // where each merged index lands in sorted
+    merged.forEach((v, i) => {
+      const moveP = K.easeInOut(K.seg(pSort, 0.08, 0.85));
+      const dstIdx = targetSlots[i];
+      const x = K.lerp(startX + i * (cw + gap), startX + dstIdx * (cw + gap), moveP);
+      const lift = dstIdx !== i ? Math.sin(moveP * Math.PI) * (i % 2 === 0 ? -46 : 46) : 0;
+      const barH = 44 + v * 22;
+
+      const isMid = pPick > 0.1 && (dstIdx === 2 || dstIdx === 3);
+      const color = isMid ? EMERALD : (t >= 11.8 ? '#475569' : ACCENT);
+
+      // Value bar above
+      K.roundRect(ctx, x + 20, baseLine - barH + lift * 0.4, cw - 40, barH, 12);
+      ctx.fillStyle = K.hexAlpha(color, isMid ? 0.55 : 0.28);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      drawChip(x, baseLine + 16 + lift * 0.4, v, moveP > 0.8 ? dstIdx : i, cw, ch, color, isMid);
+    });
+
+    // Median bracket + formula card
+    if (pPick > 0.15) {
+      const mp = K.easeOut(K.seg(pPick, 0.1, 0.5));
+      ctx.save();
+      ctx.globalAlpha = mp;
+      const mx1 = startX + 2 * (cw + gap) + cw / 2;
+      const mx2 = startX + 3 * (cw + gap) + cw / 2;
+      const midX = (mx1 + mx2) / 2;
+
+      ctx.strokeStyle = EMERALD;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(mx1, 728);
+      ctx.lineTo(mx1, 756);
+      ctx.lineTo(mx2, 756);
+      ctx.lineTo(mx2, 728);
+      ctx.stroke();
+
+      K.drawPill(ctx, midX, 822, 420, 74, '(3 + 5) / 2 = 4.0', EMERALD);
+      ctx.restore();
+    }
+  }
+
+  // Code panel (right side)
+  K.drawCodePanel(ctx, 1110, 260, 740, 420, CODE, activeLine, ACCENT, 'YOUR PYTHON SOLUTION');
+
+  // Compact stats card below code
+  K.roundRect(ctx, 1110, 718, 740, 150, 18);
+  ctx.fillStyle = 'rgba(15,23,42,0.72)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = AMBER;
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.fillText('APPROACH NOTE', 1140, 758);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '500 23px "Adwaita Sans", sans-serif';
+  ctx.fillText('Simple & readable: merge both lists, sort once,', 1140, 800);
+  ctx.fillText('then read the middle (or average of middle two).', 1140, 834);
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Median = 4.0',
+    subtitle: 'Append → Sort → Middle Index',
+    time: 'O((m + n) log(m + n))',
+    space: 'O(1) extra*',
+    accent: EMERALD,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ACCENT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

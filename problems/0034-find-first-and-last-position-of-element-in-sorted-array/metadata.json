@@ -1,0 +1,14 @@
+{
+  "id": 34,
+  "title": "Find First and Last Position of Element in Sorted Array",
+  "slug": "find-first-and-last-position-of-element-in-sorted-array",
+  "difficulty": "Medium",
+  "submission_id": 2176099385,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "17.5 MB",
+  "timestamp": 1792403245,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/"
+}

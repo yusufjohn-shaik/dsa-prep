@@ -1,0 +1,14 @@
+{
+  "id": 176,
+  "title": "Second Highest Salary",
+  "slug": "second-highest-salary",
+  "difficulty": "Medium",
+  "submission_id": 2115664488,
+  "lang": "oraclesql",
+  "lang_verbose": "Oracle",
+  "runtime": "367 ms",
+  "memory": "0B",
+  "timestamp": 1787371716,
+  "solution_file": "solution.sql",
+  "leetcode_url": "https://leetcode.com/problems/second-highest-salary/"
+}

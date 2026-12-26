@@ -1,0 +1,14 @@
+{
+  "id": 231,
+  "title": "Power of Two",
+  "slug": "power-of-two",
+  "difficulty": "Easy",
+  "submission_id": 2094825574,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "7.7 MB",
+  "timestamp": 1785906000,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/power-of-two/"
+}

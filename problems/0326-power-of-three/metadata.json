@@ -1,0 +1,14 @@
+{
+  "id": 326,
+  "title": "Power of Three",
+  "slug": "power-of-three",
+  "difficulty": "Easy",
+  "submission_id": 2094814687,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.9 MB",
+  "timestamp": 1785905429,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/power-of-three/"
+}

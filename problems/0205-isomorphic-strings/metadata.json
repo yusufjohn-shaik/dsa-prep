@@ -1,0 +1,14 @@
+{
+  "id": 205,
+  "title": "Isomorphic Strings",
+  "slug": "isomorphic-strings",
+  "difficulty": "Easy",
+  "submission_id": 2199858522,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "1 ms",
+  "memory": "9.4 MB",
+  "timestamp": 1795163837,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/isomorphic-strings/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 345,
+  "title": "Reverse Vowels of a String",
+  "slug": "reverse-vowels-of-a-string",
+  "difficulty": "Easy",
+  "submission_id": 2198678431,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "10.1 MB",
+  "timestamp": 1795005224,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/reverse-vowels-of-a-string/"
+}

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 154 — Find Minimum in Rotated Sorted Array II</title>
+<style>html,body{margin:0;background:#12100d;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const GOLD = '#f59e0b';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 18;
+window.PREVIEW_TIME = 10.5;
+
+const CODE = [
+  'class Solution:',
+  '    def findMin(self, nums: List[int]) -> int:',
+  '        return min(nums)',
+];
+
+const NUMS = [2, 2, 2, 4, 5, 0, 1, 2];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#100d09', bg1: '#1c1917', glow: 'rgba(245,158,11,0.12)' });
+  K.drawHeader(ctx, {
+    lc: 154,
+    title: 'Find Min in Rotated Sorted Array II',
+    tag: 'LINEAR MIN SCAN',
+    lang: 'PYTHON',
+    accent: GOLD,
+  });
+
+  const pScan = K.seg(t, 2.0, 12.0);
+  const scanIdx = Math.min(NUMS.length - 1, Math.floor(pScan * NUMS.length));
+  const bestSoFar = Math.min(...NUMS.slice(0, scanIdx + 1));
+  const bestIdx = NUMS.indexOf(bestSoFar);
+  const pOutro = K.easeInOut(K.seg(t, 14.2, 15.6));
+
+  let caption = 'Rotated sorted array with duplicate plateaus';
+  if (t >= 2.0 && t < 12.0) caption = `Scanning nums[${scanIdx}] = ${NUMS[scanIdx]}  →  current min = ${bestSoFar}`;
+  if (t >= 12.0) caption = 'Minimum found at cliff drop: nums[5] = 0';
+  K.drawCaption(ctx, caption, t >= 12.0 ? EMERALD : GOLD);
+
+  // Sawtooth bar plot
+  const x0 = 120, baseY = 670, bw = 104, gap = 22;
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x0 - 20, baseY);
+  ctx.lineTo(x0 + NUMS.length * (bw + gap) - gap + 20, baseY);
+  ctx.stroke();
+
+  NUMS.forEach((v, i) => {
+    const x = x0 + i * (bw + gap);
+    const barH = 56 + v * 58;
+    const isSeen = t >= 2.0 && i <= scanIdx;
+    const isCur = t >= 2.0 && t < 12.0 && i === scanIdx;
+    const isBest = t >= 2.0 && i === bestIdx;
+    const color = isBest ? EMERALD : isCur ? GOLD : isSeen ? '#78716c' : '#57534e';
+
+    ctx.save();
+    if (isBest && t >= 8.5) {
+      ctx.shadowColor = EMERALD;
+      ctx.shadowBlur = 28;
+    }
+    K.roundRect(ctx, x, baseY - barH, bw, barH, 16);
+    ctx.fillStyle = K.hexAlpha(color, isBest ? 0.45 : isCur ? 0.35 : 0.22);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = isBest || isCur ? 3.5 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = '700 34px "Adwaita Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(v), x + bw / 2, baseY - barH - 20);
+
+    ctx.fillStyle = '#a8a29e';
+    ctx.font = '600 18px "Adwaita Mono", monospace';
+    ctx.fillText(`[${i}]`, x + bw / 2, baseY + 32);
+    ctx.restore();
+  });
+
+  // Polyline connecting tops (shows rotated sawtooth cliff)
+  ctx.save();
+  ctx.strokeStyle = K.hexAlpha(GOLD, 0.55);
+  ctx.lineWidth = 3;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  NUMS.forEach((v, i) => {
+    const cx = x0 + i * (bw + gap) + bw / 2;
+    const cy = baseY - (56 + v * 58);
+    if (i === 0) ctx.moveTo(cx, cy);
+    else ctx.lineTo(cx, cy);
+  });
+  ctx.stroke();
+  ctx.restore();
+
+  // Horizontal dashed min line
+  if (t >= 2.0) {
+    const minY = baseY - (56 + bestSoFar * 58);
+    ctx.save();
+    ctx.strokeStyle = EMERALD;
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([10, 8]);
+    ctx.beginPath();
+    ctx.moveTo(x0 - 20, minY);
+    ctx.lineTo(x0 + NUMS.length * (bw + gap), minY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Right side code + note
+  K.drawCodePanel(ctx, 1180, 290, 670, 240, CODE, t >= 2 ? 2 : 1, GOLD, 'YOUR PYTHON SOLUTION');
+  K.roundRect(ctx, 1180, 565, 670, 180, 18);
+  ctx.fillStyle = 'rgba(28,25,23,0.85)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(EMERALD, 0.5);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = EMERALD;
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.fillText('MIN TRACKER', 1515, 610);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 68px "Adwaita Sans", sans-serif';
+  ctx.fillText(t < 2 ? '—' : String(bestSoFar), 1515, 686);
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Minimum = 0',
+    subtitle: 'Direct Python min(nums) Sweep',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, GOLD);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

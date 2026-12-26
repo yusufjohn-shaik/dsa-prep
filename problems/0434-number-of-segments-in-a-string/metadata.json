@@ -1,0 +1,14 @@
+{
+  "id": 434,
+  "title": "Number of Segments in a String",
+  "slug": "number-of-segments-in-a-string",
+  "difficulty": "Easy",
+  "submission_id": 1979201491,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1776259873,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/number-of-segments-in-a-string/"
+}

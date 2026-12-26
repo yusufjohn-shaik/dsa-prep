@@ -1,0 +1,14 @@
+{
+  "id": 1,
+  "title": "Two Sum",
+  "slug": "two-sum",
+  "difficulty": "Easy",
+  "submission_id": 2103762073,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "43 ms",
+  "memory": "14.2 MB",
+  "timestamp": 1786514702,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/two-sum/"
+}

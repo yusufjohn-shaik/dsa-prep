@@ -1,0 +1,14 @@
+{
+  "id": 160,
+  "title": "Intersection of Two Linked Lists",
+  "slug": "intersection-of-two-linked-lists",
+  "difficulty": "Easy",
+  "submission_id": 2200456662,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "55 ms",
+  "memory": "24 MB",
+  "timestamp": 1795253199,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/intersection-of-two-linked-lists/"
+}

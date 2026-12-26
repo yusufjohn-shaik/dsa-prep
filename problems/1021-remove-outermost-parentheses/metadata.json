@@ -1,0 +1,14 @@
+{
+  "id": 1021,
+  "title": "Remove Outermost Parentheses",
+  "slug": "remove-outermost-parentheses",
+  "difficulty": "Easy",
+  "submission_id": 2166128536,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "9 MB",
+  "timestamp": 1791448362,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/remove-outermost-parentheses/"
+}

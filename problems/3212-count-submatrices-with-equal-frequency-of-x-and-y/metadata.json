@@ -1,0 +1,14 @@
+{
+  "id": 3212,
+  "title": "Count Submatrices With Equal Frequency of X and Y",
+  "slug": "count-submatrices-with-equal-frequency-of-x-and-y",
+  "difficulty": "Medium",
+  "submission_id": 1953056296,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "351 ms",
+  "memory": "103.7 MB",
+  "timestamp": 1773927715,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/count-submatrices-with-equal-frequency-of-x-and-y/"
+}

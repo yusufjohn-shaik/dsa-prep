@@ -1,0 +1,14 @@
+{
+  "id": 453,
+  "title": "Minimum Moves to Equal Array Elements",
+  "slug": "minimum-moves-to-equal-array-elements",
+  "difficulty": "Medium",
+  "submission_id": 2186925628,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "2 ms",
+  "memory": "20.4 MB",
+  "timestamp": 1793531707,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/minimum-moves-to-equal-array-elements/"
+}

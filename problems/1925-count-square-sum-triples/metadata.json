@@ -1,0 +1,14 @@
+{
+  "id": 1925,
+  "title": "Count Square Sum Triples",
+  "slug": "count-square-sum-triples",
+  "difficulty": "Easy",
+  "submission_id": 1850093704,
+  "lang": "c",
+  "lang_verbose": "C",
+  "runtime": "7 ms",
+  "memory": "7.8 MB",
+  "timestamp": 1765193662,
+  "solution_file": "solution.c",
+  "leetcode_url": "https://leetcode.com/problems/count-square-sum-triples/"
+}

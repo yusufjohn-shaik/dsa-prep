@@ -1,0 +1,14 @@
+{
+  "id": 628,
+  "title": "Maximum Product of Three Numbers",
+  "slug": "maximum-product-of-three-numbers",
+  "difficulty": "Easy",
+  "submission_id": 2082018381,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "20 ms",
+  "memory": "20.2 MB",
+  "timestamp": 1785069172,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/maximum-product-of-three-numbers/"
+}

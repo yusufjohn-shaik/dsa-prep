@@ -1,0 +1,14 @@
+{
+  "id": 195,
+  "title": "Tenth Line",
+  "slug": "tenth-line",
+  "difficulty": "Easy",
+  "submission_id": 2160273117,
+  "lang": "bash",
+  "lang_verbose": "Bash",
+  "runtime": "27 ms",
+  "memory": "3.9 MB",
+  "timestamp": 1790954230,
+  "solution_file": "solution.bash",
+  "leetcode_url": "https://leetcode.com/problems/tenth-line/"
+}

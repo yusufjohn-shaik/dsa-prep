@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3666 — Minimum Operations to Equalize Binary String</title>
+<style>html,body{margin:0;background:#080614;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const CYAN = '#22d3ee';
+const FUCHSIA = '#e879f9';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 34;
+window.PREVIEW_TIME = 20.5;
+
+const CODE = [
+  'm = s.count("0")',
+  'nodeSets = [SortedList(evens), SortedList(odds)]',
+  'q = deque([m]); dist[m] = 0',
+  'while q:',
+  '  cur = q.popleft()',
+  '  c1 = max(k - n + cur, 0); c2 = min(cur, k)',
+  '  lnode = cur + k - 2 * c2',
+  '  rnode = cur + k - 2 * c1',
+  '  nodeSet = nodeSets[lnode % 2]',
+  '  while idx < len(nodeSet) and nodeSet[idx] <= rnode:',
+  '    nxt = nodeSet.pop(idx)',
+  '    dist[nxt] = dist[cur] + 1; q.append(nxt)',
+  'return -1 if dist[0] == inf else dist[0]',
+];
+
+// Example: n=5, k=2, s="01010" -> m=3 zeros
+// Step 0: cur=3 (dist=0), range: c1=0, c2=2 -> [1, 5] on ODD track!
+// Step 1: visit 1 (dist=1), 5 (dist=1) -> pop them from odd track
+// From cur=1: c1=0, c2=1 -> [1, 3] on odd... wait, use k=3:
+// n=4, k=3, m=3 zeros:
+// cur=3 -> c1=2, c2=3 -> lnode=3+3-6=0, rnode=3+3-4=2 -> EVEN track [0, 2]!
+// Hits 0 in 1 jump!
+// For 2 jumps: n=4, k=2, m=4 -> cur=4: c1=2,c2=2 -> [2,2] (dist=1) -> cur=2: c1=0,c2=2 -> [0,4] -> hits 0 (dist=2)!
+const N = 4;
+const EVENS = [0, 2, 4];
+const ODDS = [1, 3];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#070512', bg1: '#140c24', glow: 'rgba(232,121,249,0.13)' });
+  K.drawHeader(ctx, {
+    lc: 3666,
+    title: 'Min Ops to Equalize Binary String',
+    tag: 'BFS + PARITY SORTEDLIST',
+    lang: 'PYTHON',
+    accent: CYAN,
+  });
+
+  const step = t < 5 ? 0 : t < 15 ? 1 : t < 25 ? 2 : 3;
+  const pOutro = K.easeInOut(K.seg(t, 29.8, 31.2));
+
+  const caps = [
+    'n = 4, k = 2, s = "0000"  →  initial zero count m = 4',
+    'cur = 4: flip [2..2] zeros → range [2, 2] on EVEN track (dist=1)',
+    'cur = 2: flip [0..2] zeros → jump to [0, 4], hits 0! (dist=2)',
+    'Reached 0 zeros in 2 operations — popped visited nodes avoid repeats!',
+  ];
+  K.drawCaption(ctx, caps[step], step >= 2 ? EMERALD : step === 1 ? FUCHSIA : CYAN);
+
+  // Stacked number-line tracks
+  function nodeX(val) {
+    return 180 + val * 165;
+  }
+
+  // Track lines
+  const evenY = 430, oddY = 670;
+  ctx.save();
+  ctx.fillStyle = CYAN;
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('EVEN ZERO COUNTS  nodeSets[0]', 140, evenY + 114);
+  ctx.strokeStyle = K.hexAlpha(CYAN, 0.35);
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(nodeX(0), evenY);
+  ctx.lineTo(nodeX(4), evenY);
+  ctx.stroke();
+
+  ctx.fillStyle = FUCHSIA;
+  ctx.fillText('ODD ZERO COUNTS  nodeSets[1]', 140, oddY - 84);
+  ctx.strokeStyle = K.hexAlpha(FUCHSIA, 0.30);
+  ctx.beginPath();
+  ctx.moveTo(nodeX(1), oddY);
+  ctx.lineTo(nodeX(3), oddY);
+  ctx.stroke();
+  ctx.restore();
+
+  // Jump arcs
+  if (step >= 1) {
+    ctx.save();
+    ctx.strokeStyle = FUCHSIA;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(nodeX(4), evenY - 46);
+    ctx.quadraticCurveTo((nodeX(4) + nodeX(2)) / 2, evenY - 190, nodeX(2), evenY - 46);
+    ctx.stroke();
+    K.drawPill(ctx, nodeX(3), evenY - 135, 130, 38, 'jump #1', FUCHSIA);
+    ctx.restore();
+  }
+  if (step >= 2) {
+    ctx.save();
+    ctx.strokeStyle = EMERALD;
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(nodeX(2), evenY - 46);
+    ctx.quadraticCurveTo((nodeX(2) + nodeX(0)) / 2, evenY - 190, nodeX(0), evenY - 46);
+    ctx.stroke();
+    K.drawPill(ctx, nodeX(1), evenY - 135, 130, 38, 'jump #2', EMERALD);
+    ctx.restore();
+  }
+
+  // Draw Even nodes
+  EVENS.forEach((v) => {
+    const x = nodeX(v);
+    const isStart = v === 4;
+    const isMid = v === 2 && step >= 1;
+    const isGoal = v === 0 && step >= 2;
+    const col = isGoal ? EMERALD : isMid ? FUCHSIA : isStart ? CYAN : '#475569';
+    ctx.save();
+    if (isGoal || isMid || (step === 0 && isStart)) {
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 28;
+    }
+    ctx.beginPath();
+    ctx.arc(x, evenY, 46, 0, Math.PI * 2);
+    ctx.fillStyle = K.hexAlpha(col, isGoal || isMid || isStart ? 0.30 : 0.10);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 36px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(v), x, evenY);
+
+    const distLbl = v === 4 ? 'dist=0' : isMid ? 'dist=1' : isGoal ? 'dist=2' : 'unvisited';
+    ctx.fillStyle = isGoal ? EMERALD : '#94a3b8';
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    ctx.fillText(distLbl, x, evenY + 72);
+    ctx.restore();
+  });
+
+  // Draw Odd nodes (unvisited lane)
+  ODDS.forEach((v) => {
+    const x = nodeX(v);
+    ctx.beginPath();
+    ctx.arc(x, oddY, 42, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(232,121,249,0.08)';
+    ctx.fill();
+    ctx.strokeStyle = K.hexAlpha(FUCHSIA, 0.45);
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 30px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(v), x, oddY);
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 16px "Adwaita Mono", monospace';
+    ctx.fillText('skipped', x, oddY + 66);
+  });
+
+  const line = step === 0 ? 2 : step === 1 ? 7 : step === 2 ? 10 : 12;
+  K.drawCodePanel(ctx, 970, 250, 880, 610, CODE, line, CYAN, 'YOUR PYTHON SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Min Ops = 2',
+    subtitle: 'Parity-Split SortedList BFS Pops Visited Ranges Fast',
+    time: 'O(n log n)',
+    space: 'O(n)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, CYAN);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "id": 3345,
+  "title": "Smallest Divisible Digit Product I",
+  "slug": "smallest-divisible-digit-product-i",
+  "difficulty": "Easy",
+  "submission_id": 2096865920,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.7 MB",
+  "timestamp": 1786029574,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/smallest-divisible-digit-product-i/"
+}

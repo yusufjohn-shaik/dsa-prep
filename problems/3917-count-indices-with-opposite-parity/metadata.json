@@ -1,0 +1,14 @@
+{
+  "id": 3917,
+  "title": "Count Indices With Opposite Parity",
+  "slug": "count-indices-with-opposite-parity",
+  "difficulty": "Easy",
+  "submission_id": 1993751546,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "51 ms",
+  "memory": "19.1 MB",
+  "timestamp": 1777776137,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/count-indices-with-opposite-parity/"
+}

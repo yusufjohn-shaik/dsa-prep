@@ -1,0 +1,14 @@
+{
+  "id": 2667,
+  "title": "Create Hello World Function",
+  "slug": "create-hello-world-function",
+  "difficulty": "Easy",
+  "submission_id": 1987593423,
+  "lang": "javascript",
+  "lang_verbose": "JavaScript",
+  "runtime": "34 ms",
+  "memory": "52.5 MB",
+  "timestamp": 1777108173,
+  "solution_file": "solution.js",
+  "leetcode_url": "https://leetcode.com/problems/create-hello-world-function/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 3285,
+  "title": "Find Indices of Stable Mountains",
+  "slug": "find-indices-of-stable-mountains",
+  "difficulty": "Easy",
+  "submission_id": 2005365049,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.4 MB",
+  "timestamp": 1779005736,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/find-indices-of-stable-mountains/"
+}

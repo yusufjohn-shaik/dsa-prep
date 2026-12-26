@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3600 — Maximize Spanning Tree Stability with Upgrades</title>
+<style>html,body{margin:0;background:#070d12;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const EMERALD = '#10b981';
+const AMBER = '#f59e0b';
+const ROSE = '#f43f5e';
+const WHITE = '#e2e8f0';
+
+window.SCENE_DURATION = 36;
+window.PREVIEW_TIME = 21.5;
+
+const CODE = [
+  'def can(mid):',
+  '  dsu = DSU(n); upgrades = 0; used = 0',
+  '  for u,v,s,m in edges:',
+  '    if m == 1: # mandatory',
+  '      if s < mid or not dsu.union(u,v):',
+  '        return False',
+  '  # 1) optional edges with s >= mid (free)',
+  '  for u,v in no_upgrade: dsu.union(u,v)',
+  '  # 2) optional with 2*s >= mid (cost 1)',
+  '  for u,v in need_upgrade:',
+  '    if upgrades < k and dsu.union(u,v):',
+  '      upgrades += 1',
+  '  return used == n - 1',
+  'binary_search(lo=0, hi=2*10**5)',
+];
+
+// 4-node graph
+const NODES = [
+  { id: 0, x: 250, y: 360 },
+  { id: 1, x: 650, y: 340 },
+  { id: 2, x: 260, y: 690 },
+  { id: 3, x: 660, y: 700 },
+];
+const EDGES = [
+  { u: 0, v: 1, s: 6, m: 1 }, // mandatory
+  { u: 1, v: 3, s: 4, m: 0 }, // optional (free at mid=4, needs upgrade at mid=6)
+  { u: 0, v: 2, s: 3, m: 0 }, // optional (2*3=6 >= mid=6!)
+  { u: 2, v: 3, s: 2, m: 0 }, // optional (2*2=4)
+];
+// k = 2 upgrades available
+const TESTS = [
+  { mid: 4, cap: 'Binary Search mid = 4 → mandatory + free edges connect all! PASS ✓', line: 7, ok: true, mode: [2, 1, 3, 0] },
+  { mid: 6, cap: 'Binary Search mid = 6 → upgrade (0,2) & (1,3) using k=2! PASS ✓', line: 11, ok: true, mode: [2, 3, 3, 0] },
+  { mid: 7, cap: 'Binary Search mid = 7 → mandatory edge s=6 < 7! FAIL ✗', line: 5, ok: false, mode: [4, 0, 0, 0] },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#060c11', bg1: '#0f172a', glow: 'rgba(16,185,129,0.12)' });
+  K.drawHeader(ctx, {
+    lc: 3600,
+    title: 'Max Spanning Tree Stability',
+    tag: 'BINARY SEARCH + DSU',
+    lang: 'PYTHON',
+    accent: EMERALD,
+  });
+
+  const ti = t < 11 ? 0 : t < 22 ? 1 : 2;
+  const cur = TESTS[ti];
+  const pOutro = K.easeInOut(K.seg(t, 31.8, 33.2));
+
+  K.drawCaption(ctx, cur.cap, cur.ok ? (ti === 1 ? AMBER : EMERALD) : ROSE);
+
+  // Threshold dial badge
+  K.drawPill(ctx, 455, 252, 420, 58, `TEST mid = ${cur.mid}   •   k = 2 upgrades`, cur.ok ? EMERALD : ROSE);
+
+  // Draw edges: 0=unused, 1=free emerald, 2=mandatory white, 3=upgraded amber, 4=fail red
+  EDGES.forEach((e, idx) => {
+    const a = NODES[e.u], b = NODES[e.v];
+    const mode = cur.mode[idx];
+    const col = mode === 2 ? WHITE : mode === 1 ? EMERALD : mode === 3 ? AMBER : mode === 4 ? ROSE : '#334155';
+    ctx.save();
+    if (mode === 3) ctx.setLineDash([12, 8]);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = mode > 0 ? 7 : 3;
+    if (mode === 1 || mode === 3) {
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 18;
+    }
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.setLineDash([]);
+
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    const lbl = mode === 3 ? `${e.s}→${e.s * 2} ⚡` : e.m ? `s=${e.s} ★` : `s=${e.s}`;
+    K.roundRect(ctx, mx - 58, my - 22, 116, 44, 14);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, mx, my);
+    ctx.restore();
+  });
+
+  // Draw nodes
+  NODES.forEach((n) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, 44, 0, Math.PI * 2);
+    ctx.fillStyle = '#0f172a';
+    ctx.fill();
+    ctx.strokeStyle = EMERALD;
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 32px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(n.id), n.x, n.y);
+    ctx.restore();
+  });
+
+  // Legend
+  K.drawPill(ctx, 210, 845, 190, 44, '★ Mandatory', WHITE);
+  K.drawPill(ctx, 435, 845, 180, 44, 'Free Edge', EMERALD);
+  K.drawPill(ctx, 665, 845, 210, 44, '⚡ 2× Upgraded', AMBER);
+
+  K.drawCodePanel(ctx, 940, 250, 910, 620, CODE, cur.line, EMERALD, 'YOUR PYTHON SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Max Stability = 6',
+    subtitle: 'Binary Search on mid + Greedy DSU Spanning Check',
+    time: 'O((V + E) log S)',
+    space: 'O(V + E)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, EMERALD);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

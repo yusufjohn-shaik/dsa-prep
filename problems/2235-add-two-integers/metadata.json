@@ -1,0 +1,14 @@
+{
+  "id": 2235,
+  "title": "Add Two Integers",
+  "slug": "add-two-integers",
+  "difficulty": "Easy",
+  "submission_id": 1986119071,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.3 MB",
+  "timestamp": 1776944963,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/add-two-integers/"
+}

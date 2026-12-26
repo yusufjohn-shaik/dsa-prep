@@ -24,4 +24,8 @@ dist-ssr
 *.ntvs*
 *.njsproj
 *.sln
-*.sw?
+# Local animation renders (keep source scenes in git, host MP4s externally)
+renders/
+*.mp4
+__pycache__/
+*.pyc

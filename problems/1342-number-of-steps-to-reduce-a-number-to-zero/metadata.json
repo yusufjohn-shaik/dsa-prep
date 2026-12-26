@@ -1,0 +1,14 @@
+{
+  "id": 1342,
+  "title": "Number of Steps to Reduce a Number to Zero",
+  "slug": "number-of-steps-to-reduce-a-number-to-zero",
+  "difficulty": "Easy",
+  "submission_id": 1984291130,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1776760435,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/number-of-steps-to-reduce-a-number-to-zero/"
+}

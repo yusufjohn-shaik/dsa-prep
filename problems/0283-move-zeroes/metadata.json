@@ -1,0 +1,14 @@
+{
+  "id": 283,
+  "title": "Move Zeroes",
+  "slug": "move-zeroes",
+  "difficulty": "Easy",
+  "submission_id": 2168382937,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "4 ms",
+  "memory": "20.6 MB",
+  "timestamp": 1791647352,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/move-zeroes/"
+}

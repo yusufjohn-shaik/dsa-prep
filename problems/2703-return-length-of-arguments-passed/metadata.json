@@ -1,0 +1,14 @@
+{
+  "id": 2703,
+  "title": "Return Length of Arguments Passed",
+  "slug": "return-length-of-arguments-passed",
+  "difficulty": "Easy",
+  "submission_id": 2010109631,
+  "lang": "javascript",
+  "lang_verbose": "JavaScript",
+  "runtime": "27 ms",
+  "memory": "53.1 MB",
+  "timestamp": 1779469746,
+  "solution_file": "solution.js",
+  "leetcode_url": "https://leetcode.com/problems/return-length-of-arguments-passed/"
+}

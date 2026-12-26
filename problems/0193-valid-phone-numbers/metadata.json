@@ -1,0 +1,14 @@
+{
+  "id": 193,
+  "title": "Valid Phone Numbers",
+  "slug": "valid-phone-numbers",
+  "difficulty": "Easy",
+  "submission_id": 2159299196,
+  "lang": "bash",
+  "lang_verbose": "Bash",
+  "runtime": "62 ms",
+  "memory": "3.5 MB",
+  "timestamp": 1790866031,
+  "solution_file": "solution.bash",
+  "leetcode_url": "https://leetcode.com/problems/valid-phone-numbers/"
+}

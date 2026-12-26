@@ -1,0 +1,14 @@
+{
+  "id": 217,
+  "title": "Contains Duplicate",
+  "slug": "contains-duplicate",
+  "difficulty": "Easy",
+  "submission_id": 2182358406,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "26 ms",
+  "memory": "82.7 MB",
+  "timestamp": 1793029386,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/contains-duplicate/"
+}

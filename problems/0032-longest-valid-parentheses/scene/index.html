@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 32 — Longest Valid Parentheses</title>
+<style>html,body{margin:0;background:#080d1a;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const ACCENT = '#10b981';
+const CORAL = '#f43f5e';
+const SKY = '#38bdf8';
+
+window.SCENE_DURATION = 32;
+window.PREVIEW_TIME = 19.5;
+
+const CODE = [
+  'stack<int> st; st.push(-1);',
+  'int ans = 0;',
+  'for (int i = 0; i < n; i++) {',
+  '  if (s[i] == \'(\') {',
+  '    st.push(i);',
+  '  } else {',
+  '    st.pop();',
+  '    if (st.empty()) st.push(i);',
+  '    else ans = max(ans, i - st.top());',
+  '  }',
+  '}',
+  'return ans;',
+];
+
+const S = ')()())';
+// Precompute steps for ')()())'
+const STEPS = [
+  { i: 0, ch: ')', stack: [0], action: 'pop -1 → empty → push anchor 0', line: 7, ans: 0, bridge: null, anchor: true },
+  { i: 1, ch: '(', stack: [0, 1], action: 'push index 1', line: 4, ans: 0, bridge: null, anchor: false },
+  { i: 2, ch: ')', stack: [0], action: 'pop 1 → span 2 - 0 = 2', line: 8, ans: 2, bridge: [1, 2], anchor: false },
+  { i: 3, ch: '(', stack: [0, 3], action: 'push index 3', line: 4, ans: 2, bridge: null, anchor: false },
+  { i: 4, ch: ')', stack: [0], action: 'pop 3 → span 4 - 0 = 4 (BEST!)', line: 8, ans: 4, bridge: [1, 4], anchor: false },
+  { i: 5, ch: ')', stack: [5], action: 'pop 0 → empty → push anchor 5', line: 7, ans: 4, bridge: null, anchor: true },
+];
+
+const STEP_START = 3.0;
+const STEP_DUR = 4.0;
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#070b14', bg1: '#0f172a', glow: 'rgba(16,185,129,0.12)' });
+  K.drawHeader(ctx, {
+    lc: 32,
+    title: 'Longest Valid Parentheses',
+    tag: 'INDEX STACK',
+    lang: 'C++',
+    accent: ACCENT,
+  });
+
+  const activeIdx = t < STEP_START ? -1 : Math.min(STEPS.length - 1, Math.floor((t - STEP_START) / STEP_DUR));
+  const localP = activeIdx < 0 ? 0 : K.seg(t, STEP_START + activeIdx * STEP_DUR, STEP_START + (activeIdx + 1) * STEP_DUR);
+  const curStep = activeIdx >= 0 ? STEPS[activeIdx] : { stack: [-1], ans: 0, line: 0, action: 'Seed stack with base anchor -1' };
+  const pOutro = K.easeInOut(K.seg(t, 28.0, 29.4));
+
+  const caption = activeIdx < 0
+    ? 'Start with base index -1 inside the stack'
+    : `i = ${curStep.i} ('${curStep.ch}') :  ${curStep.action}`;
+  K.drawCaption(ctx, caption, curStep.anchor ? CORAL : ACCENT);
+
+  // Character rail on left-top
+  const cellW = 122, cellH = 122, gap = 24;
+  const rx = 120, ry = 350;
+
+  // Draw completed span bridges above characters
+  STEPS.forEach((st, idx) => {
+    if (!st.bridge || idx > activeIdx) return;
+    const isCurrent = idx === activeIdx;
+    const p = isCurrent ? K.easeOut(K.seg(localP, 0.25, 0.75)) : 1;
+    const [l, r] = st.bridge;
+    const x1 = rx + l * (cellW + gap) + 8;
+    const x2 = rx + r * (cellW + gap) + cellW - 8;
+    const h = l === 1 && r === 4 ? 108 : 58;
+    ctx.save();
+    ctx.globalAlpha = isCurrent ? p : 0.48;
+    ctx.strokeStyle = ACCENT;
+    ctx.lineWidth = r - l === 3 ? 5 : 3.5;
+    ctx.beginPath();
+    ctx.moveTo(x1, ry - 12);
+    ctx.quadraticCurveTo((x1 + x2) / 2, ry - 12 - h, x2, ry - 12);
+    ctx.stroke();
+
+    const lenLabel = r - l + 1;
+    K.roundRect(ctx, (x1 + x2) / 2 - 44, ry - h - 22, 88, 34, 17);
+    ctx.fillStyle = '#064e3b';
+    ctx.fill();
+    ctx.strokeStyle = ACCENT;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#ecfdf5';
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`len ${lenLabel}`, (x1 + x2) / 2, ry - h - 4);
+    ctx.restore();
+  });
+
+  // Draw characters
+  for (let i = 0; i < S.length; i++) {
+    const x = rx + i * (cellW + gap);
+    const isNow = i === activeIdx;
+    const isBest = activeIdx >= 4 && i >= 1 && i <= 4;
+    const isAnchor = (i === 0 && activeIdx >= 0 && activeIdx < 5) || (i === 5 && activeIdx >= 5);
+    const color = isAnchor ? CORAL : isBest ? ACCENT : isNow ? SKY : 'rgba(148,163,184,0.45)';
+
+    ctx.save();
+    if (isNow) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 24;
+    }
+    K.roundRect(ctx, x, ry, cellW, cellH, 20);
+    ctx.fillStyle = isBest ? 'rgba(16,185,129,0.20)' : isAnchor ? 'rgba(244,63,94,0.18)' : 'rgba(15,23,42,0.85)';
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = isNow ? 4 : 2.5;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 62px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(S[i], x + cellW / 2, ry + cellH / 2 - 2);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 20px "Adwaita Mono", monospace';
+    ctx.fillText(String(i), x + cellW / 2, ry + cellH + 28);
+    ctx.restore();
+  }
+
+  // Pointer triangle under active index
+  if (activeIdx >= 0) {
+    const targetX = rx + activeIdx * (cellW + gap) + cellW / 2;
+    const prevX = activeIdx === 0 ? targetX : rx + (activeIdx - 1) * (cellW + gap) + cellW / 2;
+    const px = K.lerp(prevX, targetX, K.easeOut(K.seg(localP, 0, 0.28)));
+    ctx.fillStyle = SKY;
+    ctx.beginPath();
+    ctx.moveTo(px, ry + cellH + 54);
+    ctx.lineTo(px - 14, ry + cellH + 78);
+    ctx.lineTo(px + 14, ry + cellH + 78);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Vertical stack rail (center-left)
+  const sx = 240, sy = 590, sw = 220, sh = 310;
+  ctx.save();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('INDEX STACK (st)', sx + sw / 2, sy - 22);
+
+  // U-shaped bucket
+  ctx.strokeStyle = 'rgba(148,163,184,0.6)';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy);
+  ctx.lineTo(sx, sy + sh);
+  ctx.lineTo(sx + sw, sy + sh);
+  ctx.lineTo(sx + sw, sy);
+  ctx.stroke();
+
+  curStep.stack.forEach((val, idx) => {
+    const chipH = 68;
+    const cy = sy + sh - 16 - (idx + 1) * (chipH + 12);
+    const isTop = idx === curStep.stack.length - 1;
+    const col = idx === 0 ? CORAL : SKY;
+    K.roundRect(ctx, sx + 18, cy, sw - 36, chipH, 14);
+    ctx.fillStyle = K.hexAlpha(col, 0.22);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isTop ? 3.5 : 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 32px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(val), sx + sw / 2, cy + chipH / 2 + 1);
+
+    if (isTop) {
+      ctx.fillStyle = col;
+      ctx.font = '700 16px "Adwaita Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('← top()', sx + sw + 18, cy + chipH / 2 + 1);
+    }
+  });
+  ctx.restore();
+
+  // Best answer badge
+  K.roundRect(ctx, 640, 660, 340, 170, 22);
+  ctx.fillStyle = 'rgba(16,185,129,0.12)';
+  ctx.fill();
+  ctx.strokeStyle = ACCENT;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = ACCENT;
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.fillText('MAX VALID LENGTH (ans)', 810, 704);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 72px "Adwaita Sans", sans-serif';
+  ctx.fillText(String(curStep.ans), 810, 774);
+
+  // Code panel
+  K.drawCodePanel(ctx, 1080, 260, 770, 560, CODE, curStep.line, ACCENT, 'YOUR C++ SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Longest Valid = 4',
+    subtitle: 'Anchor Stack Tracks Last Invalid Index',
+    time: 'O(n)',
+    space: 'O(n)',
+    accent: ACCENT,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ACCENT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

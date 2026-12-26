@@ -1,0 +1,14 @@
+{
+  "id": 88,
+  "title": "Merge Sorted Array",
+  "slug": "merge-sorted-array",
+  "difficulty": "Easy",
+  "submission_id": 2191379576,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19 MB",
+  "timestamp": 1794064933,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/merge-sorted-array/"
+}

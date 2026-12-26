@@ -1,0 +1,14 @@
+{
+  "id": 1773,
+  "title": "Count Items Matching a Rule",
+  "slug": "count-items-matching-a-rule",
+  "difficulty": "Easy",
+  "submission_id": 2122210972,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "23.4 MB",
+  "timestamp": 1787852927,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/count-items-matching-a-rule/"
+}

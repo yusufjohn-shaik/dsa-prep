@@ -1,0 +1,14 @@
+{
+  "id": 1025,
+  "title": "Divisor Game",
+  "slug": "divisor-game",
+  "difficulty": "Easy",
+  "submission_id": 2079913982,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "7.7 MB",
+  "timestamp": 1784915090,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/divisor-game/"
+}

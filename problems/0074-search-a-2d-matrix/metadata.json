@@ -1,0 +1,14 @@
+{
+  "id": 74,
+  "title": "Search a 2D Matrix",
+  "slug": "search-a-2d-matrix",
+  "difficulty": "Medium",
+  "submission_id": 2197129280,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "13.4 MB",
+  "timestamp": 1794813666,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/search-a-2d-matrix/"
+}

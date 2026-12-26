@@ -1,0 +1,14 @@
+{
+  "id": 561,
+  "title": "Array Partition",
+  "slug": "array-partition",
+  "difficulty": "Easy",
+  "submission_id": 2006054881,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "4 ms",
+  "memory": "34.1 MB",
+  "timestamp": 1779080371,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/array-partition/"
+}

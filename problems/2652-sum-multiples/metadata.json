@@ -1,0 +1,14 @@
+{
+  "id": 2652,
+  "title": "Sum Multiples",
+  "slug": "sum-multiples",
+  "difficulty": "Easy",
+  "submission_id": 1991726868,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "29 ms",
+  "memory": "19 MB",
+  "timestamp": 1777543885,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/sum-multiples/"
+}

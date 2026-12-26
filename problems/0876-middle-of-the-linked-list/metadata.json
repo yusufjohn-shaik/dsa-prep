@@ -1,0 +1,14 @@
+{
+  "id": 876,
+  "title": "Middle of the Linked List",
+  "slug": "middle-of-the-linked-list",
+  "difficulty": "Easy",
+  "submission_id": 2148817307,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "10 MB",
+  "timestamp": 1790006052,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/middle-of-the-linked-list/"
+}

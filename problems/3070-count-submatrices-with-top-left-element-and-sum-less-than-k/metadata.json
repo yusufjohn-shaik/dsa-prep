@@ -1,0 +1,14 @@
+{
+  "id": 3070,
+  "title": "Count Submatrices with Top-Left Element and Sum Less Than k",
+  "slug": "count-submatrices-with-top-left-element-and-sum-less-than-k",
+  "difficulty": "Medium",
+  "submission_id": 1951632541,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "402 ms",
+  "memory": "64.8 MB",
+  "timestamp": 1773797850,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/count-submatrices-with-top-left-element-and-sum-less-than-k/"
+}

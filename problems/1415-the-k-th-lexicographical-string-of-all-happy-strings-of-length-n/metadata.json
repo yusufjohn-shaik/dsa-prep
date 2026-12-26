@@ -1,0 +1,14 @@
+{
+  "id": 1415,
+  "title": "The k-th Lexicographical String of All Happy Strings of Length n",
+  "slug": "the-k-th-lexicographical-string-of-all-happy-strings-of-length-n",
+  "difficulty": "Medium",
+  "submission_id": 1947550987,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "3 ms",
+  "memory": "19.5 MB",
+  "timestamp": 1773462909,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/the-k-th-lexicographical-string-of-all-happy-strings-of-length-n/"
+}

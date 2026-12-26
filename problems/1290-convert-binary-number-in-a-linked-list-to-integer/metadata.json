@@ -1,0 +1,14 @@
+{
+  "id": 1290,
+  "title": "Convert Binary Number in a Linked List to Integer",
+  "slug": "convert-binary-number-in-a-linked-list-to-integer",
+  "difficulty": "Easy",
+  "submission_id": 1850096220,
+  "lang": "c",
+  "lang_verbose": "C",
+  "runtime": "0 ms",
+  "memory": "8.1 MB",
+  "timestamp": 1765193912,
+  "solution_file": "solution.c",
+  "leetcode_url": "https://leetcode.com/problems/convert-binary-number-in-a-linked-list-to-integer/"
+}

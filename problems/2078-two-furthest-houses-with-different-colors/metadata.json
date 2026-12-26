@@ -1,0 +1,14 @@
+{
+  "id": 2078,
+  "title": "Two Furthest Houses With Different Colors",
+  "slug": "two-furthest-houses-with-different-colors",
+  "difficulty": "Easy",
+  "submission_id": 1984339413,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "3 ms",
+  "memory": "19.3 MB",
+  "timestamp": 1776764833,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/two-furthest-houses-with-different-colors/"
+}

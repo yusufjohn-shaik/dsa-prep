@@ -1,0 +1,14 @@
+{
+  "id": 100,
+  "title": "Same Tree",
+  "slug": "same-tree",
+  "difficulty": "Easy",
+  "submission_id": 2200741571,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "12.6 MB",
+  "timestamp": 1795282713,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/same-tree/"
+}

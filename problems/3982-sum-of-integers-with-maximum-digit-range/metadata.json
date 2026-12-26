@@ -1,0 +1,14 @@
+{
+  "id": 3982,
+  "title": "Sum of Integers with Maximum Digit Range",
+  "slug": "sum-of-integers-with-maximum-digit-range",
+  "difficulty": "Easy",
+  "submission_id": 2056452353,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "22 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1783222597,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/sum-of-integers-with-maximum-digit-range/"
+}

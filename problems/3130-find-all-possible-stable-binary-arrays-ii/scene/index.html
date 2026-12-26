@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3130 — Find All Possible Stable Binary Arrays II</title>
+<style>html,body{margin:0;background:#07111e;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const SKY = '#38bdf8';
+const ORANGE = '#fb923c';
+const RED = '#f43f5e';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 32;
+window.PREVIEW_TIME = 18.5;
+
+const CODE = [
+  'for i in range(1, min(limit, zero) + 1):',
+  '    dp0[i][0] = 1',
+  'for j in range(1, min(limit, one) + 1):',
+  '    dp1[0][j] = 1',
+  'for i in range(zero + 1):',
+  '  for j in range(one + 1):',
+  '    if i > 0 and j > 0:',
+  '      dp0[i][j] = dp0[i-1][j] + dp1[i-1][j]',
+  '      if i - limit - 1 >= 0:',
+  '        dp0[i][j] -= dp1[i-limit-1][j]',
+  '      dp1[i][j] = dp1[i][j-1] + dp0[i][j-1]',
+  '      if j - limit - 1 >= 0:',
+  '        dp1[i][j] -= dp0[i][j-limit-1]',
+  'return (dp0[zero][one] + dp1[zero][one]) % MOD',
+];
+
+// Example: zero=3, one=2, limit=2
+const ZERO = 3, ONE = 2, LIMIT = 2;
+const dp0 = Array.from({ length: ZERO + 1 }, () => Array(ONE + 1).fill(0));
+const dp1 = Array.from({ length: ZERO + 1 }, () => Array(ONE + 1).fill(0));
+for (let i = 1; i <= Math.min(LIMIT, ZERO); i++) dp0[i][0] = 1;
+for (let j = 1; j <= Math.min(LIMIT, ONE); j++) dp1[0][j] = 1;
+for (let i = 1; i <= ZERO; i++) {
+  for (let j = 1; j <= ONE; j++) {
+    dp0[i][j] = dp0[i - 1][j] + dp1[i - 1][j] - (i - LIMIT - 1 >= 0 ? dp1[i - LIMIT - 1][j] : 0);
+    dp1[i][j] = dp1[i][j - 1] + dp0[i][j - 1] - (j - LIMIT - 1 >= 0 ? dp0[i][j - 1 - LIMIT] : 0);
+  }
+}
+
+const ORDER = [];
+for (let i = 1; i <= ZERO; i++) for (let j = 1; j <= ONE; j++) ORDER.push([i, j]);
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#06101c', bg1: '#0f1c2e', glow: 'rgba(56,189,248,0.12)' });
+  K.drawHeader(ctx, {
+    lc: 3130,
+    title: 'Stable Binary Arrays II',
+    tag: 'DUAL DP + WINDOW SUBTRACT',
+    lang: 'PYTHON',
+    accent: SKY,
+  });
+
+  const stepStart = 3.5;
+  const stepDur = 3.6;
+  const stepIdx = t < stepStart ? -1 : Math.min(ORDER.length - 1, Math.floor((t - stepStart) / stepDur));
+  const curCell = stepIdx >= 0 ? ORDER[stepIdx] : null;
+  const pOutro = K.easeInOut(K.seg(t, 27.8, 29.2));
+
+  let caption = 'zero = 3, one = 2, limit = 2  —  seed base runs of length ≤ limit';
+  let line = 1;
+  if (curCell) {
+    const [ci, cj] = curCell;
+    const sub = ci - LIMIT - 1 >= 0;
+    caption = sub
+      ? `(${ci},${cj}): subtract over-limit tail dp1[${ci - LIMIT - 1}][${cj}] = ${dp1[ci - LIMIT - 1][cj]}`
+      : `(${ci},${cj}): dp0 = ${dp0[ci][cj]}   •   dp1 = ${dp1[ci][cj]}`;
+    line = sub ? 9 : 7;
+  }
+  if (t >= 25.2) {
+    caption = `Total stable arrays = dp0[3][2] + dp1[3][2] = ${dp0[3][2]} + ${dp1[3][2]} = ${dp0[3][2] + dp1[3][2]}`;
+    line = 13;
+  }
+  K.drawCaption(ctx, caption, t >= 25.2 ? EMERALD : (curCell && curCell[0] - LIMIT - 1 >= 0) ? RED : SKY);
+
+  function drawTable(tx, ty, table, label, accent, isZero) {
+    const cs = 96, gap = 12;
+    ctx.fillStyle = accent;
+    ctx.font = '700 20px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, tx + (3 * cs + 2 * gap) / 2, ty - 42);
+
+    // col headers
+    for (let j = 0; j <= ONE; j++) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 16px "Adwaita Mono", monospace';
+      ctx.fillText(`j=${j}`, tx + j * (cs + gap) + cs / 2, ty - 14);
+    }
+
+    for (let i = 0; i <= ZERO; i++) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 16px "Adwaita Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`i=${i}`, tx - 14, ty + i * (cs + gap) + cs / 2 + 5);
+
+      for (let j = 0; j <= ONE; j++) {
+        const x = tx + j * (cs + gap);
+        const y = ty + i * (cs + gap);
+        const isBase = (isZero && j === 0 && i >= 1 && i <= LIMIT) || (!isZero && i === 0 && j >= 1 && j <= LIMIT);
+        const oIdx = ORDER.findIndex(([oi, oj]) => oi === i && oj === j);
+        const filled = isBase || (oIdx !== -1 && oIdx <= stepIdx) || (i === 0 && j === 0);
+        const isCur = curCell && curCell[0] === i && curCell[1] === j;
+        const isTailSub = !isZero && curCell && curCell[0] - LIMIT - 1 === i && curCell[1] === j && curCell[0] - LIMIT - 1 >= 0;
+
+        const col = isTailSub ? RED : isCur ? EMERALD : filled ? accent : '#334155';
+        ctx.save();
+        if (isCur || isTailSub) {
+          ctx.shadowColor = col;
+          ctx.shadowBlur = 22;
+        }
+        K.roundRect(ctx, x, y, cs, cs, 14);
+        ctx.fillStyle = K.hexAlpha(col, isCur || isTailSub ? 0.30 : filled ? 0.16 : 0.06);
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = isCur || isTailSub ? 3.5 : 2;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = filled ? '#f8fafc' : '#475569';
+        ctx.font = '700 32px "Adwaita Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(filled ? String(table[i][j]) : '·', x + cs / 2, y + cs / 2);
+        ctx.restore();
+      }
+    }
+  }
+
+  drawTable(150, 320, dp0, 'dp0  (ends with 0)', SKY, true);
+  drawTable(560, 320, dp1, 'dp1  (ends with 1)', ORANGE, false);
+
+  // Answer pill
+  const ans = dp0[3][2] + dp1[3][2];
+  K.drawPill(ctx, 515, 840, 560, 68, `dp0[3][2] + dp1[3][2] = ${dp0[3][2]} + ${dp1[3][2]} = ${ans}`, t >= 25.2 ? EMERALD : SKY);
+
+  K.drawCodePanel(ctx, 990, 250, 860, 600, CODE, line, SKY, 'YOUR PYTHON SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: `Answer = ${ans}`,
+    subtitle: 'Dual DP Lattice With O(1) Tail Subtraction',
+    time: 'O(zero · one)',
+    space: 'O(zero · one)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, SKY);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

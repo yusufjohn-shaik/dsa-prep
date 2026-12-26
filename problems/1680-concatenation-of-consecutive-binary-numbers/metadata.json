@@ -1,0 +1,14 @@
+{
+  "id": 1680,
+  "title": "Concatenation of Consecutive Binary Numbers",
+  "slug": "concatenation-of-consecutive-binary-numbers",
+  "difficulty": "Medium",
+  "submission_id": 1933195160,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "753 ms",
+  "memory": "19.1 MB",
+  "timestamp": 1772242457,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/concatenation-of-consecutive-binary-numbers/"
+}

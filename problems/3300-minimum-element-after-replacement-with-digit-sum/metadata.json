@@ -1,0 +1,14 @@
+{
+  "id": 3300,
+  "title": "Minimum Element After Replacement With Digit Sum",
+  "slug": "minimum-element-after-replacement-with-digit-sum",
+  "difficulty": "Easy",
+  "submission_id": 2016062669,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "3 ms",
+  "memory": "19.3 MB",
+  "timestamp": 1780030776,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/minimum-element-after-replacement-with-digit-sum/"
+}

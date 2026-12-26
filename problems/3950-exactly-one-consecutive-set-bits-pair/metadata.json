@@ -1,0 +1,14 @@
+{
+  "id": 3950,
+  "title": "Exactly One Consecutive Set Bits Pair",
+  "slug": "exactly-one-consecutive-set-bits-pair",
+  "difficulty": "Easy",
+  "submission_id": 2032662636,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "2 ms",
+  "memory": "19.3 MB",
+  "timestamp": 1781429495,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/exactly-one-consecutive-set-bits-pair/"
+}

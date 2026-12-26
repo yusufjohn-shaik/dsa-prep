@@ -1,0 +1,14 @@
+{
+  "id": 169,
+  "title": "Majority Element",
+  "slug": "majority-element",
+  "difficulty": "Easy",
+  "submission_id": 2184744464,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "21.5 MB",
+  "timestamp": 1793281183,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/majority-element/"
+}

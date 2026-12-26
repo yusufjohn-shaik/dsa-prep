@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 1622 — Fancy Sequence</title>
+<style>html,body{margin:0;background:#0a0614;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const VIOLET = '#a855f7';
+const CYAN = '#22d3ee';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 34;
+window.PREVIEW_TIME = 19.0;
+
+const CODE = [
+  'self.mul, self.add = 1, 0',
+  'def append(val):',
+  '  inv = pow(self.mul, -1, MOD)',
+  '  raw = (val - self.add) * inv % MOD',
+  '  self.seq.append(raw)',
+  'def addAll(inc):',
+  '  self.add = (self.add + inc) % MOD',
+  'def multAll(m):',
+  '  self.mul = self.mul * m % MOD',
+  '  self.add = self.add * m % MOD',
+  'def getIndex(idx):',
+  '  return (seq[idx] * mul + add) % MOD',
+];
+
+const OPS = [
+  { label: 'append(2)', raw: [2], mul: 1, add: 0, line: 4, note: 'No transform yet → store raw 2' },
+  { label: 'addAll(3)', raw: [2], mul: 1, add: 3, line: 6, note: 'Shift lens: add = 0 + 3 = 3  (seq untouched!)' },
+  { label: 'append(7)', raw: [2, 4], mul: 1, add: 3, line: 3, note: 'Rewind (7 - 3) × 1⁻¹ = 4 → store raw 4' },
+  { label: 'multAll(2)', raw: [2, 4], mul: 2, add: 6, line: 8, note: 'Scale lens: mul = 2, add = 3 × 2 = 6' },
+  { label: 'getIndex(0)', raw: [2, 4], mul: 2, add: 6, line: 11, note: 'Project raw 2: (2 × 2 + 6) = 10' },
+  { label: 'getIndex(1)', raw: [2, 4], mul: 2, add: 6, line: 11, note: 'Project raw 4: (4 × 2 + 6) = 14' },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#090512', bg1: '#150d24', glow: 'rgba(168,85,247,0.14)' });
+  K.drawHeader(ctx, {
+    lc: 1622,
+    title: 'Fancy Sequence',
+    tag: 'AFFINE LENS + MOD INV',
+    lang: 'PYTHON',
+    accent: VIOLET,
+  });
+
+  const stepStart = 2.6;
+  const stepDur = 4.2;
+  const idx = t < stepStart ? -1 : Math.min(OPS.length - 1, Math.floor((t - stepStart) / stepDur));
+  const op = idx >= 0 ? OPS[idx] : { label: 'init()', raw: [], mul: 1, add: 0, line: 0, note: 'Maintain ONE global affine transform: f(x) = x · mul + add' };
+  const pOutro = K.easeInOut(K.seg(t, 29.8, 31.2));
+
+  K.drawCaption(ctx, `${op.label}  —  ${op.note}`, idx >= 4 ? EMERALD : VIOLET);
+
+  // Left side: Raw stored array -> Affine Lens -> Real Value
+  const rawX = 110, rawY = 360;
+  K.roundRect(ctx, rawX, rawY, 270, 440, 22);
+  ctx.fillStyle = 'rgba(15,23,42,0.72)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('STORED self.seq', rawX + 135, rawY + 40);
+
+  // Lens prism in the middle
+  const lx = 480, ly = 420, lw = 220, lh = 310;
+  ctx.save();
+  ctx.shadowColor = VIOLET;
+  ctx.shadowBlur = 32;
+  K.roundRect(ctx, lx, ly, lw, lh, 32);
+  ctx.fillStyle = K.hexAlpha(VIOLET, 0.22);
+  ctx.fill();
+  ctx.strokeStyle = VIOLET;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#f3e8ff';
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.fillText('AFFINE LENS', lx + lw / 2, ly + 56);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 34px "Adwaita Mono", monospace';
+  ctx.fillText(`× ${op.mul}`, lx + lw / 2, ly + 132);
+  ctx.fillText(`+ ${op.add}`, lx + lw / 2, ly + 190);
+  ctx.fillStyle = CYAN;
+  ctx.font = '600 18px "Adwaita Mono", monospace';
+  ctx.fillText('O(1) update!', lx + lw / 2, ly + 260);
+  ctx.restore();
+
+  // Right-of-lens: Live projected values
+  const outX = 790, outY = 360;
+  K.roundRect(ctx, outX, outY, 270, 440, 22);
+  ctx.fillStyle = 'rgba(15,23,42,0.72)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(CYAN, 0.45);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = CYAN;
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.fillText('LIVE VALUE', outX + 135, outY + 40);
+
+  // Draw stored items & rays through lens
+  op.raw.forEach((rv, i) => {
+    const cy = rawY + 125 + i * 140;
+    const realVal = rv * op.mul + op.add;
+    const highlight = (idx === 4 && i === 0) || (idx === 5 && i === 1);
+
+    // Raw box
+    K.roundRect(ctx, rawX + 45, cy - 38, 180, 76, 16);
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fill();
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 32px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`[${i}] = ${rv}`, rawX + 135, cy);
+
+    // Ray arrow through lens
+    K.drawArrow(ctx, rawX + 230, cy, lx - 10, cy, idx === 2 && i === 1 ? '#f59e0b' : VIOLET, 3.5);
+    K.drawArrow(ctx, lx + lw + 10, cy, outX + 35, cy, highlight ? EMERALD : CYAN, 3.5);
+
+    // Output box
+    ctx.save();
+    if (highlight) {
+      ctx.shadowColor = EMERALD;
+      ctx.shadowBlur = 24;
+    }
+    K.roundRect(ctx, outX + 45, cy - 38, 180, 76, 16);
+    ctx.fillStyle = K.hexAlpha(highlight ? EMERALD : CYAN, highlight ? 0.28 : 0.16);
+    ctx.fill();
+    ctx.strokeStyle = highlight ? EMERALD : CYAN;
+    ctx.lineWidth = highlight ? 3.5 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 34px "Adwaita Mono", monospace';
+    ctx.fillText(String(realVal), outX + 135, cy);
+    ctx.restore();
+  });
+
+  // Inverse label on append(7)
+  if (idx === 2) {
+    K.drawPill(ctx, 590, 292, 460, 50, 'append(7) rewinds: (7 - 3) × inv(1) = 4', '#f59e0b');
+  }
+
+  // Operations timeline strip at bottom
+  const bx = 110, by = 860, bw = 148;
+  OPS.forEach((o, i) => {
+    const x = bx + i * (bw + 12);
+    const done = i <= idx;
+    const now = i === idx;
+    K.roundRect(ctx, x, by, bw, 56, 12);
+    ctx.fillStyle = now ? K.hexAlpha(VIOLET, 0.35) : done ? 'rgba(16,185,129,0.14)' : 'rgba(255,255,255,0.04)';
+    ctx.fill();
+    ctx.strokeStyle = now ? VIOLET : done ? EMERALD : 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = now ? 2.5 : 1.5;
+    ctx.stroke();
+    ctx.fillStyle = done ? '#f8fafc' : '#64748b';
+    ctx.font = '600 16px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(o.label, x + bw / 2, by + 29);
+  });
+
+  K.drawCodePanel(ctx, 1110, 260, 740, 550, CODE, op.line, VIOLET, 'YOUR PYTHON SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'All Ops in O(1)',
+    subtitle: 'Lazy Affine Transform + Modular Inverse Rewind',
+    time: 'O(1) per op',
+    space: 'O(n)',
+    accent: VIOLET,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, VIOLET);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

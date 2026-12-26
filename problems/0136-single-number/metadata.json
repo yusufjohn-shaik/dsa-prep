@@ -1,0 +1,14 @@
+{
+  "id": 136,
+  "title": "Single Number",
+  "slug": "single-number",
+  "difficulty": "Easy",
+  "submission_id": 2177873489,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "20.6 MB",
+  "timestamp": 1792580896,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/single-number/"
+}

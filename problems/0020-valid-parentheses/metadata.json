@@ -1,0 +1,14 @@
+{
+  "id": 20,
+  "title": "Valid Parentheses",
+  "slug": "valid-parentheses",
+  "difficulty": "Easy",
+  "submission_id": 2165508360,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.8 MB",
+  "timestamp": 1791390823,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/valid-parentheses/"
+}

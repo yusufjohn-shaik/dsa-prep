@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DSA Vault — Achievements, Interactive Animations & Revision</title>
+  <link rel="stylesheet" href="app/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand" id="goHome" title="Back to Vault">
+      <div class="brand-mark">{ }</div>
+      <div>
+        <div class="brand-title">DSA Vault</div>
+        <div class="brand-sub">Achievements • Interactive Animations • Revision</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-sound on" id="soundToggle" title="Toggle pointer & step sound effects (M)">
+        <span class="sound-pulse" id="soundPulse"></span>
+        <span id="soundLabel">Sound ON</span>
+      </button>
+      <a class="btn" href="https://leetcode.com/problemset/" target="_blank" rel="noreferrer">LeetCode ↗</a>
+    </div>
+  </header>
+
+  <main class="container" id="app"></main>
+
+  <script src="app/sfx.js"></script>
+  <script src="app/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "id": 1688,
+  "title": "Count of Matches in Tournament",
+  "slug": "count-of-matches-in-tournament",
+  "difficulty": "Easy",
+  "submission_id": 1965988154,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "3 ms",
+  "memory": "7.9 MB",
+  "timestamp": 1775058625,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/count-of-matches-in-tournament/"
+}

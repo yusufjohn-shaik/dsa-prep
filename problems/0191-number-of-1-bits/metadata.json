@@ -1,0 +1,14 @@
+{
+  "id": 191,
+  "title": "Number of 1 Bits",
+  "slug": "number-of-1-bits",
+  "difficulty": "Easy",
+  "submission_id": 2200760705,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.2 MB",
+  "timestamp": 1795284607,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/number-of-1-bits/"
+}

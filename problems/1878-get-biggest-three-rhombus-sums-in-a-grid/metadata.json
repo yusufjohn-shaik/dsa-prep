@@ -1,0 +1,14 @@
+{
+  "id": 1878,
+  "title": "Get Biggest Three Rhombus Sums in a Grid",
+  "slug": "get-biggest-three-rhombus-sums-in-a-grid",
+  "difficulty": "Medium",
+  "submission_id": 1949969801,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "722 ms",
+  "memory": "22.7 MB",
+  "timestamp": 1773658274,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/get-biggest-three-rhombus-sums-in-a-grid/"
+}

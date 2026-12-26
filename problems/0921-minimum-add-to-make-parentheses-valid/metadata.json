@@ -1,0 +1,14 @@
+{
+  "id": 921,
+  "title": "Minimum Add to Make Parentheses Valid",
+  "slug": "minimum-add-to-make-parentheses-valid",
+  "difficulty": "Medium",
+  "submission_id": 2164378198,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.3 MB",
+  "timestamp": 1791299897,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/minimum-add-to-make-parentheses-valid/"
+}

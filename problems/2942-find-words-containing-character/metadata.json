@@ -1,0 +1,14 @@
+{
+  "id": 2942,
+  "title": "Find Words Containing Character",
+  "slug": "find-words-containing-character",
+  "difficulty": "Easy",
+  "submission_id": 1983513267,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.4 MB",
+  "timestamp": 1776684787,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/find-words-containing-character/"
+}

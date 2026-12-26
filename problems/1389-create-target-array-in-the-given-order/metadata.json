@@ -1,0 +1,14 @@
+{
+  "id": 1389,
+  "title": "Create Target Array in the Given Order",
+  "slug": "create-target-array-in-the-given-order",
+  "difficulty": "Easy",
+  "submission_id": 1984297491,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1776761061,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/create-target-array-in-the-given-order/"
+}

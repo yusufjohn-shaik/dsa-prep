@@ -1,0 +1,14 @@
+{
+  "id": 1491,
+  "title": "Average Salary Excluding the Minimum and Maximum Salary",
+  "slug": "average-salary-excluding-the-minimum-and-maximum-salary",
+  "difficulty": "Easy",
+  "submission_id": 1979926669,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.4 MB",
+  "timestamp": 1776331803,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/average-salary-excluding-the-minimum-and-maximum-salary/"
+}

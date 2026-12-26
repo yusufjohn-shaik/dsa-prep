@@ -1,0 +1,14 @@
+{
+  "id": 2269,
+  "title": "Find the K-Beauty of a Number",
+  "slug": "find-the-k-beauty-of-a-number",
+  "difficulty": "Easy",
+  "submission_id": 2198808614,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.1 MB",
+  "timestamp": 1795018920,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/find-the-k-beauty-of-a-number/"
+}

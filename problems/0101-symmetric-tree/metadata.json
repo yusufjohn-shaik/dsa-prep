@@ -1,0 +1,14 @@
+{
+  "id": 101,
+  "title": "Symmetric Tree",
+  "slug": "symmetric-tree",
+  "difficulty": "Easy",
+  "submission_id": 2200752864,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "18.3 MB",
+  "timestamp": 1795283852,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/symmetric-tree/"
+}

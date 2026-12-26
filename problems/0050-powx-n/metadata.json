@@ -1,0 +1,14 @@
+{
+  "id": 50,
+  "title": "Pow(x, n)",
+  "slug": "powx-n",
+  "difficulty": "Medium",
+  "submission_id": 2172831325,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.7 MB",
+  "timestamp": 1792051022,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/powx-n/"
+}

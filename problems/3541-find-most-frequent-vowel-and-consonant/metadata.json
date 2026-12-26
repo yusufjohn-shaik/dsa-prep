@@ -1,0 +1,14 @@
+{
+  "id": 3541,
+  "title": "Find Most Frequent Vowel and Consonant",
+  "slug": "find-most-frequent-vowel-and-consonant",
+  "difficulty": "Easy",
+  "submission_id": 1987611408,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1777109956,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/find-most-frequent-vowel-and-consonant/"
+}

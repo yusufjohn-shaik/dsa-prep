@@ -1,0 +1,14 @@
+{
+  "id": 1876,
+  "title": "Substrings of Size Three with Distinct Characters",
+  "slug": "substrings-of-size-three-with-distinct-characters",
+  "difficulty": "Easy",
+  "submission_id": 2198800123,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.3 MB",
+  "timestamp": 1795018156,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/substrings-of-size-three-with-distinct-characters/"
+}

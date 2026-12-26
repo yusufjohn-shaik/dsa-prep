@@ -1,0 +1,14 @@
+{
+  "id": 3644,
+  "title": "Maximum K to Sort a Permutation",
+  "slug": "maximum-k-to-sort-a-permutation",
+  "difficulty": "Medium",
+  "submission_id": 2181250095,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "4 ms",
+  "memory": "152.8 MB",
+  "timestamp": 1792919425,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/maximum-k-to-sort-a-permutation/"
+}

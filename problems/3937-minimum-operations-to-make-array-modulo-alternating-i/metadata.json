@@ -1,0 +1,14 @@
+{
+  "id": 3937,
+  "title": "Minimum Operations to Make Array Modulo Alternating I",
+  "slug": "minimum-operations-to-make-array-modulo-alternating-i",
+  "difficulty": "Medium",
+  "submission_id": 2018595097,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "5156 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1780278953,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/minimum-operations-to-make-array-modulo-alternating-i/"
+}

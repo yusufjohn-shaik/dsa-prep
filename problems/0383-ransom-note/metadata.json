@@ -1,0 +1,14 @@
+{
+  "id": 383,
+  "title": "Ransom Note",
+  "slug": "ransom-note",
+  "difficulty": "Easy",
+  "submission_id": 2199825219,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "2 ms",
+  "memory": "12.4 MB",
+  "timestamp": 1795159168,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/ransom-note/"
+}

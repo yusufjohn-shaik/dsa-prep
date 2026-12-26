@@ -1,0 +1,14 @@
+{
+  "id": 287,
+  "title": "Find the Duplicate Number",
+  "slug": "find-the-duplicate-number",
+  "difficulty": "Medium",
+  "submission_id": 2079455274,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "10 ms",
+  "memory": "33.4 MB",
+  "timestamp": 1784889114,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/find-the-duplicate-number/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 1108,
+  "title": "Defanging an IP Address",
+  "slug": "defanging-an-ip-address",
+  "difficulty": "Easy",
+  "submission_id": 1983518071,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "46 ms",
+  "memory": "19.1 MB",
+  "timestamp": 1776685265,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/defanging-an-ip-address/"
+}

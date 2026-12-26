@@ -1,0 +1,14 @@
+{
+  "id": 3643,
+  "title": "Flip Square Submatrix Vertically",
+  "slug": "flip-square-submatrix-vertically",
+  "difficulty": "Easy",
+  "submission_id": 1954404788,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.5 MB",
+  "timestamp": 1774064128,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/flip-square-submatrix-vertically/"
+}

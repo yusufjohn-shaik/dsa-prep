@@ -1,0 +1,14 @@
+{
+  "id": 2095,
+  "title": "Delete the Middle Node of a Linked List",
+  "slug": "delete-the-middle-node-of-a-linked-list",
+  "difficulty": "Medium",
+  "submission_id": 2033391868,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "18 ms",
+  "memory": "89 MB",
+  "timestamp": 1781496090,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/delete-the-middle-node-of-a-linked-list/"
+}

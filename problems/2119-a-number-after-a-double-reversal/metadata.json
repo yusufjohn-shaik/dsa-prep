@@ -1,0 +1,14 @@
+{
+  "id": 2119,
+  "title": "A Number After a Double Reversal",
+  "slug": "a-number-after-a-double-reversal",
+  "difficulty": "Easy",
+  "submission_id": 1992599544,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.1 MB",
+  "timestamp": 1777642743,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/a-number-after-a-double-reversal/"
+}

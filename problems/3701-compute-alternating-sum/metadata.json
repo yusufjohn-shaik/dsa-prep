@@ -1,0 +1,14 @@
+{
+  "id": 3701,
+  "title": "Compute Alternating Sum",
+  "slug": "compute-alternating-sum",
+  "difficulty": "Easy",
+  "submission_id": 1983521327,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "3 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1776685579,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/compute-alternating-sum/"
+}

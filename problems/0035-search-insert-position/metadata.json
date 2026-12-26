@@ -1,0 +1,14 @@
+{
+  "id": 35,
+  "title": "Search Insert Position",
+  "slug": "search-insert-position",
+  "difficulty": "Easy",
+  "submission_id": 2196763778,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "13.7 MB",
+  "timestamp": 1794761325,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/search-insert-position/"
+}

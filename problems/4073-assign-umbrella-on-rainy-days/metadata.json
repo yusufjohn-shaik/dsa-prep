@@ -1,0 +1,14 @@
+{
+  "id": 4073,
+  "title": "Assign Umbrella on Rainy Days",
+  "slug": "assign-umbrella-on-rainy-days",
+  "difficulty": "Easy",
+  "submission_id": 2200613876,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "1 ms",
+  "memory": "19.1 MB",
+  "timestamp": 1795272434,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/assign-umbrella-on-rainy-days/"
+}

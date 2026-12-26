@@ -1,0 +1,14 @@
+{
+  "id": 3467,
+  "title": "Transform Array by Parity",
+  "slug": "transform-array-by-parity",
+  "difficulty": "Easy",
+  "submission_id": 1983532848,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "4 ms",
+  "memory": "19.1 MB",
+  "timestamp": 1776686647,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/transform-array-by-parity/"
+}

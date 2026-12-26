@@ -1,0 +1,14 @@
+{
+  "id": 3190,
+  "title": "Find Minimum Operations to Make All Elements Divisible by Three",
+  "slug": "find-minimum-operations-to-make-all-elements-divisible-by-three",
+  "difficulty": "Easy",
+  "submission_id": 1983506283,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.4 MB",
+  "timestamp": 1776684117,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/find-minimum-operations-to-make-all-elements-divisible-by-three/"
+}

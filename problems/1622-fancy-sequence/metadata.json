@@ -1,0 +1,14 @@
+{
+  "id": 1622,
+  "title": "Fancy Sequence",
+  "slug": "fancy-sequence",
+  "difficulty": "Hard",
+  "submission_id": 1948670100,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "212 ms",
+  "memory": "56.2 MB",
+  "timestamp": 1773546299,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/fancy-sequence/"
+}

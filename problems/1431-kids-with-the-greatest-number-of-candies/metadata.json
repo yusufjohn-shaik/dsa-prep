@@ -1,0 +1,14 @@
+{
+  "id": 1431,
+  "title": "Kids With the Greatest Number of Candies",
+  "slug": "kids-with-the-greatest-number-of-candies",
+  "difficulty": "Easy",
+  "submission_id": 1984303341,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.1 MB",
+  "timestamp": 1776761588,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/kids-with-the-greatest-number-of-candies/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 1281,
+  "title": "Subtract the Product and Sum of Digits of an Integer",
+  "slug": "subtract-the-product-and-sum-of-digits-of-an-integer",
+  "difficulty": "Easy",
+  "submission_id": 1984212457,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.5 MB",
+  "timestamp": 1776753003,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/subtract-the-product-and-sum-of-digits-of-an-integer/"
+}

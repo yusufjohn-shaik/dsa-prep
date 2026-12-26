@@ -1,0 +1,14 @@
+{
+  "id": 3909,
+  "title": "Compare Sums of Bitonic Parts",
+  "slug": "compare-sums-of-bitonic-parts",
+  "difficulty": "Medium",
+  "submission_id": 1987862756,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "23 ms",
+  "memory": "35 MB",
+  "timestamp": 1777131039,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/compare-sums-of-bitonic-parts/"
+}

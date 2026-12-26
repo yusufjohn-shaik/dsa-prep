@@ -1,0 +1,14 @@
+{
+  "id": 852,
+  "title": "Peak Index in a Mountain Array",
+  "slug": "peak-index-in-a-mountain-array",
+  "difficulty": "Medium",
+  "submission_id": 2196743957,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "31.3 MB",
+  "timestamp": 1794759505,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/peak-index-in-a-mountain-array/"
+}

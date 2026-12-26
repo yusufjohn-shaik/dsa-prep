@@ -1,0 +1,14 @@
+{
+  "id": 1022,
+  "title": "Sum of Root To Leaf Binary Numbers",
+  "slug": "sum-of-root-to-leaf-binary-numbers",
+  "difficulty": "Easy",
+  "submission_id": 1975291161,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1775911155,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/sum-of-root-to-leaf-binary-numbers/"
+}

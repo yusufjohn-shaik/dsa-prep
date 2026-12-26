@@ -1,0 +1,14 @@
+{
+  "id": 2840,
+  "title": "Check if Strings Can be Made Equal With Operations II",
+  "slug": "check-if-strings-can-be-made-equal-with-operations-ii",
+  "difficulty": "Medium",
+  "submission_id": 1963796182,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "46 ms",
+  "memory": "20 MB",
+  "timestamp": 1774872939,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/check-if-strings-can-be-made-equal-with-operations-ii/"
+}

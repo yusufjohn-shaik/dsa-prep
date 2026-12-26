@@ -1,0 +1,14 @@
+{
+  "id": 3913,
+  "title": "Sort Vowels by Frequency",
+  "slug": "sort-vowels-by-frequency",
+  "difficulty": "Medium",
+  "submission_id": 2001254221,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "161 ms",
+  "memory": "31.5 MB",
+  "timestamp": 1778581879,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/sort-vowels-by-frequency/"
+}

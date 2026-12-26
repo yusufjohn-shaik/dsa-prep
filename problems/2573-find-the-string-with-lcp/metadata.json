@@ -1,0 +1,14 @@
+{
+  "id": 2573,
+  "title": "Find the String with LCP",
+  "slug": "find-the-string-with-lcp",
+  "difficulty": "Hard",
+  "submission_id": 1961921487,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "151 ms",
+  "memory": "77.1 MB",
+  "timestamp": 1774711466,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/find-the-string-with-lcp/"
+}

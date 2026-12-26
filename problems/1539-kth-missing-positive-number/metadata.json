@@ -1,0 +1,14 @@
+{
+  "id": 1539,
+  "title": "Kth Missing Positive Number",
+  "slug": "kth-missing-positive-number",
+  "difficulty": "Easy",
+  "submission_id": 2199248876,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "13 MB",
+  "timestamp": 1795080876,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/kth-missing-positive-number/"
+}

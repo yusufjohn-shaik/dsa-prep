@@ -1,0 +1,14 @@
+{
+  "id": 2894,
+  "title": "Divisible and Non-divisible Sums Difference",
+  "slug": "divisible-and-non-divisible-sums-difference",
+  "difficulty": "Easy",
+  "submission_id": 1965994880,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.5 MB",
+  "timestamp": 1775059050,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/divisible-and-non-divisible-sums-difference/"
+}

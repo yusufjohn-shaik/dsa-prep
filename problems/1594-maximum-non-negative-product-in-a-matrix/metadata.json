@@ -1,0 +1,14 @@
+{
+  "id": 1594,
+  "title": "Maximum Non Negative Product in a Matrix",
+  "slug": "maximum-non-negative-product-in-a-matrix",
+  "difficulty": "Medium",
+  "submission_id": 1956223874,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "3 ms",
+  "memory": "19.5 MB",
+  "timestamp": 1774229226,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/maximum-non-negative-product-in-a-matrix/"
+}

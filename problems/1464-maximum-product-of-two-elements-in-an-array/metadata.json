@@ -1,0 +1,14 @@
+{
+  "id": 1464,
+  "title": "Maximum Product of Two Elements in an Array",
+  "slug": "maximum-product-of-two-elements-in-an-array",
+  "difficulty": "Easy",
+  "submission_id": 2082855696,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.4 MB",
+  "timestamp": 1785130202,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/maximum-product-of-two-elements-in-an-array/"
+}

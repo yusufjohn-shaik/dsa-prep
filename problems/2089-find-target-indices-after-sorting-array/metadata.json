@@ -1,0 +1,14 @@
+{
+  "id": 2089,
+  "title": "Find Target Indices After Sorting Array",
+  "slug": "find-target-indices-after-sorting-array",
+  "difficulty": "Easy",
+  "submission_id": 2185943493,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "15.3 MB",
+  "timestamp": 1793423600,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/find-target-indices-after-sorting-array/"
+}

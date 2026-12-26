@@ -1,0 +1,14 @@
+{
+  "id": 2906,
+  "title": "Construct Product Matrix",
+  "slug": "construct-product-matrix",
+  "difficulty": "Medium",
+  "submission_id": 1957245863,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "122 ms",
+  "memory": "47.8 MB",
+  "timestamp": 1774315609,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/construct-product-matrix/"
+}

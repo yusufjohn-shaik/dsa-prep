@@ -1,0 +1,14 @@
+{
+  "id": 2144,
+  "title": "Minimum Cost of Buying Candies With Discount",
+  "slug": "minimum-cost-of-buying-candies-with-discount",
+  "difficulty": "Easy",
+  "submission_id": 2020788347,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "4 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1780460274,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/minimum-cost-of-buying-candies-with-discount/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 1385,
+  "title": "Find the Distance Value Between Two Arrays",
+  "slug": "find-the-distance-value-between-two-arrays",
+  "difficulty": "Easy",
+  "submission_id": 2190072870,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "25 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1793884463,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/find-the-distance-value-between-two-arrays/"
+}

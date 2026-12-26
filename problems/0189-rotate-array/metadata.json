@@ -1,0 +1,14 @@
+{
+  "id": 189,
+  "title": "Rotate Array",
+  "slug": "rotate-array",
+  "difficulty": "Medium",
+  "submission_id": 2135291061,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "13 ms",
+  "memory": "263.1 MB",
+  "timestamp": 1788881685,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/rotate-array/"
+}

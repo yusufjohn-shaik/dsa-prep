@@ -1,0 +1,14 @@
+{
+  "id": 125,
+  "title": "Valid Palindrome",
+  "slug": "valid-palindrome",
+  "difficulty": "Easy",
+  "submission_id": 2037739448,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "7 ms",
+  "memory": "23.3 MB",
+  "timestamp": 1781797113,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/valid-palindrome/"
+}

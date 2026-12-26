@@ -1,0 +1,14 @@
+{
+  "id": 3904,
+  "title": "Smallest Stable Index II",
+  "slug": "smallest-stable-index-ii",
+  "difficulty": "Medium",
+  "submission_id": 1982232728,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "227 ms",
+  "memory": "33.1 MB",
+  "timestamp": 1776568049,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/smallest-stable-index-ii/"
+}

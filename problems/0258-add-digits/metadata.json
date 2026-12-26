@@ -1,0 +1,14 @@
+{
+  "id": 258,
+  "title": "Add Digits",
+  "slug": "add-digits",
+  "difficulty": "Easy",
+  "submission_id": 1974562661,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1775833705,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/add-digits/"
+}

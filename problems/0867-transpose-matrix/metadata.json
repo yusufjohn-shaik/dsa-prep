@@ -1,0 +1,14 @@
+{
+  "id": 867,
+  "title": "Transpose Matrix",
+  "slug": "transpose-matrix",
+  "difficulty": "Easy",
+  "submission_id": 1979903907,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "1 ms",
+  "memory": "32 MB",
+  "timestamp": 1776329746,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/transpose-matrix/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 2520,
+  "title": "Count the Digits That Divide a Number",
+  "slug": "count-the-digits-that-divide-a-number",
+  "difficulty": "Easy",
+  "submission_id": 1991740891,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.3 MB",
+  "timestamp": 1777545118,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/count-the-digits-that-divide-a-number/"
+}

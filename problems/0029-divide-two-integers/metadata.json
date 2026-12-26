@@ -1,0 +1,14 @@
+{
+  "id": 29,
+  "title": "Divide Two Integers",
+  "slug": "divide-two-integers",
+  "difficulty": "Medium",
+  "submission_id": 2076033530,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1784648967,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/divide-two-integers/"
+}

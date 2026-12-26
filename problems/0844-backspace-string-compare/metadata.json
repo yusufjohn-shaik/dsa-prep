@@ -1,0 +1,14 @@
+{
+  "id": 844,
+  "title": "Backspace String Compare",
+  "slug": "backspace-string-compare",
+  "difficulty": "Easy",
+  "submission_id": 2200180101,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.5 MB",
+  "timestamp": 1795200609,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/backspace-string-compare/"
+}

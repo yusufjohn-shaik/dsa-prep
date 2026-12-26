@@ -1,0 +1,14 @@
+{
+  "id": 2914,
+  "title": "Minimum Number of Changes to Make Binary String Beautiful",
+  "slug": "minimum-number-of-changes-to-make-binary-string-beautiful",
+  "difficulty": "Medium",
+  "submission_id": 2198581605,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "13.6 MB",
+  "timestamp": 1794993036,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/minimum-number-of-changes-to-make-binary-string-beautiful/"
+}

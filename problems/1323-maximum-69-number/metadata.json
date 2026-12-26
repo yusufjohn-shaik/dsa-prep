@@ -1,0 +1,14 @@
+{
+  "id": 1323,
+  "title": "Maximum 69 Number",
+  "slug": "maximum-69-number",
+  "difficulty": "Easy",
+  "submission_id": 2016846510,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19 MB",
+  "timestamp": 1780107501,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/maximum-69-number/"
+}

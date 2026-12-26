@@ -1,0 +1,14 @@
+{
+  "id": 167,
+  "title": "Two Sum II - Input Array Is Sorted",
+  "slug": "two-sum-ii-input-array-is-sorted",
+  "difficulty": "Medium",
+  "submission_id": 2176871728,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "25.4 MB",
+  "timestamp": 1792482688,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/"
+}

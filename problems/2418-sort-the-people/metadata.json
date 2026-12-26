@@ -1,0 +1,14 @@
+{
+  "id": 2418,
+  "title": "Sort the People",
+  "slug": "sort-the-people",
+  "difficulty": "Easy",
+  "submission_id": 1993020375,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "4 ms",
+  "memory": "19.7 MB",
+  "timestamp": 1777696612,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/sort-the-people/"
+}

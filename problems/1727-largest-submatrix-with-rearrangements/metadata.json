@@ -1,0 +1,14 @@
+{
+  "id": 1727,
+  "title": "Largest Submatrix With Rearrangements",
+  "slug": "largest-submatrix-with-rearrangements",
+  "difficulty": "Medium",
+  "submission_id": 1950596321,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "129 ms",
+  "memory": "36.5 MB",
+  "timestamp": 1773709903,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/largest-submatrix-with-rearrangements/"
+}

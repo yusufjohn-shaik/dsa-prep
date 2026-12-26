@@ -1,0 +1,14 @@
+{
+  "id": 168,
+  "title": "Excel Sheet Column Title",
+  "slug": "excel-sheet-column-title",
+  "difficulty": "Easy",
+  "submission_id": 2126364946,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "7.9 MB",
+  "timestamp": 1788195269,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/excel-sheet-column-title/"
+}

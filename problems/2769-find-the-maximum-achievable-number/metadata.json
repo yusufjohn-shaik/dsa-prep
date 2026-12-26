@@ -1,0 +1,14 @@
+{
+  "id": 2769,
+  "title": "Find the Maximum Achievable Number",
+  "slug": "find-the-maximum-achievable-number",
+  "difficulty": "Easy",
+  "submission_id": 1986308911,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.1 MB",
+  "timestamp": 1776961184,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/find-the-maximum-achievable-number/"
+}

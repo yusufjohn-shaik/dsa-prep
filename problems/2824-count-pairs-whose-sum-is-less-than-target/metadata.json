@@ -1,0 +1,14 @@
+{
+  "id": 2824,
+  "title": "Count Pairs Whose Sum is Less than Target",
+  "slug": "count-pairs-whose-sum-is-less-than-target",
+  "difficulty": "Easy",
+  "submission_id": 1987111388,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.3 MB",
+  "timestamp": 1777046042,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/count-pairs-whose-sum-is-less-than-target/"
+}

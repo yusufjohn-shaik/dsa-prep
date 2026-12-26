@@ -1,0 +1,14 @@
+{
+  "id": 1888,
+  "title": "Minimum Number of Flips to Make the Binary String Alternating",
+  "slug": "minimum-number-of-flips-to-make-the-binary-string-alternating",
+  "difficulty": "Medium",
+  "submission_id": 1940346345,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "346 ms",
+  "memory": "19.6 MB",
+  "timestamp": 1772849181,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/minimum-number-of-flips-to-make-the-binary-string-alternating/"
+}

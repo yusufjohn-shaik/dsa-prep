@@ -1,0 +1,14 @@
+{
+  "id": 3875,
+  "title": "Construct Uniform Parity Array I",
+  "slug": "construct-uniform-parity-array-i",
+  "difficulty": "Easy",
+  "submission_id": 2128619119,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.4 MB",
+  "timestamp": 1788363508,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/construct-uniform-parity-array-i/"
+}

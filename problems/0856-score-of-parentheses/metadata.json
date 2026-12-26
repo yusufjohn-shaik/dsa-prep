@@ -1,0 +1,14 @@
+{
+  "id": 856,
+  "title": "Score of Parentheses",
+  "slug": "score-of-parentheses",
+  "difficulty": "Medium",
+  "submission_id": 2163296533,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.2 MB",
+  "timestamp": 1791215199,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/score-of-parentheses/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 3951,
+  "title": "Minimum Energy to Maintain Brightness",
+  "slug": "minimum-energy-to-maintain-brightness",
+  "difficulty": "Medium",
+  "submission_id": 2024424791,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "60 ms",
+  "memory": "56.7 MB",
+  "timestamp": 1780758859,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/minimum-energy-to-maintain-brightness/"
+}

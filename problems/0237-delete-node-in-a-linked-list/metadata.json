@@ -1,0 +1,14 @@
+{
+  "id": 237,
+  "title": "Delete Node in a Linked List",
+  "slug": "delete-node-in-a-linked-list",
+  "difficulty": "Medium",
+  "submission_id": 2142383082,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "7 ms",
+  "memory": "12.5 MB",
+  "timestamp": 1789460629,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/delete-node-in-a-linked-list/"
+}

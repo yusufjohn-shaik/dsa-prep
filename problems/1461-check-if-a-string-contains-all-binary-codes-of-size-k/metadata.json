@@ -1,0 +1,14 @@
+{
+  "id": 1461,
+  "title": "Check If a String Contains All Binary Codes of Size K",
+  "slug": "check-if-a-string-contains-all-binary-codes-of-size-k",
+  "difficulty": "Medium",
+  "submission_id": 1928094143,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "147 ms",
+  "memory": "21.7 MB",
+  "timestamp": 1771824077,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/check-if-a-string-contains-all-binary-codes-of-size-k/"
+}

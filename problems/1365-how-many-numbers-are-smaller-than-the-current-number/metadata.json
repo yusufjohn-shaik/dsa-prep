@@ -1,0 +1,14 @@
+{
+  "id": 1365,
+  "title": "How Many Numbers Are Smaller Than the Current Number",
+  "slug": "how-many-numbers-are-smaller-than-the-current-number",
+  "difficulty": "Easy",
+  "submission_id": 1984293552,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "117 ms",
+  "memory": "19.4 MB",
+  "timestamp": 1776760679,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/how-many-numbers-are-smaller-than-the-current-number/"
+}

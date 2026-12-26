@@ -1,0 +1,14 @@
+{
+  "id": 21,
+  "title": "Merge Two Sorted Lists",
+  "slug": "merge-two-sorted-lists",
+  "difficulty": "Easy",
+  "submission_id": 2127425486,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "19.5 MB",
+  "timestamp": 1788278440,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/merge-two-sorted-lists/"
+}

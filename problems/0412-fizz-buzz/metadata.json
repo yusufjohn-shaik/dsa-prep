@@ -1,0 +1,14 @@
+{
+  "id": 412,
+  "title": "Fizz Buzz",
+  "slug": "fizz-buzz",
+  "difficulty": "Easy",
+  "submission_id": 1977293334,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.6 MB",
+  "timestamp": 1776082814,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/fizz-buzz/"
+}

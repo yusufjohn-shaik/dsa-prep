@@ -1,0 +1,14 @@
+{
+  "id": 704,
+  "title": "Binary Search",
+  "slug": "binary-search",
+  "difficulty": "Easy",
+  "submission_id": 2185512426,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "31.3 MB",
+  "timestamp": 1793366769,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/binary-search/"
+}

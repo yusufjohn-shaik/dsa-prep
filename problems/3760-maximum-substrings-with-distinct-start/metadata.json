@@ -1,0 +1,14 @@
+{
+  "id": 3760,
+  "title": "Maximum Substrings With Distinct Start",
+  "slug": "maximum-substrings-with-distinct-start",
+  "difficulty": "Medium",
+  "submission_id": 1997525750,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "7 ms",
+  "memory": "19.9 MB",
+  "timestamp": 1778171284,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/maximum-substrings-with-distinct-start/"
+}

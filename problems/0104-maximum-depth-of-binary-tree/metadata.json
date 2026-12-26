@@ -1,0 +1,14 @@
+{
+  "id": 104,
+  "title": "Maximum Depth of Binary Tree",
+  "slug": "maximum-depth-of-binary-tree",
+  "difficulty": "Easy",
+  "submission_id": 2144878939,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "22.3 MB",
+  "timestamp": 1789659981,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/maximum-depth-of-binary-tree/"
+}

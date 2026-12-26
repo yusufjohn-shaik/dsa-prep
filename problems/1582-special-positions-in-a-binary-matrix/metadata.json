@@ -1,0 +1,14 @@
+{
+  "id": 1582,
+  "title": "Special Positions in a Binary Matrix",
+  "slug": "special-positions-in-a-binary-matrix",
+  "difficulty": "Easy",
+  "submission_id": 1937242366,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "6 ms",
+  "memory": "19.7 MB",
+  "timestamp": 1772589006,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/special-positions-in-a-binary-matrix/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 1672,
+  "title": "Richest Customer Wealth",
+  "slug": "richest-customer-wealth",
+  "difficulty": "Easy",
+  "submission_id": 1979945359,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1776333475,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/richest-customer-wealth/"
+}

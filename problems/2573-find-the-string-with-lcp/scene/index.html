@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 2573 — Find the String with LCP</title>
+<style>html,body{margin:0;background:#090b18;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const INDIGO = '#818cf8';
+const MINT = '#34d399';
+const AMBER = '#fbbf24';
+
+window.SCENE_DURATION = 34;
+window.PREVIEW_TIME = 21.0;
+
+const CODE = [
+  '# Step 1: Greedy char assignment',
+  'cur_char = "a"',
+  'for i in range(n):',
+  '  if res[i] == "":',
+  '    res[i] = cur_char',
+  '    for j in range(i+1, n):',
+  '      if lcp[i][j] > 0: res[j] = cur_char',
+  '    cur_char = next(cur_char)',
+  '# Step 2: Rebuild & verify LCP',
+  'for i in range(n-1, -1, -1):',
+  '  for j in range(n-1, -1, -1):',
+  '    dp[i][j] = dp[i+1][j+1]+1 if res[i]==res[j] else 0',
+  'return "".join(res) if dp == lcp else ""',
+];
+
+const LCP = [
+  [4, 0, 2, 0],
+  [0, 3, 0, 1],
+  [2, 0, 2, 0],
+  [0, 1, 0, 1],
+];
+const CHARS = ['a', 'b', 'a', 'b'];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#070914', bg1: '#11162b', glow: 'rgba(129,140,248,0.14)' });
+  K.drawHeader(ctx, {
+    lc: 2573,
+    title: 'Find the String with LCP',
+    tag: 'GREEDY PAINT + DP VERIFY',
+    lang: 'PYTHON',
+    accent: INDIGO,
+  });
+
+  const isVerify = t >= 15.0;
+  const pOutro = K.easeInOut(K.seg(t, 29.8, 31.2));
+
+  let caption = 'Given 4×4 LCP matrix — build the lexicographically smallest string';
+  let line = 0;
+  if (t >= 3 && t < 9) {
+    caption = 'Act 1: i = 0 → lcp[0][2] > 0, paint res[0] = res[2] = \'a\'';
+    line = 6;
+  } else if (t >= 9 && t < 15) {
+    caption = 'Act 1: i = 1 → lcp[1][3] > 0, paint res[1] = res[3] = \'b\'';
+    line = 6;
+  } else if (t >= 15 && t < 27) {
+    caption = 'Act 2: Rebuild dp[i][j] from bottom-right & match input LCP';
+    line = 11;
+  } else if (t >= 27) {
+    caption = 'Every cell matches! Return "abab"';
+    line = 12;
+  }
+  K.drawCaption(ctx, caption, t >= 27 ? MINT : isVerify ? MINT : INDIGO);
+
+  // Constructed string strip on top-left
+  const sx = 180, sy = 250, sw = 120, sh = 92, sgap = 28;
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 18px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('CONSTRUCTED res[]', sx, sy - 18);
+
+  for (let i = 0; i < 4; i++) {
+    const x = sx + i * (sw + sgap);
+    const showA = t >= 3 && (i === 0 || i === 2);
+    const showB = t >= 9 && (i === 1 || i === 3);
+    const ch = showA ? 'a' : showB ? 'b' : '?';
+    const col = showA ? INDIGO : showB ? AMBER : '#475569';
+
+    K.roundRect(ctx, x, sy, sw, sh, 16);
+    ctx.fillStyle = K.hexAlpha(col, showA || showB ? 0.25 : 0.08);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 44px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ch, x + sw / 2, sy + sh / 2);
+  }
+
+  // Matrix rendering helper
+  function drawMatrix(mx, my, title, accent, revealCount, checkMode) {
+    const cs = 84, g = 10;
+    ctx.fillStyle = accent;
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(title, mx + (4 * cs + 3 * g) / 2, my - 22);
+
+    for (let i = 0; i < 4; i++) {
+      for (let j = 0; j < 4; j++) {
+        const orderRev = (3 - i) * 4 + (3 - j);
+        const shown = !checkMode || orderRev < revealCount;
+        const x = mx + j * (cs + g);
+        const y = my + i * (cs + g);
+        const v = LCP[i][j];
+        const act1Hi = !checkMode && ((t >= 3 && t < 9 && i === 0 && v > 0) || (t >= 9 && t < 15 && i === 1 && v > 0));
+        const col = checkMode && shown ? MINT : act1Hi ? AMBER : v > 0 ? INDIGO : '#334155';
+
+        K.roundRect(ctx, x, y, cs, cs, 14);
+        ctx.fillStyle = K.hexAlpha(col, shown && (v > 0 || checkMode) ? 0.24 : 0.10);
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = act1Hi ? 3.5 : 2;
+        ctx.stroke();
+
+        ctx.fillStyle = shown ? '#f8fafc' : '#475569';
+        ctx.font = '700 30px "Adwaita Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(shown ? String(v) : '·', x + cs / 2, y + cs / 2);
+
+        if (checkMode && shown && t >= 26) {
+          ctx.fillStyle = MINT;
+          ctx.font = '700 16px "Adwaita Sans", sans-serif';
+          ctx.fillText('✓', x + cs - 16, y + 18);
+        }
+      }
+    }
+  }
+
+  const reveal = Math.floor(K.seg(t, 15.0, 26.5) * 16.5);
+  drawMatrix(120, 440, 'INPUT lcp[][]', INDIGO, 16, false);
+  drawMatrix(560, 440, 'REBUILT dp[][]', MINT, reveal, true);
+
+  if (isVerify) {
+    ctx.fillStyle = t >= 26 ? MINT : '#94a3b8';
+    ctx.font = '700 38px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(t >= 26 ? '==' : '≈', 515, 620);
+  }
+
+  K.drawCodePanel(ctx, 1020, 260, 830, 560, CODE, line, isVerify ? MINT : INDIGO, 'YOUR PYTHON SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'res = "abab"',
+    subtitle: 'Greedy Equivalence Painting + Reverse DP Verification',
+    time: 'O(n²)',
+    space: 'O(n²)',
+    accent: MINT,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, INDIGO);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

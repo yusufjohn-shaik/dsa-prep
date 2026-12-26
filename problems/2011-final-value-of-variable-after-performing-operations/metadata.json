@@ -1,0 +1,14 @@
+{
+  "id": 2011,
+  "title": "Final Value of Variable After Performing Operations",
+  "slug": "final-value-of-variable-after-performing-operations",
+  "difficulty": "Easy",
+  "submission_id": 2176365996,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "17.7 MB",
+  "timestamp": 1792425152,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/final-value-of-variable-after-performing-operations/"
+}

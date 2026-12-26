@@ -1,0 +1,14 @@
+{
+  "id": 9,
+  "title": "Palindrome Number",
+  "slug": "palindrome-number",
+  "difficulty": "Easy",
+  "submission_id": 2030357824,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "8 ms",
+  "memory": "19.1 MB",
+  "timestamp": 1781239273,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/palindrome-number/"
+}

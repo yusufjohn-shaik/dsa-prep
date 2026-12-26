@@ -1,0 +1,14 @@
+{
+  "id": 1689,
+  "title": "Partitioning Into Minimum Number Of Deci-Binary Numbers",
+  "slug": "partitioning-into-minimum-number-of-deci-binary-numbers",
+  "difficulty": "Medium",
+  "submission_id": 1934743089,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "79 ms",
+  "memory": "20.1 MB",
+  "timestamp": 1772370442,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/partitioning-into-minimum-number-of-deci-binary-numbers/"
+}

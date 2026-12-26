@@ -1,0 +1,14 @@
+{
+  "id": 3731,
+  "title": "Find Missing Elements",
+  "slug": "find-missing-elements",
+  "difficulty": "Easy",
+  "submission_id": 2094377737,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "32.1 MB",
+  "timestamp": 1785864422,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/find-missing-elements/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 263,
+  "title": "Ugly Number",
+  "slug": "ugly-number",
+  "difficulty": "Easy",
+  "submission_id": 2099275880,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "7.9 MB",
+  "timestamp": 1786203410,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/ugly-number/"
+}

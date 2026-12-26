@@ -1,0 +1,14 @@
+{
+  "id": 278,
+  "title": "First Bad Version",
+  "slug": "first-bad-version",
+  "difficulty": "Easy",
+  "submission_id": 2197352358,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "7.7 MB",
+  "timestamp": 1794838624,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/first-bad-version/"
+}

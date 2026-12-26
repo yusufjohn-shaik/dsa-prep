@@ -1,0 +1,14 @@
+{
+  "id": 121,
+  "title": "Best Time to Buy and Sell Stock",
+  "slug": "best-time-to-buy-and-sell-stock",
+  "difficulty": "Easy",
+  "submission_id": 2203596540,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "2 ms",
+  "memory": "97.3 MB",
+  "timestamp": 1795663889,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/best-time-to-buy-and-sell-stock/"
+}

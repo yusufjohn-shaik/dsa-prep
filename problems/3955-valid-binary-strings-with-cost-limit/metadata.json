@@ -1,0 +1,14 @@
+{
+  "id": 3955,
+  "title": "Valid Binary Strings With Cost Limit",
+  "slug": "valid-binary-strings-with-cost-limit",
+  "difficulty": "Medium",
+  "submission_id": 2024906270,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "382 ms",
+  "memory": "19.4 MB",
+  "timestamp": 1780801887,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/valid-binary-strings-with-cost-limit/"
+}

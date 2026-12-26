@@ -1,0 +1,14 @@
+{
+  "id": 141,
+  "title": "Linked List Cycle",
+  "slug": "linked-list-cycle",
+  "difficulty": "Easy",
+  "submission_id": 2141297030,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "6 ms",
+  "memory": "12 MB",
+  "timestamp": 1789369258,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/linked-list-cycle/"
+}

@@ -1,0 +1,12 @@
+.env
+.env.*
+.git
+.github
+node_modules
+renders
+scripts
+dist
+*.mp4
+*.tsbuildinfo
+__pycache__
+*.pyc

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 142 — Linked List Cycle II</title>
+<style>html,body{margin:0;background:#071019;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const CYAN = '#22d3ee';
+const AMBER = '#f59e0b';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 30;
+window.PREVIEW_TIME = 18.0;
+
+const CODE = [
+  'ListNode *slow = head, *fast = head;',
+  '// Phase 1: detect meeting point',
+  'while (fast && fast->next) {',
+  '  slow = slow->next;',
+  '  fast = fast->next->next;',
+  '  if (slow == fast) break;',
+  '}',
+  'if (!fast || !fast->next) return 0;',
+  '// Phase 2: reset fast to head, step 1x',
+  'fast = head;',
+  'while (fast != slow) {',
+  '  slow = slow->next;',
+  '  fast = fast->next;',
+  '}',
+  'return slow; // cycle entry!',
+];
+
+// Nodes: 0 (head) -> 1 (entry) -> 2 -> 3 -> back to 1
+const POS = [
+  { x: 170, y: 530, val: '3' },
+  { x: 390, y: 530, val: '2' }, // cycle entry
+  { x: 640, y: 360, val: '0' },
+  { x: 640, y: 700, val: '-4' },
+];
+const EDGES = [[0,1],[1,2],[2,3],[3,1]];
+
+// Exact Floyd trace on 0->1->2->3->1:
+// Start: s=0, f=0
+// Step1: s=1, f=2
+// Step2: s=2, f=1
+// Step3: s=3, f=3  (MEET!)
+// Phase 2 reset: f=0, s=3
+// Step4: f=1, s=1  (CYCLE ENTRY!)
+const STEPS = [
+  { s: 0, f: 0, line: 0, phase: 'START', cap: 'Start both pointers at head (node 3)' },
+  { s: 1, f: 2, line: 4, phase: 'PHASE 1', cap: 'slow moves 1× → node 2   •   fast moves 2× → node 0' },
+  { s: 2, f: 1, line: 4, phase: 'PHASE 1', cap: 'slow → node 0   •   fast wraps around → node 2' },
+  { s: 3, f: 3, line: 5, phase: 'MEET!', cap: 'slow == fast at node -4! Cycle detected!' },
+  { s: 3, f: 0, line: 9, phase: 'RESET', cap: 'Phase 2: Reset fast = head (node 3), keep slow at -4' },
+  { s: 1, f: 1, line: 14, phase: 'ENTRY!', cap: 'Both step 1× → collide at node 2 (CYCLE ENTRY!)' },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#060f16', bg1: '#0d1b29', glow: 'rgba(34,211,238,0.12)' });
+  K.drawHeader(ctx, { lc: 142, title: 'Linked List Cycle II', tag: 'FLOYD TORTOISE & HARE', lang: 'C++', accent: CYAN });
+
+  const idx = t < 2.5 ? 0 : Math.min(STEPS.length - 1, Math.floor((t - 2.5) / 4.0));
+  const st = STEPS[idx];
+  const pOutro = K.easeInOut(K.seg(t, 26.0, 27.4));
+  K.drawCaption(ctx, st.cap, idx === 5 ? EMERALD : idx === 3 ? AMBER : CYAN);
+
+  // Edges
+  EDGES.forEach(([a, b]) => {
+    const p1 = POS[a], p2 = POS[b];
+    const ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+    K.drawArrow(
+      ctx,
+      p1.x + Math.cos(ang) * 54,
+      p1.y + Math.sin(ang) * 54,
+      p2.x - Math.cos(ang) * 54,
+      p2.y - Math.sin(ang) * 54,
+      a >= 1 ? K.hexAlpha(EMERALD, 0.55) : '#64748b',
+      4.5,
+      14
+    );
+  });
+
+  // Nodes
+  POS.forEach((n, i) => {
+    const isS = i === st.s;
+    const isF = i === st.f;
+    const isEntry = idx === 5 && i === 1;
+    const col = isEntry ? EMERALD : (isS && isF) ? AMBER : isS ? CYAN : isF ? AMBER : '#475569';
+
+    ctx.save();
+    if (isS || isF || isEntry) { ctx.shadowColor = col; ctx.shadowBlur = 26; }
+    ctx.beginPath(); ctx.arc(n.x, n.y, 48, 0, Math.PI * 2);
+    ctx.fillStyle = K.hexAlpha(col, isS || isF ? 0.28 : 0.12);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isS || isF ? 4.5 : 2.5;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 32px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(n.val, n.x, n.y);
+
+    if (isS && isF) {
+      K.drawPill(ctx, n.x, i === 3 ? n.y + 78 : n.y - 76, 172, 36, idx === 5 ? 'ENTRY (S=F)' : 'S = F', isEntry ? EMERALD : AMBER);
+    } else {
+      if (isS) K.drawPill(ctx, n.x, n.y - 74, 96, 34, 'SLOW', CYAN);
+      if (isF) K.drawPill(ctx, n.x, n.y + 74, 96, 34, 'FAST', AMBER);
+    }
+    ctx.restore();
+  });
+
+  K.drawPill(ctx, 430, 840, 320, 52, `PHASE: ${st.phase}`, idx === 5 ? EMERALD : CYAN);
+
+  K.drawCodePanel(ctx, 940, 250, 910, 610, CODE, st.line, CYAN, 'YOUR C++ SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Cycle Entry = Node 2',
+    subtitle: 'Meet at 2×/1× → Reset One to Head → Step 1×',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, CYAN);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

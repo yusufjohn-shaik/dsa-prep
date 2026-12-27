@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 7 — Reverse Integer</title>
+<style>html,body{margin:0;background:#100c14;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const AMBER = '#f59e0b';
+const CYAN = '#22d3ee';
+const ROSE = '#f43f5e';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 26;
+window.PREVIEW_TIME = 14.0;
+
+const CODE = [
+  'long long rev = 0;',
+  'while (x != 0) {',
+  '  int ld = x % 10;',
+  '  rev = rev * 10 + ld;',
+  '  if (rev > INT_MAX || rev < INT_MIN)',
+  '    return 0;',
+  '  x /= 10;',
+  '}',
+  'return (int)rev;',
+];
+
+const STEPS = [
+  { x: -123, ld: '-', rev: 0, line: 0, cap: 'Start with x = -123, rev = 0 (64-bit long long guards overflow)' },
+  { x: -12, ld: -3, rev: -3, line: 3, cap: 'Pop ld = -123 % 10 = -3  →  rev = 0 × 10 + (-3) = -3' },
+  { x: -1, ld: -2, rev: -32, line: 3, cap: 'Pop ld = -12 % 10 = -2  →  rev = -3 × 10 + (-2) = -32' },
+  { x: 0, ld: -1, rev: -321, line: 4, cap: 'Pop ld = -1  →  rev = -321  (inside 32-bit INT bounds ✓)' },
+  { x: 0, ld: '-', rev: -321, line: 8, cap: 'x == 0 → return (int)rev = -321' },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#0f0a13', bg1: '#1b1424', glow: 'rgba(245,158,11,0.12)' });
+  K.drawHeader(ctx, { lc: 7, title: 'Reverse Integer', tag: 'MOD-10 DIGIT PEEL', lang: 'C++', accent: AMBER });
+
+  const idx = t < 3 ? 0 : t < 8 ? 1 : t < 13 ? 2 : t < 18 ? 3 : 4;
+  const st = STEPS[idx];
+  const pOutro = K.easeInOut(K.seg(t, 22.0, 23.4));
+  K.drawCaption(ctx, st.cap, idx === 4 ? EMERALD : idx === 3 ? CYAN : AMBER);
+
+  // Input x conveyor box
+  K.roundRect(ctx, 110, 300, 290, 170, 22);
+  ctx.fillStyle = K.hexAlpha(CYAN, 0.14);
+  ctx.fill();
+  ctx.strokeStyle = CYAN;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = CYAN;
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.fillText('INPUT x', 255, 342);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 58px "Adwaita Mono", monospace';
+  ctx.fillText(String(st.x), 255, 412);
+
+  // Popped digit prism
+  K.roundRect(ctx, 445, 325, 160, 120, 22);
+  ctx.fillStyle = K.hexAlpha(AMBER, idx >= 1 && idx <= 3 ? 0.28 : 0.10);
+  ctx.fill();
+  ctx.strokeStyle = AMBER;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = AMBER;
+  ctx.font = '700 18px "Adwaita Mono", monospace';
+  ctx.fillText('ld = x%10', 525, 358);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 44px "Adwaita Mono", monospace';
+  ctx.fillText(String(st.ld), 525, 408);
+
+  K.drawArrow(ctx, 408, 385, 438, 385, AMBER, 3.5);
+  K.drawArrow(ctx, 612, 385, 646, 385, EMERALD, 3.5);
+
+  // rev accumulator box
+  K.roundRect(ctx, 654, 300, 290, 170, 22);
+  ctx.fillStyle = K.hexAlpha(EMERALD, idx === 4 ? 0.26 : 0.14);
+  ctx.fill();
+  ctx.strokeStyle = EMERALD;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+  ctx.fillStyle = EMERALD;
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.fillText('long long rev', 799, 342);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 58px "Adwaita Mono", monospace';
+  ctx.fillText(String(st.rev), 799, 412);
+
+  // 32-bit overflow guardrail bar
+  const gx = 110, gy = 560, gw = 834, gh = 130;
+  K.roundRect(ctx, gx, gy, gw, gh, 20);
+  ctx.fillStyle = 'rgba(15,23,42,0.8)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 18px "Adwaita Mono", monospace';
+  ctx.fillText('32-BIT SIGNED INT GUARDRAIL', gx + gw / 2, gy + 32);
+
+  // Track
+  const tx1 = gx + 70, tx2 = gx + gw - 70, ty = gy + 82;
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 8;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(tx1, ty); ctx.lineTo(tx2, ty); ctx.stroke();
+
+  // Safe zone marker
+  ctx.strokeStyle = EMERALD;
+  ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(tx1 + 90, ty); ctx.lineTo(tx2 - 90, ty); ctx.stroke();
+
+  // Endpoints
+  ctx.fillStyle = ROSE;
+  ctx.font = '700 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('-2³¹ INT_MIN', tx1, ty + 28);
+  ctx.textAlign = 'right';
+  ctx.fillText('+2³¹-1 INT_MAX', tx2, ty + 28);
+
+  // Marker dot for current rev (near center, clearly safe)
+  const norm = Math.max(-1, Math.min(1, st.rev / 500));
+  const mx = (tx1 + tx2) / 2 + norm * 160;
+  ctx.beginPath(); ctx.arc(mx, ty, 13, 0, Math.PI * 2);
+  ctx.fillStyle = EMERALD; ctx.fill();
+  ctx.strokeStyle = '#ecfdf5'; ctx.lineWidth = 3; ctx.stroke();
+
+  // Step pills below
+  const labels = ['x = -123', 'ld = -3', 'ld = -2', 'ld = -1', 'Safe ✓'];
+  labels.forEach((l, i) => {
+    K.drawPill(ctx, 195 + i * 166, 770, 148, 48, l, i === idx ? (i === 4 ? EMERALD : AMBER) : '#475569');
+  });
+
+  K.drawCodePanel(ctx, 1000, 270, 850, 520, CODE, st.line, AMBER, 'YOUR C++ SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'rev = -321',
+    subtitle: 'Peel Digits With % 10 & Guard 32-bit Overflow',
+    time: 'O(log₁₀ |x|)',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, AMBER);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

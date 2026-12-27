@@ -69,7 +69,7 @@
     "leetcode_url": "https://leetcode.com/problems/reverse-integer/",
     "folder": "problems/0007-reverse-integer",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -123,7 +123,7 @@
     "leetcode_url": "https://leetcode.com/problems/integer-to-roman/",
     "folder": "problems/0012-integer-to-roman",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -322,7 +322,7 @@
     "leetcode_url": "https://leetcode.com/problems/search-in-rotated-sorted-array/",
     "folder": "problems/0033-search-in-rotated-sorted-array",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -340,7 +340,7 @@
     "leetcode_url": "https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/",
     "folder": "problems/0034-find-first-and-last-position-of-element-in-sorted-array",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -394,7 +394,7 @@
     "leetcode_url": "https://leetcode.com/problems/powx-n/",
     "folder": "problems/0050-powx-n",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -502,7 +502,7 @@
     "leetcode_url": "https://leetcode.com/problems/search-a-2d-matrix/",
     "folder": "problems/0074-search-a-2d-matrix",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -538,7 +538,7 @@
     "leetcode_url": "https://leetcode.com/problems/remove-duplicates-from-sorted-list-ii/",
     "folder": "problems/0082-remove-duplicates-from-sorted-list-ii",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -736,7 +736,7 @@
     "leetcode_url": "https://leetcode.com/problems/linked-list-cycle-ii/",
     "folder": "problems/0142-linked-list-cycle-ii",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 74 — Search a 2D Matrix</title>
+<style>html,body{margin:0;background:#07121b;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const SKY = '#38bdf8';
+const AMBER = '#f59e0b';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 26;
+window.PREVIEW_TIME = 14.0;
+
+const CODE = [
+  'int rows = matrix.size(), cols = matrix[0].size();',
+  'int low = 0, high = rows * cols - 1;',
+  'while (low <= high) {',
+  '  int mid = (low + high) / 2;',
+  '  int val = matrix[mid / cols][mid % cols];',
+  '  if (val == target) return true;',
+  '  else if (val < target) low = mid + 1;',
+  '  else high = mid - 1;',
+  '}',
+  'return false;',
+];
+
+const MAT = [
+  [1, 3, 5, 7],
+  [10, 11, 16, 20],
+  [23, 30, 34, 60],
+];
+const COLS = 4; // target = 16 -> flat idx 6 -> (1, 2)
+const STEPS = [
+  { lo: 0, hi: 11, mid: 5, line: 6, cap: 'mid = 5 → (5/4, 5%4) = (1, 1) → val = 11 < 16 → low = 6' },
+  { lo: 6, hi: 11, mid: 8, line: 7, cap: 'mid = 8 → (8/4, 8%4) = (2, 0) → val = 23 > 16 → high = 7' },
+  { lo: 6, hi: 7, mid: 6, line: 5, cap: 'mid = 6 → (6/4, 6%4) = (1, 2) → val = 16 == 16 → TRUE!' },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#061018', bg1: '#0d1d2b', glow: 'rgba(56,189,248,0.13)' });
+  K.drawHeader(ctx, { lc: 74, title: 'Search a 2D Matrix', tag: 'VIRTUAL 1D BINARY SEARCH', lang: 'C++', accent: SKY });
+
+  const idx = t < 3 ? 0 : t < 10 ? 0 : t < 17 ? 1 : 2;
+  const st = STEPS[idx];
+  const mr = Math.floor(st.mid / COLS), mc = st.mid % COLS;
+  const pOutro = K.easeInOut(K.seg(t, 22.0, 23.4));
+  K.drawCaption(ctx, t < 3 ? 'Treat 3×4 sorted matrix as one flat 12-cell array (target = 16)' : st.cap, idx === 2 ? EMERALD : SKY);
+
+  // 2D Matrix
+  const gx = 150, gy = 270, cw = 152, ch = 108, gap = 14;
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 4; c++) {
+      const flat = r * COLS + c;
+      const x = gx + c * (cw + gap), y = gy + r * (ch + gap);
+      const inWin = flat >= st.lo && flat <= st.hi;
+      const isMid = flat === st.mid;
+      const col = idx === 2 && isMid ? EMERALD : isMid ? AMBER : inWin ? SKY : '#334155';
+
+      ctx.save();
+      ctx.globalAlpha = inWin ? 1 : 0.25;
+      if (isMid) { ctx.shadowColor = col; ctx.shadowBlur = 24; }
+      K.roundRect(ctx, x, y, cw, ch, 16);
+      ctx.fillStyle = K.hexAlpha(col, isMid ? 0.30 : 0.12);
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = isMid ? 4 : 2;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 36px "Adwaita Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(MAT[r][c]), x + cw / 2, y + ch / 2 - 6);
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '600 14px "Adwaita Mono", monospace';
+      ctx.fillText(`idx ${flat}`, x + cw / 2, y + ch - 18);
+      ctx.restore();
+    }
+  }
+
+  // Virtual 1D tape
+  const tx = 110, ty = 690, tw = 58, tgap = 6;
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('VIRTUAL 1D INDEX TAPE  (mid → [mid / 4][mid % 4])', tx, ty - 22);
+  for (let i = 0; i < 12; i++) {
+    const x = tx + i * (tw + tgap);
+    const inWin = i >= st.lo && i <= st.hi;
+    const isMid = i === st.mid;
+    const col = idx === 2 && isMid ? EMERALD : isMid ? AMBER : inWin ? SKY : '#334155';
+    K.roundRect(ctx, x, ty, tw, 56, 10);
+    ctx.fillStyle = K.hexAlpha(col, isMid ? 0.38 : inWin ? 0.16 : 0.06);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isMid ? 3 : 1.5;
+    ctx.stroke();
+    ctx.fillStyle = inWin ? '#f8fafc' : '#475569';
+    ctx.font = '700 20px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(i), x + tw / 2, ty + 28);
+  }
+
+  K.drawPill(ctx, 495, 815, 680, 56, `mid = ${st.mid}  ⇒  row = ${mr}, col = ${mc}  ⇒  val = ${MAT[mr][mc]}`, idx === 2 ? EMERALD : AMBER);
+
+  K.drawCodePanel(ctx, 970, 260, 880, 550, CODE, t < 3 ? 1 : st.line, SKY, 'YOUR C++ SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Found = true',
+    subtitle: 'Map 1D Binary Search Mid to [mid/cols][mid%cols]',
+    time: 'O(log(m · n))',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, SKY);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

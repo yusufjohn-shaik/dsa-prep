@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 12 — Integer to Roman</title>
+<style>html,body{margin:0;background:#120f08;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const GOLD = '#eab308';
+const EMERALD = '#10b981';
+const CYAN = '#22d3ee';
+const VIOLET = '#a855f7';
+
+window.SCENE_DURATION = 24;
+window.PREVIEW_TIME = 15.0;
+
+const CODE = [
+  "M = ['', 'M', 'MM', 'MMM']",
+  "C = ['', 'C', 'CC', 'CCC', 'CD', 'D', ..., 'CM']",
+  "X = ['', 'X', 'XX', 'XXX', 'XL', 'L', ..., 'XC']",
+  "I = ['', 'I', 'II', 'III', 'IV', 'V', ..., 'IX']",
+  'return (',
+  '    M[num // 1000]',
+  '  + C[num % 1000 // 100]',
+  '  + X[num % 100 // 10]',
+  '  + I[num % 10]',
+  ')',
+];
+
+const REELS = [
+  { name: 'THOUSANDS', expr: '1994 // 1000', idx: 1, out: 'M', col: GOLD },
+  { name: 'HUNDREDS', expr: '994 // 100', idx: 9, out: 'CM', col: CYAN },
+  { name: 'TENS', expr: '94 // 10', idx: 9, out: 'XC', col: VIOLET },
+  { name: 'ONES', expr: '1994 % 10', idx: 4, out: 'IV', col: EMERALD },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#100d07', bg1: '#1d170c', glow: 'rgba(234,179,8,0.13)' });
+  K.drawHeader(ctx, { lc: 12, title: 'Integer to Roman', tag: '4-TABLE PLACE DECODER', lang: 'PYTHON', accent: GOLD });
+
+  const step = t < 3 ? -1 : t < 7.5 ? 0 : t < 12 ? 1 : t < 16.5 ? 2 : t < 20.5 ? 3 : 4;
+  const pOutro = K.easeInOut(K.seg(t, 20.5, 21.9));
+  const caps = [
+    'Decode num = 1994 straight from 4 lookup tables — zero loops!',
+    'Thousands reel: M[1994 // 1000] = M[1] → "M"',
+    'Hundreds reel: C[994 // 100] = C[9] → "CM"',
+    'Tens reel: X[94 // 10] = X[9] → "XC"',
+    'Ones reel: I[1994 % 10] = I[4] → "IV"',
+    'Concatenate all 4 reels → "MCMXCIV"!',
+  ];
+  K.drawCaption(ctx, caps[step + 1], step >= 4 ? EMERALD : step >= 0 ? REELS[step].col : GOLD);
+
+  // 4 Odometer reels
+  const rx = 100, ry = 290, rw = 195, rgap = 22;
+  REELS.forEach((r, i) => {
+    const x = rx + i * (rw + rgap);
+    const active = i === step;
+    const locked = i <= step;
+    ctx.save();
+    if (active) { ctx.shadowColor = r.col; ctx.shadowBlur = 28; }
+    K.roundRect(ctx, x, ry, rw, 310, 22);
+    ctx.fillStyle = K.hexAlpha(locked ? r.col : '#475569', active ? 0.24 : locked ? 0.14 : 0.06);
+    ctx.fill();
+    ctx.strokeStyle = locked ? r.col : '#334155';
+    ctx.lineWidth = active ? 4 : 2.5;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = r.col;
+    ctx.font = '700 16px "Adwaita Mono", monospace';
+    ctx.fillText(r.name, x + rw / 2, ry + 38);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 16px "Adwaita Mono", monospace';
+    ctx.fillText(r.expr, x + rw / 2, ry + 78);
+
+    // Index badge
+    K.drawPill(ctx, x + rw / 2, ry + 135, 118, 46, `idx = ${r.idx}`, locked ? r.col : '#475569');
+
+    // Roman output tile
+    ctx.fillStyle = locked ? '#f8fafc' : '#475569';
+    ctx.font = '700 62px "Adwaita Sans", sans-serif';
+    ctx.fillText(locked ? r.out : '?', x + rw / 2, ry + 236);
+    ctx.restore();
+  });
+
+  // Concatenation output strip
+  const assembled = REELS.filter((_, i) => i <= step).map(r => r.out).join('');
+  K.roundRect(ctx, 100, 665, 846, 150, 22);
+  ctx.fillStyle = 'rgba(16,185,129,0.10)';
+  ctx.fill();
+  ctx.strokeStyle = step >= 3 ? EMERALD : GOLD;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 18px "Adwaita Mono", monospace';
+  ctx.fillText('ASSEMBLED ROMAN STRING (1994)', 523, 706);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 64px "Adwaita Mono", monospace';
+  ctx.fillText(assembled || '—', 523, 768);
+
+  const line = step < 0 ? 0 : step === 0 ? 5 : step === 1 ? 6 : step === 2 ? 7 : step === 3 ? 8 : 9;
+  K.drawCodePanel(ctx, 1000, 270, 850, 545, CODE, line, GOLD, 'YOUR PYTHON SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: '1994 → MCMXCIV',
+    subtitle: 'Constant-Time 4-Digit Table Lookup',
+    time: 'O(1)',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, GOLD);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

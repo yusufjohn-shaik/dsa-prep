@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 50 — Pow(x, n)</title>
+<style>html,body{margin:0;background:#0a0918;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const VIOLET = '#a855f7';
+const EMERALD = '#10b981';
+const CYAN = '#22d3ee';
+
+window.SCENE_DURATION = 18;
+window.PREVIEW_TIME = 10.5;
+
+const CODE = [
+  'class Solution {',
+  'public:',
+  '    double myPow(double x, int n) {',
+  '        return pow(x, n);',
+  '    }',
+  '};',
+];
+
+const CURVE = [1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#090714', bg1: '#161029', glow: 'rgba(168,85,247,0.14)' });
+  K.drawHeader(ctx, { lc: 50, title: 'Pow(x, n)', tag: 'EXPONENT CURVE • std::pow', lang: 'C++', accent: VIOLET });
+
+  const pGrow = K.seg(t, 2.0, 12.0);
+  const maxStep = Math.min(10, Math.floor(pGrow * 11));
+  const pOutro = K.easeInOut(K.seg(t, 14.2, 15.6));
+
+  K.drawCaption(
+    ctx,
+    t < 2.0 ? 'Compute xⁿ for x = 2.0, n = 10 using C++ std::pow(x, n)' :
+    maxStep < 10 ? `2^${maxStep} = ${CURVE[maxStep]}  (exponential growth)` :
+    'pow(2.0, 10) = 1024.0',
+    maxStep >= 10 ? EMERALD : VIOLET
+  );
+
+  // Exponential curve bars
+  const x0 = 100, baseY = 730, bw = 58, gap = 16;
+  CURVE.forEach((v, i) => {
+    const shown = i <= maxStep;
+    const x = x0 + i * (bw + gap);
+    const bh = 18 + (v / 1024) * 390;
+    const isNow = i === maxStep;
+    const col = i === 10 ? EMERALD : isNow ? CYAN : VIOLET;
+
+    ctx.save();
+    ctx.globalAlpha = shown ? 1 : 0.14;
+    if (isNow) { ctx.shadowColor = col; ctx.shadowBlur = 24; }
+    K.roundRect(ctx, x, baseY - bh, bw, bh, 10);
+    ctx.fillStyle = K.hexAlpha(col, isNow ? 0.55 : 0.30);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isNow ? 3 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.fillText(`2^${i}`, x + bw / 2, baseY + 26);
+
+    if (shown && (i === 0 || i === maxStep || i >= 8)) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 15px "Adwaita Mono", monospace';
+      ctx.fillText(String(v), x + bw / 2, baseY - bh - 14);
+    }
+    ctx.restore();
+  });
+
+  K.drawPill(ctx, 510, 825, 420, 58, `pow(2.0, ${maxStep}) = ${CURVE[maxStep]}`, maxStep === 10 ? EMERALD : VIOLET);
+
+  K.drawCodePanel(ctx, 1020, 290, 830, 290, CODE, t >= 2 ? 3 : 2, VIOLET, 'YOUR C++ SOLUTION');
+  K.roundRect(ctx, 1020, 620, 830, 165, 18);
+  ctx.fillStyle = 'rgba(22,16,41,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(EMERALD, 0.45);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = EMERALD;
+  ctx.font = '700 18px "Adwaita Mono", monospace';
+  ctx.fillText('RESULT', 1435, 665);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 62px "Adwaita Mono", monospace';
+  ctx.fillText(String(CURVE[maxStep]) + '.0', 1435, 730);
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'pow(2, 10) = 1024',
+    subtitle: 'Direct C++ Standard Library pow(x, n)',
+    time: 'O(log n)*',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, VIOLET);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

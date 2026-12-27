@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 82 — Remove Duplicates from Sorted List II</title>
+<style>html,body{margin:0;background:#120b10;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const ROSE = '#f43f5e';
+const AMBER = '#f59e0b';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 26;
+window.PREVIEW_TIME = 15.0;
+
+const CODE = [
+  'map<int, int> freq;',
+  'for (int value : values) freq[value]++;',
+  'for (auto& [val, count] : freq)',
+  '  if (count > 1) final_values.push_back(val);',
+  'for (int val : final_values) {',
+  '  dummy = ans;',
+  '  while (dummy->next != nullptr) {',
+  '    if (dummy->next->val == val)',
+  '      dummy->next = dummy->next->next;',
+  '    else dummy = dummy->next;',
+  '  }',
+  '}',
+  'return ans->next;',
+];
+
+const LIST = [1, 2, 3, 3, 4, 4, 5];
+const FREQ = [[1,1],[2,1],[3,2],[4,2],[5,1]];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#10090e', bg1: '#1d121a', glow: 'rgba(244,63,94,0.12)' });
+  K.drawHeader(ctx, { lc: 82, title: 'Remove Duplicates from List II', tag: 'FREQUENCY MAP FILTER', lang: 'C++', accent: ROSE });
+
+  const stage = t < 5 ? 0 : t < 12 ? 1 : t < 19 ? 2 : 3;
+  const pOutro = K.easeInOut(K.seg(t, 22.0, 23.4));
+  const caps = [
+    'Collect all node values from sorted list [1, 2, 3, 3, 4, 4, 5]',
+    'Count frequencies in map<int,int> freq → flag count > 1 (3 and 4!)',
+    'Walk dummy pointer and unlink every node matching {3, 4}',
+    'Clean result: 1 → 2 → 5 (all duplicates completely removed!)',
+  ];
+  const lines = [1, 3, 8, 12];
+  K.drawCaption(ctx, caps[stage], stage === 3 ? EMERALD : stage >= 1 ? ROSE : AMBER);
+
+  // Input / filtered linked list
+  const x0 = 100, y = 340, nw = 88, gap = 34;
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 17px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('LINKED LIST', x0, y - 58);
+  LIST.forEach((v, i) => {
+    const x = x0 + i * (nw + gap);
+    const isDup = v === 3 || v === 4;
+    const removed = stage >= 2 && isDup;
+    const col = removed ? ROSE : stage === 3 ? EMERALD : isDup && stage === 1 ? ROSE : AMBER;
+    ctx.save();
+    ctx.globalAlpha = removed ? 0.25 : 1;
+    K.roundRect(ctx, x, y - 40, nw, 80, 14);
+    ctx.fillStyle = K.hexAlpha(col, removed ? 0.08 : 0.22);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isDup && stage >= 1 ? 3.5 : 2;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 32px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(v), x + nw / 2, y);
+    ctx.restore();
+
+    if (i < LIST.length - 1) {
+      K.drawArrow(ctx, x + nw + 4, y, x + nw + gap - 6, y, '#475569', 2.5, 9);
+    }
+  });
+
+  // Frequency map cards
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 17px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('freq MAP  (count > 1 → REMOVE)', x0, 515);
+  FREQ.forEach(([val, cnt], i) => {
+    const x = x0 + i * 166;
+    const bad = cnt > 1;
+    const col = stage >= 1 ? (bad ? ROSE : EMERALD) : '#475569';
+    K.roundRect(ctx, x, 538, 144, 140, 18);
+    ctx.fillStyle = K.hexAlpha(col, stage >= 1 ? 0.20 : 0.08);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = bad && stage >= 1 ? 3.5 : 2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 34px "Adwaita Mono", monospace';
+    ctx.fillText(String(val), x + 72, 582);
+    ctx.fillStyle = col;
+    ctx.font = '700 20px "Adwaita Mono", monospace';
+    ctx.fillText(`cnt: ${cnt}`, x + 72, 632);
+    if (stage >= 1) {
+      ctx.font = '700 14px "Adwaita Mono", monospace';
+      ctx.fillText(bad ? 'DELETE' : 'KEEP', x + 72, 660);
+    }
+  });
+
+  // Result strip
+  if (stage >= 2) {
+    K.drawPill(ctx, 510, 770, 440, 62, 'Result:  1 → 2 → 5', EMERALD);
+  }
+
+  K.drawCodePanel(ctx, 970, 260, 880, 580, CODE, lines[stage], ROSE, 'YOUR C++ SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: '1 → 2 → 5',
+    subtitle: 'Count With map<int,int> → Unlink count > 1',
+    time: 'O(n log n)',
+    space: 'O(n)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ROSE);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

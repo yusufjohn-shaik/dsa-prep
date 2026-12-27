@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 33 — Search in Rotated Sorted Array</title>
+<style>html,body{margin:0;background:#07101d;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const SKY = '#38bdf8';
+const AMBER = '#f59e0b';
+const EMERALD = '#10b981';
+const ROSE = '#f43f5e';
+
+window.SCENE_DURATION = 28;
+window.PREVIEW_TIME = 15.0;
+
+const CODE = [
+  'int low = 0, high = nums.size() - 1;',
+  'while (low <= high) {',
+  '  int mid = low + (high - low) / 2;',
+  '  if (nums[mid] == target) return mid;',
+  '  if (nums[low] <= nums[mid]) { // left sorted',
+  '    if (nums[low] <= target && target < nums[mid])',
+  '      high = mid - 1;',
+  '    else low = mid + 1;',
+  '  } else { // right sorted',
+  '    if (nums[mid] < target && target <= nums[high])',
+  '      low = mid + 1;',
+  '    else high = mid - 1;',
+  '  }',
+  '}',
+];
+
+const NUMS = [4, 5, 6, 7, 0, 1, 2]; // target = 0 -> index 4
+const STEPS = [
+  { lo: 0, hi: 6, mid: 3, sorted: 'left', line: 7, cap: 'mid=3 (7): Left [4..7] sorted, 0 NOT in [4,7) → go RIGHT (low=4)' },
+  { lo: 4, hi: 6, mid: 5, sorted: 'left', line: 6, cap: 'mid=5 (1): Left [0..1] sorted, 0 IN [0,1) → go LEFT (high=4)' },
+  { lo: 4, hi: 4, mid: 4, sorted: 'hit', line: 3, cap: 'mid=4: nums[4] == 0 == target → FOUND index 4!' },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#060e1a', bg1: '#0e192c', glow: 'rgba(56,189,248,0.13)' });
+  K.drawHeader(ctx, { lc: 33, title: 'Search in Rotated Sorted Array', tag: 'HALF-SORTED BINARY SEARCH', lang: 'C++', accent: SKY });
+
+  const idx = t < 3.5 ? 0 : t < 11.5 ? 0 : t < 18.5 ? 1 : 2;
+  const st = STEPS[idx];
+  const pOutro = K.easeInOut(K.seg(t, 24.0, 25.4));
+  K.drawCaption(ctx, t < 3.5 ? 'Target = 0 inside rotated array [4, 5, 6, 7 | 0, 1, 2]' : st.cap, idx === 2 ? EMERALD : SKY);
+
+  // Twin-slope bar plot
+  const x0 = 110, baseY = 690, bw = 96, gap = 22;
+  NUMS.forEach((v, i) => {
+    const x = x0 + i * (bw + gap);
+    const bh = 68 + v * 46;
+    const inWin = i >= st.lo && i <= st.hi;
+    const isMid = i === st.mid;
+    const isHit = idx === 2 && isMid;
+    const col = isHit ? EMERALD : isMid ? AMBER : inWin ? SKY : '#334155';
+
+    ctx.save();
+    ctx.globalAlpha = inWin ? 1 : 0.28;
+    if (isMid) { ctx.shadowColor = col; ctx.shadowBlur = 24; }
+    K.roundRect(ctx, x, baseY - bh, bw, bh, 14);
+    ctx.fillStyle = K.hexAlpha(col, isMid ? 0.42 : 0.20);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isMid ? 4 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 32px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(v), x + bw / 2, baseY - bh - 20);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 18px "Adwaita Mono", monospace';
+    ctx.fillText(`[${i}]`, x + bw / 2, baseY + 28);
+
+    const tags = [];
+    if (i === st.lo) tags.push('L');
+    if (i === st.mid) tags.push('M');
+    if (i === st.hi) tags.push('H');
+    if (tags.length) {
+      ctx.fillStyle = isHit ? EMERALD : isMid ? AMBER : SKY;
+      ctx.font = '700 20px "Adwaita Mono", monospace';
+      ctx.fillText(tags.join('/'), x + bw / 2, baseY + 58);
+    }
+    ctx.restore();
+  });
+
+  // Rotation cliff divider
+  const cliffX = x0 + 4 * (bw + gap) - gap / 2;
+  ctx.save();
+  ctx.strokeStyle = K.hexAlpha(ROSE, 0.55);
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath(); ctx.moveTo(cliffX, 270); ctx.lineTo(cliffX, baseY + 8); ctx.stroke();
+  ctx.restore();
+  K.drawPill(ctx, 510, 825, 500, 56, `Window [${st.lo}..${st.hi}]  •  target = 0`, idx === 2 ? EMERALD : SKY);
+
+  K.drawCodePanel(ctx, 970, 250, 880, 610, CODE, t < 3.5 ? 0 : st.line, SKY, 'YOUR C++ SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Found at Index 4',
+    subtitle: 'One Half Is Always Sorted — Check & Prune',
+    time: 'O(log n)',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, SKY);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

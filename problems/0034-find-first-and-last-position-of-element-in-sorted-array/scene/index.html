@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 34 — Find First and Last Position of Element in Sorted Array</title>
+<style>html,body{margin:0;background:#0a1118;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const TEAL = '#14b8a6';
+const AMBER = '#f59e0b';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 28;
+window.PREVIEW_TIME = 18.0;
+
+const CODE = [
+  'int findFirst(nums, target):',
+  '  if (nums[mid] == target):',
+  '    ans = mid; right = mid - 1; // push left',
+  '  elif (nums[mid] < target): left = mid + 1;',
+  '  else: right = mid - 1;',
+  '',
+  'int findLast(nums, target):',
+  '  if (nums[mid] == target):',
+  '    ans = mid; left = mid + 1;  // push right',
+  '  elif (nums[mid] < target): left = mid + 1;',
+  '  else: right = mid - 1;',
+  'return {first, last};',
+];
+
+const NUMS = [5, 7, 7, 8, 8, 10]; // target = 8 -> [3, 4]
+const STEPS = [
+  { pass: 'FIRST', lo: 0, hi: 5, mid: 2, first: -1, last: -1, line: 3, cap: 'Pass 1 (findFirst): mid=2 (7) < 8 → left = 3' },
+  { pass: 'FIRST', lo: 3, hi: 5, mid: 4, first: 4, last: -1, line: 2, cap: 'Hit 8 at [4]! Save ans=4, keep pushing LEFT (right=3)' },
+  { pass: 'FIRST', lo: 3, hi: 3, mid: 3, first: 3, last: -1, line: 2, cap: 'Hit 8 at [3]! Save first=3, loop ends' },
+  { pass: 'LAST', lo: 0, hi: 5, mid: 2, first: 3, last: -1, line: 9, cap: 'Pass 2 (findLast): mid=2 (7) < 8 → left = 3' },
+  { pass: 'LAST', lo: 3, hi: 5, mid: 4, first: 3, last: 4, line: 8, cap: 'Hit 8 at [4]! Save ans=4, keep pushing RIGHT (left=5)' },
+  { pass: 'DONE', lo: 5, hi: 5, mid: 5, first: 3, last: 4, line: 11, cap: 'nums[5]=10 > 8 → stop! Range = [3, 4]' },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#070f14', bg1: '#0e1d26', glow: 'rgba(20,184,166,0.12)' });
+  K.drawHeader(ctx, { lc: 34, title: 'First & Last Position in Sorted Array', tag: 'DUAL BINARY SEARCH', lang: 'C++', accent: TEAL });
+
+  const idx = t < 2.5 ? 0 : Math.min(STEPS.length - 1, Math.floor((t - 2.5) / 3.6));
+  const st = STEPS[idx];
+  const pOutro = K.easeInOut(K.seg(t, 24.0, 25.4));
+  K.drawCaption(ctx, st.cap, idx === 5 ? EMERALD : st.pass === 'FIRST' ? TEAL : AMBER);
+
+  // Array rail
+  const x0 = 100, y = 410, cw = 116, gap = 18;
+  NUMS.forEach((v, i) => {
+    const x = x0 + i * (cw + gap);
+    const inWin = i >= st.lo && i <= st.hi;
+    const isMid = i === st.mid && idx < 5;
+    const isFirst = i === st.first;
+    const isLast = i === st.last;
+    const col = isFirst ? TEAL : isLast ? AMBER : isMid ? EMERALD : inWin ? '#64748b' : '#334155';
+
+    ctx.save();
+    ctx.globalAlpha = inWin || isFirst || isLast ? 1 : 0.35;
+    if (isFirst || isLast || isMid) { ctx.shadowColor = col; ctx.shadowBlur = 22; }
+    K.roundRect(ctx, x, y, cw, 118, 18);
+    ctx.fillStyle = K.hexAlpha(col, isFirst || isLast ? 0.30 : isMid ? 0.24 : 0.12);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isFirst || isLast || isMid ? 4 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 40px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(v), x + cw / 2, y + 59);
+
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 18px "Adwaita Mono", monospace';
+    ctx.fillText(`[${i}]`, x + cw / 2, y + 146);
+
+    if (isFirst) K.drawPill(ctx, x + cw / 2, y - 34, 102, 34, 'FIRST', TEAL);
+    if (isLast) K.drawPill(ctx, x + cw / 2, y - 34, 102, 34, 'LAST', AMBER);
+    ctx.restore();
+  });
+
+  // Span bracket on DONE
+  if (st.first !== -1 && st.last !== -1) {
+    const bx1 = x0 + st.first * (cw + gap);
+    const bx2 = x0 + st.last * (cw + gap) + cw;
+    ctx.strokeStyle = EMERALD;
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(bx1, 600); ctx.lineTo(bx1, 626); ctx.lineTo(bx2, 626); ctx.lineTo(bx2, 600); ctx.stroke();
+  }
+
+  // Two summary badges
+  K.drawPill(ctx, 290, 725, 290, 62, `first = ${st.first}`, TEAL);
+  K.drawPill(ctx, 640, 725, 290, 62, `last = ${st.last}`, AMBER);
+  K.drawPill(ctx, 465, 815, 360, 56, `result = [${st.first}, ${st.last}]`, EMERALD);
+
+  K.drawCodePanel(ctx, 970, 260, 880, 565, CODE, st.line, st.pass === 'LAST' ? AMBER : TEAL, 'YOUR C++ SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Range = [3, 4]',
+    subtitle: 'Two Biased Binary Searches Pin Left & Right Edges',
+    time: 'O(log n)',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, TEAL);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 81 — Search in Rotated Sorted Array II</title>
+<style>html,body{margin:0;background:#0a0f18;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const AMBER = '#f59e0b';
+const SKY = '#38bdf8';
+const ROSE = '#f43f5e';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 28;
+window.PREVIEW_TIME = 12.0;
+
+const CODE = [
+  'while (low <= high) {',
+  '  int mid = (low + high) / 2;',
+  '  if (nums[mid] == target) return true;',
+  '  if (nums[low]==nums[mid] && nums[mid]==nums[high]) {',
+  '    low++; high--; continue; // shrink dup ends!',
+  '  }',
+  '  if (nums[low] <= nums[mid]) {',
+  '    if (nums[low] <= target && target < nums[mid])',
+  '      high = mid - 1;',
+  '    else low = mid + 1;',
+  '  } else { /* right half sorted */ ... }',
+  '}',
+];
+
+const NUMS = [1, 0, 1, 1, 1]; // target = 0 -> true
+const STEPS = [
+  { lo: 0, hi: 4, mid: 2, dup: true, line: 4, cap: 'nums[0]=nums[2]=nums[4]=1 (AMBIGUOUS!) → pinch low++, high--' },
+  { lo: 1, hi: 3, mid: 2, dup: false, line: 8, cap: 'Window [1..3]: nums[1]=0 <= nums[2]=1, target 0 in [0,1) → high=1' },
+  { lo: 1, hi: 1, mid: 1, dup: false, line: 2, cap: 'mid=1: nums[1] == 0 == target → return TRUE!' },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#090e16', bg1: '#121b2b', glow: 'rgba(245,158,11,0.12)' });
+  K.drawHeader(ctx, { lc: 81, title: 'Search in Rotated Array II', tag: 'DUPLICATE-END PINCH', lang: 'C++', accent: AMBER });
+
+  const idx = t < 4 ? 0 : t < 12 ? 0 : t < 19 ? 1 : 2;
+  const st = STEPS[idx];
+  const pOutro = K.easeInOut(K.seg(t, 24.0, 25.4));
+  K.drawCaption(ctx, st.cap, idx === 2 ? EMERALD : st.dup ? ROSE : SKY);
+
+  const x0 = 130, y = 410, cw = 132, gap = 22;
+  NUMS.forEach((v, i) => {
+    const x = x0 + i * (cw + gap);
+    const inWin = i >= st.lo && i <= st.hi;
+    const isMid = i === st.mid;
+    const isPinch = st.dup && (i === st.lo || i === st.hi || i === st.mid);
+    const col = idx === 2 && isMid ? EMERALD : isPinch ? ROSE : isMid ? AMBER : inWin ? SKY : '#334155';
+
+    ctx.save();
+    ctx.globalAlpha = inWin ? 1 : 0.25;
+    if (isMid || isPinch) { ctx.shadowColor = col; ctx.shadowBlur = 22; }
+    K.roundRect(ctx, x, y, cw, 132, 20);
+    ctx.fillStyle = K.hexAlpha(col, isMid || isPinch ? 0.28 : 0.12);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isMid || isPinch ? 4 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 48px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(v), x + cw / 2, y + 66);
+
+    const lbl = [];
+    if (i === st.lo) lbl.push('L');
+    if (i === st.mid) lbl.push('M');
+    if (i === st.hi) lbl.push('H');
+    ctx.fillStyle = col;
+    ctx.font = '700 20px "Adwaita Mono", monospace';
+    ctx.fillText(lbl.length ? lbl.join('/') : `[${i}]`, x + cw / 2, y + 166);
+    ctx.restore();
+  });
+
+  if (st.dup) {
+    K.drawArrow(ctx, 130, 355, 215, 355, ROSE, 4.5);
+    K.drawArrow(ctx, 880, 355, 795, 355, ROSE, 4.5);
+    K.drawPill(ctx, 505, 345, 340, 44, 'L == M == H → pinch both ends', ROSE);
+  }
+
+  K.drawPill(ctx, 505, 725, 500, 56, `Window [${st.lo}..${st.hi}]  •  target = 0`, idx === 2 ? EMERALD : SKY);
+
+  K.drawCodePanel(ctx, 970, 260, 880, 560, CODE, st.line, AMBER, 'YOUR C++ SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Found = true',
+    subtitle: 'Pinch Both Ends When L == M == H Duplicates Hide the Pivot',
+    time: 'O(log n) avg / O(n) worst',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, AMBER);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

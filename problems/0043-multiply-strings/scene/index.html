@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 43 — Multiply Strings</title>
+<style>html,body{margin:0;background:#0a0f18;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const INDIGO = '#818cf8';
+const AMBER = '#f59e0b';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 18;
+window.PREVIEW_TIME = 11.0;
+
+const CODE = [
+  'class Solution:',
+  '    def multiply(self, num1: str, num2: str) -> str:',
+  '        return str(int(num1) * int(num2))',
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#080c15', bg1: '#12182b', glow: 'rgba(129,140,248,0.14)' });
+  K.drawHeader(ctx, { lc: 43, title: 'Multiply Strings', tag: 'PYTHON BIGINT PIPELINE', lang: 'PYTHON', accent: INDIGO });
+
+  const stage = t < 3.5 ? 0 : t < 7.5 ? 1 : t < 11.5 ? 2 : 3;
+  const pOutro = K.easeInOut(K.seg(t, 14.2, 15.6));
+  const caps = [
+    'Two numeric strings: num1 = "123", num2 = "456"',
+    'Step 1: Parse arbitrary-precision ints → 123 and 456',
+    'Step 2: Multiply big integers → 123 × 456 = 56088',
+    'Step 3: Serialize back to string → "56088"',
+  ];
+  K.drawCaption(ctx, caps[stage], stage === 3 ? EMERALD : stage === 2 ? AMBER : INDIGO);
+
+  function box(x, y, w, h, top, val, col, glow) {
+    ctx.save();
+    if (glow) { ctx.shadowColor = col; ctx.shadowBlur = 24; }
+    K.roundRect(ctx, x, y, w, h, 20);
+    ctx.fillStyle = K.hexAlpha(col, glow ? 0.25 : 0.12);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = glow ? 3.5 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = col;
+    ctx.font = '700 17px "Adwaita Mono", monospace';
+    ctx.fillText(top, x + w / 2, y + 34);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 38px "Adwaita Mono", monospace';
+    ctx.fillText(val, x + w / 2, y + h / 2 + 12);
+    ctx.restore();
+  }
+
+  box(110, 310, 260, 128, 'num1 (str)', '"123"', INDIGO, stage === 0);
+  box(110, 490, 260, 128, 'num2 (str)', '"456"', INDIGO, stage === 0);
+  K.drawArrow(ctx, 378, 374, 434, 374, INDIGO, 3.5);
+  K.drawArrow(ctx, 378, 554, 434, 554, INDIGO, 3.5);
+  box(442, 310, 250, 128, 'int(num1)', stage >= 1 ? '123' : '?', AMBER, stage === 1);
+  box(442, 490, 250, 128, 'int(num2)', stage >= 1 ? '456' : '?', AMBER, stage === 1);
+
+  if (stage >= 2) {
+    K.drawArrow(ctx, 566, 626, 566, 672, EMERALD, 4);
+    box(330, 680, 400, 140, stage >= 3 ? 'str(product)' : '123 × 456', stage >= 3 ? '"56088"' : '56088', EMERALD, true);
+  }
+  K.drawCodePanel(ctx, 1000, 320, 850, 270, CODE, stage >= 1 ? 2 : 1, INDIGO, 'YOUR PYTHON SOLUTION');
+  K.roundRect(ctx, 1000, 630, 850, 150, 18);
+  ctx.fillStyle = 'rgba(18,24,43,0.8)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = AMBER;
+  ctx.font = '700 18px "Adwaita Mono", monospace';
+  ctx.fillText('WHY IT WORKS', 1030, 670);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '500 22px "Adwaita Sans", sans-serif';
+  ctx.fillText('Python ints have arbitrary precision (no 64-bit overflow),', 1030, 712);
+  ctx.fillText('so Karatsuba/schoolbook mult runs natively in C.', 1030, 746);
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'return "56088"',
+    subtitle: 'Python Arbitrary-Precision int() → * → str()',
+    time: 'O(n · m)',
+    space: 'O(n + m)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, INDIGO);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

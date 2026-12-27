@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 176 — Second Highest Salary</title>
+<style>html,body{margin:0;background:#100c08;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const AMBER = '#f59e0b';
+const ROSE = '#f43f5e';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 22;
+window.PREVIEW_TIME = 12.5;
+
+const CODE = [
+  'SELECT MAX(salary) AS SecondHighestSalary',
+  'FROM Employee',
+  'WHERE salary < (',
+  '    SELECT MAX(salary)',
+  '    FROM Employee',
+  ');',
+];
+
+const ROWS = [
+  { id: 1, salary: 100 },
+  { id: 2, salary: 200 },
+  { id: 3, salary: 300 },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#0f0b07', bg1: '#1d150c', glow: 'rgba(245,158,11,0.13)' });
+  K.drawHeader(ctx, { lc: 176, title: 'Second Highest Salary', tag: 'SUBQUERY FILTER', lang: 'ORACLE SQL', accent: AMBER });
+
+  const stage = t < 4 ? 0 : t < 9.5 ? 1 : t < 14.5 ? 2 : 3;
+  const pOutro = K.easeInOut(K.seg(t, 18.2, 19.6));
+  const caps = [
+    'Employee table: salaries [100, 200, 300]',
+    'Inner subquery: SELECT MAX(salary) → 300',
+    'WHERE salary < 300 → filters out row id=3!',
+    'Outer MAX(salary) over {100, 200} → 200!',
+  ];
+  const lines = [1, 3, 2, 0];
+  K.drawCaption(ctx, caps[stage], stage === 3 ? EMERALD : stage === 2 ? ROSE : AMBER);
+
+  // SQL table
+  const tx = 140, ty = 310, tw = 700, rh = 92;
+  K.roundRect(ctx, tx, ty, tw, 64, 14);
+  ctx.fillStyle = 'rgba(245,158,11,0.18)';
+  ctx.fill();
+  ctx.strokeStyle = AMBER;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = AMBER;
+  ctx.font = '700 22px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('id', tx + 110, ty + 32);
+  ctx.fillText('salary', tx + 350, ty + 32);
+  ctx.fillText('status', tx + 580, ty + 32);
+
+  ROWS.forEach((r, i) => {
+    const y = ty + 78 + i * (rh + 14);
+    const isMax = r.salary === 300;
+    const isAns = r.salary === 200;
+    const excluded = stage >= 2 && isMax;
+    const winner = stage >= 3 && isAns;
+    const col = winner ? EMERALD : excluded ? ROSE : isMax && stage === 1 ? AMBER : '#475569';
+
+    ctx.save();
+    ctx.globalAlpha = excluded ? 0.34 : 1;
+    if (winner || (isMax && stage === 1)) { ctx.shadowColor = col; ctx.shadowBlur = 22; }
+    K.roundRect(ctx, tx, y, tw, rh, 16);
+    ctx.fillStyle = K.hexAlpha(col, winner ? 0.28 : 0.12);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = winner || (isMax && stage >= 1) ? 3.5 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 30px "Adwaita Mono", monospace';
+    ctx.fillText(String(r.id), tx + 110, y + rh / 2);
+    ctx.fillText(String(r.salary), tx + 350, y + rh / 2);
+
+    const status = winner ? '★ 2nd MAX' : excluded ? 'FILTERED OUT' : (isMax && stage === 1) ? 'MAX = 300' : 'candidate';
+    ctx.fillStyle = col;
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    ctx.fillText(status, tx + 580, y + rh / 2);
+    ctx.restore();
+  });
+
+  K.drawPill(ctx, 490, 770, 440, 62, `SecondHighestSalary = ${stage >= 3 ? '200' : '—'}`, stage >= 3 ? EMERALD : AMBER);
+
+  K.drawCodePanel(ctx, 970, 310, 880, 360, CODE, lines[stage], AMBER, 'YOUR ORACLE SQL SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Result = 200',
+    subtitle: 'Exclude Global MAX → Take MAX of Remainder',
+    time: 'O(n) scan',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, AMBER);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

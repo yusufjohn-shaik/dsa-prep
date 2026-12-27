@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 192 — Word Frequency</title>
+<style>html,body{margin:0;background:#08120e;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const EMERALD = '#10b981';
+const CYAN = '#22d3ee';
+const AMBER = '#f59e0b';
+
+window.SCENE_DURATION = 26;
+window.PREVIEW_TIME = 14.0;
+
+const CODE = [
+  "tr -s ' ' '\\n' < words.txt",
+  '| sort',
+  '| uniq -c',
+  '| sort -k1,1nr',
+  "| awk '{print $2, $1}'",
+];
+
+const STAGES = [
+  { cmd: "tr -s ' ' '\\n'", lines: ['the', 'day', 'is', 'sunny', 'the', 'the', 'the', 'sunny', 'is', 'is'], col: CYAN, cap: 'Stage 1: Split spaces into one word per line' },
+  { cmd: 'sort', lines: ['day', 'is', 'is', 'is', 'sunny', 'sunny', 'the', 'the', 'the', 'the'], col: AMBER, cap: 'Stage 2: Sort alphabetically so duplicates sit together' },
+  { cmd: 'uniq -c', lines: ['1 day', '3 is', '2 sunny', '4 the'], col: CYAN, cap: 'Stage 3: Collapse adjacent duplicates with counts' },
+  { cmd: 'sort -k1,1nr', lines: ['4 the', '3 is', '2 sunny', '1 day'], col: AMBER, cap: 'Stage 4: Sort numerically descending by frequency' },
+  { cmd: "awk '{print $2, $1}'", lines: ['the 4', 'is 3', 'sunny 2', 'day 1'], col: EMERALD, cap: 'Stage 5: Swap columns to print "word count"!' },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#06100c', bg1: '#0e1d17', glow: 'rgba(16,185,129,0.12)' });
+  K.drawHeader(ctx, { lc: 192, title: 'Word Frequency', tag: '5-STAGE UNIX PIPELINE', lang: 'BASH', accent: EMERALD });
+
+  const idx = t < 2.5 ? 0 : Math.min(4, Math.floor((t - 2.5) / 4.0));
+  const st = STAGES[idx];
+  const pOutro = K.easeInOut(K.seg(t, 22.0, 23.4));
+  K.drawCaption(ctx, st.cap, st.col);
+
+  // Pipeline rail at top
+  STAGES.forEach((s, i) => {
+    const x = 100 + i * 356;
+    const active = i === idx;
+    const done = i < idx;
+    const col = active ? s.col : done ? EMERALD : '#334155';
+    ctx.save();
+    if (active) { ctx.shadowColor = col; ctx.shadowBlur = 20; }
+    K.roundRect(ctx, x, 240, 310, 74, 16);
+    ctx.fillStyle = K.hexAlpha(col, active ? 0.25 : done ? 0.14 : 0.06);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = active ? 3.5 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    ctx.fillText(s.cmd, x + 155, 277);
+    ctx.restore();
+    if (i < 4) K.drawArrow(ctx, x + 314, 277, x + 350, 277, done ? EMERALD : '#475569', 3);
+  });
+
+  // Live stdout box
+  K.roundRect(ctx, 100, 365, 810, 495, 22);
+  ctx.fillStyle = 'rgba(7,15,12,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = st.col;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = st.col;
+  ctx.font = '700 18px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(`STDOUT AFTER:  ${st.cmd}`, 136, 410);
+
+  st.lines.forEach((ln, i) => {
+    ctx.fillStyle = idx === 4 ? '#d1fae5' : '#e2e8f0';
+    ctx.font = `700 ${st.lines.length <= 4 ? 44 : 28}px "Adwaita Mono", monospace`;
+    const ly = st.lines.length <= 4 ? 500 + i * 84 : 462 + i * 38;
+    ctx.fillText(ln, 150, ly);
+  });
+
+  K.drawCodePanel(ctx, 960, 365, 890, 330, CODE, idx, EMERALD, 'YOUR BASH PIPELINE');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'the 4 / is 3 / sunny 2 / day 1',
+    subtitle: 'Classic 5-Stage POSIX Text Pipeline',
+    time: 'O(n log n)',
+    space: 'O(n)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, EMERALD);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 153 — Find Minimum in Rotated Sorted Array</title>
+<style>html,body{margin:0;background:#0a1210;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const EMERALD = '#10b981';
+const CYAN = '#22d3ee';
+
+window.SCENE_DURATION = 18;
+window.PREVIEW_TIME = 10.5;
+
+const CODE = [
+  'class Solution:',
+  '    def findMin(self, nums: List[int]) -> int:',
+  '        return min(nums)',
+];
+
+const NUMS = [3, 4, 5, 1, 2];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#07110e', bg1: '#0f1f1b', glow: 'rgba(16,185,129,0.12)' });
+  K.drawHeader(ctx, { lc: 153, title: 'Find Min in Rotated Array', tag: 'MIN SWEEP SPOTLIGHT', lang: 'PYTHON', accent: EMERALD });
+
+  const p = K.seg(t, 2.0, 11.5);
+  const cur = Math.min(NUMS.length - 1, Math.floor(p * NUMS.length));
+  const best = Math.min(...NUMS.slice(0, cur + 1));
+  const bestIdx = NUMS.indexOf(best);
+  const pOutro = K.easeInOut(K.seg(t, 14.2, 15.6));
+
+  K.drawCaption(
+    ctx,
+    t < 2 ? 'Rotated array [3, 4, 5, 1, 2] — find the global minimum' :
+    t < 11.5 ? `Checking nums[${cur}] = ${NUMS[cur]}  →  min so far = ${best}` :
+    'Minimum locked at nums[3] = 1!',
+    t >= 11.5 ? EMERALD : CYAN
+  );
+
+  const x0 = 150, baseY = 690, bw = 122, gap = 30;
+  NUMS.forEach((v, i) => {
+    const x = x0 + i * (bw + gap);
+    const bh = 80 + v * 66;
+    const isBest = t >= 2 && i === bestIdx;
+    const isNow = t >= 2 && t < 11.5 && i === cur;
+    const col = isBest ? EMERALD : isNow ? CYAN : '#475569';
+
+    ctx.save();
+    if (isBest) { ctx.shadowColor = EMERALD; ctx.shadowBlur = 26; }
+    K.roundRect(ctx, x, baseY - bh, bw, bh, 18);
+    ctx.fillStyle = K.hexAlpha(col, isBest ? 0.42 : isNow ? 0.30 : 0.16);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isBest || isNow ? 4 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 38px "Adwaita Mono", monospace';
+    ctx.fillText(String(v), x + bw / 2, baseY - bh - 24);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 18px "Adwaita Mono", monospace';
+    ctx.fillText(`[${i}]`, x + bw / 2, baseY + 32);
+    ctx.restore();
+  });
+
+  K.drawCodePanel(ctx, 1020, 300, 830, 240, CODE, t >= 2 ? 2 : 1, EMERALD, 'YOUR PYTHON SOLUTION');
+  K.roundRect(ctx, 1020, 580, 830, 170, 18);
+  ctx.fillStyle = 'rgba(15,31,27,0.85)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(EMERALD, 0.5);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = EMERALD;
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.fillText('MIN VALUE', 1435, 622);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 66px "Adwaita Mono", monospace';
+  ctx.fillText(t < 2 ? '—' : String(best), 1435, 696);
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Minimum = 1',
+    subtitle: 'Direct Python min(nums) Linear Scan',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, EMERALD);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

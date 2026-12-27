@@ -285,7 +285,7 @@
     "leetcode_url": "https://leetcode.com/problems/divide-two-integers/",
     "folder": "problems/0029-divide-two-integers",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -376,7 +376,7 @@
     "leetcode_url": "https://leetcode.com/problems/multiply-strings/",
     "folder": "problems/0043-multiply-strings",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -520,7 +520,7 @@
     "leetcode_url": "https://leetcode.com/problems/search-in-rotated-sorted-array-ii/",
     "folder": "problems/0081-search-in-rotated-sorted-array-ii",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -754,7 +754,7 @@
     "leetcode_url": "https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/",
     "folder": "problems/0153-find-minimum-in-rotated-sorted-array",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -809,7 +809,7 @@
     "leetcode_url": "https://leetcode.com/problems/find-peak-element/",
     "folder": "problems/0162-find-peak-element",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -827,7 +827,7 @@
     "leetcode_url": "https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/",
     "folder": "problems/0167-two-sum-ii-input-array-is-sorted",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -881,7 +881,7 @@
     "leetcode_url": "https://leetcode.com/problems/second-highest-salary/",
     "folder": "problems/0176-second-highest-salary",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -917,7 +917,7 @@
     "leetcode_url": "https://leetcode.com/problems/rotate-array/",
     "folder": "problems/0189-rotate-array",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -953,7 +953,7 @@
     "leetcode_url": "https://leetcode.com/problems/word-frequency/",
     "folder": "problems/0192-word-frequency",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -989,7 +989,7 @@
     "leetcode_url": "https://leetcode.com/problems/transpose-file/",
     "folder": "problems/0194-transpose-file",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {

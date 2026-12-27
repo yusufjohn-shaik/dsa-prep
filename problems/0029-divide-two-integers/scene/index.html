@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 29 — Divide Two Integers</title>
+<style>html,body{margin:0;background:#100c12;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const ROSE = '#f43f5e';
+const AMBER = '#f59e0b';
+const CYAN = '#22d3ee';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 22;
+window.PREVIEW_TIME = 13.0;
+
+const CODE = [
+  'result = int(dividend / divisor)',
+  'MAX = 2147483647   #  2^31 - 1',
+  'MIN = -2147483648  # -2^31',
+  'if result > MAX:',
+  '    return MAX',
+  'if result < MIN:',
+  '    return MIN',
+  'return result',
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#0f0a10', bg1: '#1d121c', glow: 'rgba(244,63,94,0.12)' });
+  K.drawHeader(ctx, { lc: 29, title: 'Divide Two Integers', tag: 'TRUNCATE + 32-BIT CLAMP', lang: 'PYTHON', accent: ROSE });
+
+  const stage = t < 4 ? 0 : t < 10 ? 1 : t < 15.5 ? 2 : 3;
+  const pOutro = K.easeInOut(K.seg(t, 18.2, 19.6));
+  const caps = [
+    'Edge case: dividend = -2147483648, divisor = -1',
+    'int(dividend / divisor) = +2147483648  (truncates toward 0)',
+    'result > 2147483647 (INT_MAX) → HIT 32-BIT CLAMP!',
+    'Clamped safely to return 2147483647',
+  ];
+  const lines = [0, 0, 4, 4];
+  K.drawCaption(ctx, caps[stage], stage === 3 ? EMERALD : stage === 2 ? ROSE : AMBER);
+
+  // Input fraction box
+  K.roundRect(ctx, 110, 290, 430, 220, 22);
+  ctx.fillStyle = K.hexAlpha(CYAN, 0.14);
+  ctx.fill();
+  ctx.strokeStyle = CYAN;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 40px "Adwaita Mono", monospace';
+  ctx.fillText('-2147483648', 325, 360);
+  ctx.strokeStyle = CYAN;
+  ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(175, 404); ctx.lineTo(475, 404); ctx.stroke();
+  ctx.fillText('-1', 325, 452);
+
+  K.drawArrow(ctx, 550, 400, 608, 400, stage >= 2 ? ROSE : AMBER, 4);
+
+  // Output clamp box
+  const outCol = stage === 3 ? EMERALD : stage === 2 ? ROSE : AMBER;
+  ctx.save();
+  if (stage >= 2) { ctx.shadowColor = outCol; ctx.shadowBlur = 28; }
+  K.roundRect(ctx, 616, 315, 330, 170, 22);
+  ctx.fillStyle = K.hexAlpha(outCol, 0.22);
+  ctx.fill();
+  ctx.strokeStyle = outCol;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = outCol;
+  ctx.font = '700 18px "Adwaita Mono", monospace';
+  ctx.fillText(stage >= 2 ? 'CLAMPED TO MAX' : 'RAW RESULT', 781, 360);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 38px "Adwaita Mono", monospace';
+  ctx.fillText(stage === 0 ? '?' : stage === 1 ? '2147483648' : '2147483647', 781, 422);
+  ctx.restore();
+
+  // Bumper rail
+  const rx1 = 150, rx2 = 900, ry = 650;
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(rx1, ry); ctx.lineTo(rx2, ry); ctx.stroke();
+  // Bumper walls
+  ctx.fillStyle = ROSE;
+  K.roundRect(ctx, rx1 - 12, ry - 48, 22, 96, 8); ctx.fill();
+  K.roundRect(ctx, rx2 - 80, ry - 48, 22, 96, 8); ctx.fill();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('MIN = -2147483648', rx1, ry + 70);
+  ctx.textAlign = 'right';
+  ctx.fillText('MAX = 2147483647', rx2 - 60, ry + 70);
+
+  const markerX = stage === 0 ? 500 : stage === 1 ? 865 : 802;
+  ctx.beginPath(); ctx.arc(markerX, ry, 18, 0, Math.PI * 2);
+  ctx.fillStyle = outCol; ctx.fill();
+  ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.stroke();
+
+  K.drawPill(ctx, 525, 810, 460, 54, stage === 1 ? 'OVERFLOW by +1!' : stage >= 2 ? 'Stopped at INT_MAX wall ✓' : 'Guard [-2³¹, 2³¹ - 1]', outCol);
+
+  K.drawCodePanel(ctx, 1000, 270, 850, 510, CODE, lines[stage], ROSE, 'YOUR PYTHON SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'return 2147483647',
+    subtitle: 'Truncate Toward Zero + Clamp 32-bit Signed Bounds',
+    time: 'O(1)',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ROSE);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

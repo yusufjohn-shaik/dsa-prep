@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 189 — Rotate Array</title>
+<style>html,body{margin:0;background:#08101c;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const SKY = '#38bdf8';
+const VIOLET = '#a855f7';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 26;
+window.PREVIEW_TIME = 12.5;
+
+const CODE = [
+  'int n = nums.size();',
+  'k = k % n;',
+  'vector<int> rotated(n);',
+  'for (int i = 0; i < n; i++)',
+  '    rotated[(i + k) % n] = nums[i];',
+  'for (int i = 0; i < n; i++)',
+  '    nums[i] = rotated[i];',
+];
+
+const NUMS = [1, 2, 3, 4, 5]; // k = 2 -> [4, 5, 1, 2, 3]
+const K_ROT = 2;
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#060e19', bg1: '#0e192d', glow: 'rgba(168,85,247,0.13)' });
+  K.drawHeader(ctx, { lc: 189, title: 'Rotate Array', tag: 'MODULAR WRAP BUFFER', lang: 'C++', accent: VIOLET });
+
+  const pMap = K.seg(t, 2.5, 16.5);
+  const doneCount = Math.min(5, Math.floor(pMap * 5.2));
+  const copied = t >= 18.0;
+  const pOutro = K.easeInOut(K.seg(t, 22.0, 23.4));
+
+  K.drawCaption(
+    ctx,
+    t < 2.5 ? 'Rotate [1, 2, 3, 4, 5] right by k = 2 using (i + k) % n' :
+    copied ? 'Copy rotated[] back into nums[] → [4, 5, 1, 2, 3]!' :
+    `Place nums[${Math.min(4, doneCount)}] = ${NUMS[Math.min(4, doneCount)]} at index (${Math.min(4, doneCount)} + 2) % 5 = ${(Math.min(4, doneCount) + K_ROT) % 5}`,
+    copied ? EMERALD : VIOLET
+  );
+
+  const x0 = 130, cw = 128, gap = 26;
+  // Top row: nums
+  ctx.fillStyle = SKY;
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('nums[]  (source)', x0, 290);
+  NUMS.forEach((v, i) => {
+    const x = x0 + i * (cw + gap);
+    const active = !copied && i === Math.min(4, doneCount);
+    K.roundRect(ctx, x, 314, cw, 114, 18);
+    ctx.fillStyle = K.hexAlpha(SKY, active ? 0.32 : 0.14);
+    ctx.fill();
+    ctx.strokeStyle = active ? VIOLET : SKY;
+    ctx.lineWidth = active ? 4 : 2;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 42px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(v), x + cw / 2, 371);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 17px "Adwaita Mono", monospace';
+    ctx.fillText(`i = ${i}`, x + cw / 2, 452);
+  });
+
+  // Arrows for mapped elements
+  for (let i = 0; i < doneCount; i++) {
+    const dst = (i + K_ROT) % 5;
+    const x1 = x0 + i * (cw + gap) + cw / 2;
+    const x2 = x0 + dst * (cw + gap) + cw / 2;
+    K.drawArrow(ctx, x1, 476, x2, 588, i === doneCount - 1 ? VIOLET : 'rgba(168,85,247,0.45)', i === doneCount - 1 ? 4 : 2.5);
+  }
+
+  // Bottom row: rotated[]
+  ctx.fillStyle = EMERALD;
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('rotated[]  ((i + 2) % 5)', x0, 576);
+  const rotated = [4, 5, 1, 2, 3];
+  rotated.forEach((v, dst) => {
+    const src = (dst - K_ROT + 5) % 5;
+    const filled = src < doneCount || copied;
+    const x = x0 + dst * (cw + gap);
+    K.roundRect(ctx, x, 600, cw, 114, 18);
+    ctx.fillStyle = K.hexAlpha(EMERALD, filled ? 0.24 : 0.06);
+    ctx.fill();
+    ctx.strokeStyle = filled ? EMERALD : '#334155';
+    ctx.lineWidth = filled ? 3 : 2;
+    ctx.stroke();
+    ctx.fillStyle = filled ? '#f8fafc' : '#475569';
+    ctx.font = '700 42px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(filled ? String(v) : '·', x + cw / 2, 657);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 17px "Adwaita Mono", monospace';
+    ctx.fillText(`[${dst}]`, x + cw / 2, 740);
+  });
+
+  K.drawPill(ctx, 505, 825, 640, 54, 'Formula: rotated[(i + k) % n] = nums[i]', VIOLET);
+
+  K.drawCodePanel(ctx, 980, 290, 870, 420, CODE, copied ? 6 : t < 2.5 ? 1 : 4, VIOLET, 'YOUR C++ SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: '[4, 5, 1, 2, 3]',
+    subtitle: 'Modular Wrap Into Buffer → Copy Back',
+    time: 'O(n)',
+    space: 'O(n)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, VIOLET);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

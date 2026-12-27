@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 167 — Two Sum II - Input Array Is Sorted</title>
+<style>html,body{margin:0;background:#0a1118;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const TEAL = '#14b8a6';
+const AMBER = '#f59e0b';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 24;
+window.PREVIEW_TIME = 14.0;
+
+const CODE = [
+  'int left = 0, right = numbers.size() - 1;',
+  'while (left < right) {',
+  '  int sum = numbers[left] + numbers[right];',
+  '  if (sum == target)',
+  '    return {left + 1, right + 1}; // 1-indexed!',
+  '  else if (sum < target)',
+  '    left++;',
+  '  else',
+  '    right--;',
+  '}',
+];
+
+const NUMS = [2, 7, 11, 15]; // target = 9 -> {1, 2}
+const STEPS = [
+  { l: 0, r: 3, sum: 17, line: 8, cap: '2 + 15 = 17 > 9  →  too big, move right--' },
+  { l: 0, r: 2, sum: 13, line: 8, cap: '2 + 11 = 13 > 9  →  too big, move right--' },
+  { l: 0, r: 1, sum: 9, line: 4, cap: '2 + 7 = 9 == target! Return 1-indexed {1, 2}!' },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#070f14', bg1: '#0f1c24', glow: 'rgba(20,184,166,0.13)' });
+  K.drawHeader(ctx, { lc: 167, title: 'Two Sum II (Sorted Array)', tag: 'CONVERGING TWO POINTERS', lang: 'C++', accent: TEAL });
+
+  const idx = t < 3 ? 0 : t < 9 ? 0 : t < 15 ? 1 : 2;
+  const st = STEPS[idx];
+  const pOutro = K.easeInOut(K.seg(t, 20.2, 21.6));
+  K.drawCaption(ctx, t < 3 ? 'Sorted [2, 7, 11, 15], target = 9 — return 1-based indices' : st.cap, idx === 2 ? EMERALD : TEAL);
+
+  const x0 = 140, y = 420, cw = 152, gap = 36;
+  NUMS.forEach((v, i) => {
+    const x = x0 + i * (cw + gap);
+    const isL = i === st.l, isR = i === st.r;
+    const col = idx === 2 && (isL || isR) ? EMERALD : isL ? TEAL : isR ? AMBER : '#334155';
+    ctx.save();
+    if (isL || isR) { ctx.shadowColor = col; ctx.shadowBlur = 24; }
+    K.roundRect(ctx, x, y, cw, 134, 20);
+    ctx.fillStyle = K.hexAlpha(col, isL || isR ? 0.28 : 0.08);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isL || isR ? 4 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 46px "Adwaita Mono", monospace';
+    ctx.fillText(String(v), x + cw / 2, y + 67);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 18px "Adwaita Mono", monospace';
+    ctx.fillText(`1-idx: ${i + 1}`, x + cw / 2, y + 162);
+    if (isL) K.drawPill(ctx, x + cw / 2, y - 38, 108, 36, 'LEFT', TEAL);
+    if (isR) K.drawPill(ctx, x + cw / 2, y - 38, 108, 36, 'RIGHT', AMBER);
+    ctx.restore();
+  });
+
+  K.drawPill(ctx, 510, 710, 480, 64, `${NUMS[st.l]} + ${NUMS[st.r]} = ${st.sum}  ${idx === 2 ? '== 9 ✓' : '> 9'}`, idx === 2 ? EMERALD : AMBER);
+
+  K.drawCodePanel(ctx, 970, 270, 880, 520, CODE, t < 3 ? 0 : st.line, TEAL, 'YOUR C++ SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Return {1, 2}',
+    subtitle: 'Shrink Sorted Window From Both Ends in O(1) Space',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, TEAL);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

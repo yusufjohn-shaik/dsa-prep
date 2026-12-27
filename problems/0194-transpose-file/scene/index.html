@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 194 — Transpose File</title>
+<style>html,body{margin:0;background:#0b1018;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const CYAN = '#22d3ee';
+const AMBER = '#f59e0b';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 24;
+window.PREVIEW_TIME = 13.5;
+
+const CODE = [
+  "awk '{",
+  '  for (i = 1; i <= NF; i++) {',
+  '    a[i] = a[i] ? a[i] " " $i : $i',
+  '  }',
+  '  if (NF > max) max = NF',
+  '}',
+  'END {',
+  '  for (i = 1; i <= max; i++) print a[i]',
+  "} ' file.txt",
+];
+
+const ROWS = [
+  ['name', 'age'],
+  ['alice', '21'],
+  ['ryan', '30'],
+];
+const COLS = [
+  ['name', 'alice', 'ryan'],
+  ['age', '21', '30'],
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#080e16', bg1: '#101a28', glow: 'rgba(34,211,238,0.12)' });
+  K.drawHeader(ctx, { lc: 194, title: 'Transpose File', tag: 'AWK COLUMN BUCKETS', lang: 'BASH / AWK', accent: CYAN });
+
+  const rowIdx = t < 3 ? -1 : t < 8 ? 0 : t < 13 ? 1 : t < 18 ? 2 : 3;
+  const pOutro = K.easeInOut(K.seg(t, 20.2, 21.6));
+  const caps = [
+    'Read file.txt row-by-row, append field $i into bucket a[i]',
+    'Row 1 ("name age"): a[1]="name", a[2]="age"',
+    'Row 2 ("alice 21"): a[1]="name alice", a[2]="age 21"',
+    'Row 3 ("ryan 30"): a[1]="name alice ryan", a[2]="age 21 30"',
+    'END block: print a[1] and a[2] — transposed!',
+  ];
+  K.drawCaption(ctx, caps[rowIdx + 1], rowIdx === 3 ? EMERALD : CYAN);
+
+  // Input table
+  ctx.fillStyle = CYAN;
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('INPUT file.txt (rows)', 110, 292);
+  ROWS.forEach((r, ri) => {
+    const active = ri === rowIdx;
+    const done = ri <= rowIdx;
+    const y = 320 + ri * 96;
+    r.forEach((cell, ci) => {
+      const x = 110 + ci * 170;
+      K.roundRect(ctx, x, y, 152, 74, 14);
+      ctx.fillStyle = K.hexAlpha(ci === 0 ? CYAN : AMBER, active ? 0.30 : done ? 0.16 : 0.08);
+      ctx.fill();
+      ctx.strokeStyle = ci === 0 ? CYAN : AMBER;
+      ctx.lineWidth = active ? 3.5 : 2;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 26px "Adwaita Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(cell, x + 76, y + 37);
+    });
+  });
+
+  // Output column buckets
+  ctx.fillStyle = EMERALD;
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('BUCKETS a[1..2]  (output lines)', 110, 646);
+  COLS.forEach((colArr, ci) => {
+    const y = 674 + ci * 96;
+    const text = rowIdx < 0 ? '—' : colArr.slice(0, Math.min(3, rowIdx + 1)).join('  ');
+    const col = ci === 0 ? CYAN : AMBER;
+    K.roundRect(ctx, 110, y, 760, 74, 14);
+    ctx.fillStyle = K.hexAlpha(rowIdx === 3 ? EMERALD : col, 0.16);
+    ctx.fill();
+    ctx.strokeStyle = rowIdx === 3 ? EMERALD : col;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 28px "Adwaita Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`a[${ci + 1}] = "${text}"`, 144, y + 37);
+  });
+
+  K.drawCodePanel(ctx, 970, 290, 880, 480, CODE, rowIdx === 3 ? 7 : rowIdx >= 0 ? 2 : 0, CYAN, 'YOUR BASH / AWK SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Rows ⇄ Columns',
+    subtitle: 'Accumulate Column Strings in AWK Array a[1..NF]',
+    time: 'O(rows · cols)',
+    space: 'O(rows · cols)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, CYAN);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

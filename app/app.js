@@ -63,6 +63,13 @@
       { t: 15.2, label: 'Bypass node 4', sfx: 'chime' },
       { t: 22.4, label: 'Solved', sfx: 'solved' },
     ],
+    29: [
+      { t: 0.2, label: 'MIN / -1', sfx: 'tick' },
+      { t: 4.2, label: 'Raw 2147483648', sfx: 'step' },
+      { t: 10.2, label: 'Overflow clamp!', sfx: 'error' },
+      { t: 15.7, label: 'Return MAX', sfx: 'chime' },
+      { t: 18.6, label: 'Solved', sfx: 'solved' },
+    ],
     32: [
       { t: 0.2, label: 'Init -1', sfx: 'tick' },
       { t: 3.1, label: 'i=0 ) anchor', sfx: 'error' },
@@ -89,6 +96,13 @@
       { t: 20.7, label: 'Range [3, 4]', sfx: 'chime' },
       { t: 24.4, label: 'Solved', sfx: 'solved' },
     ],
+    43: [
+      { t: 0.2, label: 'Strings "123","456"', sfx: 'tick' },
+      { t: 3.7, label: 'int() parse', sfx: 'step' },
+      { t: 7.7, label: 'Multiply 56088', sfx: 'chime' },
+      { t: 11.7, label: 'str("56088")', sfx: 'chime' },
+      { t: 14.6, label: 'Solved', sfx: 'solved' },
+    ],
     50: [
       { t: 0.2, label: 'Setup pow(2,10)', sfx: 'tick' },
       { t: 4.5, label: '2^3 = 8', sfx: 'tick' },
@@ -102,6 +116,12 @@
       { t: 10.2, label: 'mid=8 (23 > 16)', sfx: 'step' },
       { t: 17.2, label: 'mid=6 → TRUE!', sfx: 'chime' },
       { t: 22.4, label: 'Solved', sfx: 'solved' },
+    ],
+    81: [
+      { t: 0.2, label: 'L==M==H pinch', sfx: 'error' },
+      { t: 12.2, label: 'Narrow [1..3]', sfx: 'step' },
+      { t: 19.2, label: 'Found 0 ✓', sfx: 'chime' },
+      { t: 24.4, label: 'Solved', sfx: 'solved' },
     ],
     82: [
       { t: 0.2, label: 'Read values', sfx: 'tick' },
@@ -119,6 +139,12 @@
       { t: 18.7, label: 'ENTRY = 2!', sfx: 'chime' },
       { t: 26.4, label: 'Solved', sfx: 'solved' },
     ],
+    153: [
+      { t: 0.2, label: 'Setup', sfx: 'tick' },
+      { t: 2.2, label: 'Scan 3,4,5', sfx: 'tick' },
+      { t: 7.7, label: 'Hit min = 1!', sfx: 'chime' },
+      { t: 14.6, label: 'Solved', sfx: 'solved' },
+    ],
     154: [
       { t: 0.2, label: 'Setup', sfx: 'tick' },
       { t: 2.2, label: 'i=0 → 2', sfx: 'tick' },
@@ -130,6 +156,49 @@
       { t: 10.0, label: 'i=6 → 1', sfx: 'tick' },
       { t: 11.2, label: 'i=7 → 2', sfx: 'tick' },
       { t: 15.0, label: 'Solved', sfx: 'solved' },
+    ],
+    162: [
+      { t: 0.2, label: 'Skyline', sfx: 'tick' },
+      { t: 3.7, label: 'Climb right →', sfx: 'step' },
+      { t: 11.7, label: 'Check peak 6', sfx: 'step' },
+      { t: 18.7, label: 'Peak idx=5!', sfx: 'chime' },
+      { t: 22.4, label: 'Solved', sfx: 'solved' },
+    ],
+    167: [
+      { t: 0.2, label: 'target = 9', sfx: 'tick' },
+      { t: 3.2, label: '2+15=17 > 9', sfx: 'error' },
+      { t: 9.2, label: '2+11=13 > 9', sfx: 'step' },
+      { t: 15.2, label: '2+7=9 ✓', sfx: 'chime' },
+      { t: 20.6, label: 'Solved', sfx: 'solved' },
+    ],
+    176: [
+      { t: 0.2, label: 'Employee table', sfx: 'tick' },
+      { t: 4.2, label: 'Subquery MAX=300', sfx: 'step' },
+      { t: 9.7, label: 'Exclude 300', sfx: 'error' },
+      { t: 14.7, label: '2nd MAX = 200', sfx: 'chime' },
+      { t: 18.6, label: 'Solved', sfx: 'solved' },
+    ],
+    189: [
+      { t: 0.2, label: 'k = 2 wrap', sfx: 'tick' },
+      { t: 2.7, label: 'Map indices', sfx: 'step' },
+      { t: 18.2, label: 'Copy back', sfx: 'chime' },
+      { t: 22.4, label: 'Solved', sfx: 'solved' },
+    ],
+    192: [
+      { t: 0.2, label: 'tr split', sfx: 'tick' },
+      { t: 2.7, label: 'sort', sfx: 'step' },
+      { t: 6.7, label: 'uniq -c', sfx: 'step' },
+      { t: 10.7, label: 'sort -k1,1nr', sfx: 'step' },
+      { t: 14.7, label: 'awk swap', sfx: 'chime' },
+      { t: 22.4, label: 'Solved', sfx: 'solved' },
+    ],
+    194: [
+      { t: 0.2, label: 'Input rows', sfx: 'tick' },
+      { t: 3.2, label: 'Row 1 → a[i]', sfx: 'step' },
+      { t: 8.2, label: 'Row 2 → a[i]', sfx: 'step' },
+      { t: 13.2, label: 'Row 3 → a[i]', sfx: 'step' },
+      { t: 18.2, label: 'END print', sfx: 'chime' },
+      { t: 20.6, label: 'Solved', sfx: 'solved' },
     ],
     1622: [
       { t: 0.2, label: 'Init (1,0)', sfx: 'tick' },

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 162 — Find Peak Element</title>
+<style>html,body{margin:0;background:#0a1019;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+const SKY = '#38bdf8';
+const AMBER = '#f59e0b';
+const EMERALD = '#10b981';
+
+window.SCENE_DURATION = 26;
+window.PREVIEW_TIME = 14.0;
+
+const CODE = [
+  'low, high = 0, len(nums) - 1',
+  'while low < high:',
+  '    mid = (low + high) // 2',
+  '    if nums[mid] < nums[mid + 1]:',
+  '        low = mid + 1   # climb right!',
+  '    else:',
+  '        high = mid      # peak is left or here',
+  'return low',
+];
+
+const NUMS = [1, 2, 1, 3, 5, 6, 4]; // peak at index 5 (val 6)
+const STEPS = [
+  { lo: 0, hi: 6, mid: 3, line: 4, cap: 'mid=3 (3) < mid+1 (5) → UPHILL RIGHT! low = 4' },
+  { lo: 4, hi: 6, mid: 5, line: 6, cap: 'mid=5 (6) > mid+1 (4) → downhill right! high = 5' },
+  { lo: 5, hi: 5, mid: 5, line: 7, cap: 'low == high == 5 → PEAK FOUND: nums[5] = 6!' },
+];
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#070e18', bg1: '#0f1b2c', glow: 'rgba(56,189,248,0.13)' });
+  K.drawHeader(ctx, { lc: 162, title: 'Find Peak Element', tag: 'UPHILL BINARY SEARCH', lang: 'PYTHON', accent: SKY });
+
+  const idx = t < 3.5 ? 0 : t < 11.5 ? 0 : t < 18.5 ? 1 : 2;
+  const st = STEPS[idx];
+  const pOutro = K.easeInOut(K.seg(t, 22.0, 23.4));
+  K.drawCaption(ctx, t < 3.5 ? 'Always follow the rising slope — guaranteed to reach a peak!' : st.cap, idx === 2 ? EMERALD : AMBER);
+
+  // Mountain skyline polyline
+  const x0 = 130, baseY = 700, step = 122, scale = 58;
+  ctx.save();
+  ctx.beginPath();
+  NUMS.forEach((v, i) => {
+    const px = x0 + i * step, py = baseY - v * scale;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.strokeStyle = K.hexAlpha(SKY, 0.7);
+  ctx.lineWidth = 5;
+  ctx.stroke();
+
+  // Fill under curve
+  ctx.lineTo(x0 + (NUMS.length - 1) * step, baseY);
+  ctx.lineTo(x0, baseY);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(56,189,248,0.10)';
+  ctx.fill();
+  ctx.restore();
+
+  // Points
+  NUMS.forEach((v, i) => {
+    const px = x0 + i * step, py = baseY - v * scale;
+    const inWin = i >= st.lo && i <= st.hi;
+    const isMid = i === st.mid;
+    const isPeak = idx === 2 && isMid;
+    const col = isPeak ? EMERALD : isMid ? AMBER : inWin ? SKY : '#334155';
+
+    ctx.save();
+    ctx.globalAlpha = inWin ? 1 : 0.3;
+    if (isMid) { ctx.shadowColor = col; ctx.shadowBlur = 26; }
+    ctx.beginPath(); ctx.arc(px, py, isMid ? 20 : 13, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.fill();
+    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 3; ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 26px "Adwaita Mono", monospace';
+    ctx.fillText(String(v), px, py - 36);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 18px "Adwaita Mono", monospace';
+    ctx.fillText(`[${i}]`, px, baseY + 34);
+    ctx.restore();
+  });
+
+  // Slope arrow
+  if (idx === 0) K.drawArrow(ctx, x0 + 3 * step + 18, baseY - 3 * scale - 18, x0 + 4 * step - 18, baseY - 5 * scale + 18, EMERALD, 5);
+  if (idx === 1) K.drawArrow(ctx, x0 + 5 * step + 18, baseY - 6 * scale + 18, x0 + 6 * step - 18, baseY - 4 * scale - 18, AMBER, 5);
+
+  K.drawPill(ctx, 495, 815, 420, 56, `Window [${st.lo}..${st.hi}]  •  mid = ${st.mid}`, idx === 2 ? EMERALD : SKY);
+
+  K.drawCodePanel(ctx, 980, 270, 870, 520, CODE, t < 3.5 ? 0 : st.line, SKY, 'YOUR PYTHON SOLUTION');
+
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Peak Index = 5 (val 6)',
+    subtitle: 'Compare mid vs mid+1 and Climb the Higher Slope',
+    time: 'O(log n)',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+  K.drawProgress(ctx, t, window.SCENE_DURATION, SKY);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

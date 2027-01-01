@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 4122 — Earliest Signal Activation Times</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #090b10; display: flex; align-items: center; justify-content: center; }
+    canvas { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+  </style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+(() => {
+  const K = window.Kit;
+  const ctx = K.setupCanvas();
+
+  const PALETTE = {
+    bg0: '#090b10',
+    bg1: '#121722',
+    glow: 'rgba(34,211,238,0.11)',
+    grid: 'rgba(251,146,60,0.032)',
+    accent: '#22d3ee',
+    sig: '#fb923c',
+    skip: '#94a3b8',
+    dead: '#ef4444',
+    card: 'rgba(13,18,28,0.92)',
+    muted: '#94a3b8',
+  };
+
+  const CODE = [
+    'def earliestActivationTimes(self, n, edges, req):',
+    '  graph = [[] for _ in range(n)]',
+    '  for u, v, d in edges: graph[u].append((v, d))',
+    '  ans, rec = [-1]*n, [0]*n; heap = [(0,0,True)]',
+    '  while heap:',
+    '    t, u, is_act = heappop(heap)',
+    '    if ans[u] != -1: continue',
+    '    if is_act:',
+    '      ans[u] = t',
+    '      for v, d in graph[u]:',
+    '        if ans[v] == -1:',
+    '          heappush(heap, (t+d, v, False))',
+    '    else:',
+    '      rec[u] += 1',
+    '      if rec[u]>=req[u]: heappush(heap,(t,u,True))',
+    '  return ans',
+  ];
+
+  // Verified 5-node graph:
+  // n = 5, req = [0, 1, 1, 2, 2]
+  // edges = [(0,1,2), (0,2,4), (1,3,3), (2,3,2), (1,2,5), (3,4,2)]
+  // ans = [0, 2, 4, 6, -1], rec = [0, 1, 1, 2, 1]
+  const NODES = [
+    { id: 0, x: 162, y: 422, req: 0 },
+    { id: 1, x: 374, y: 294, req: 1 },
+    { id: 2, x: 374, y: 548, req: 1 },
+    { id: 3, x: 616, y: 422, req: 2 },
+    { id: 4, x: 826, y: 422, req: 2 },
+  ];
+
+  const EDGES = [
+    { u: 0, v: 1, d: 2, lx: 248, ly: 332 },
+    { u: 0, v: 2, d: 4, lx: 248, ly: 512 },
+    { u: 1, v: 3, d: 3, lx: 508, ly: 332 },
+    { u: 2, v: 3, d: 2, lx: 508, ly: 512 },
+    { u: 1, v: 2, d: 5, lx: 416, ly: 422 },
+    { u: 3, v: 4, d: 2, lx: 722, ly: 386 },
+  ];
+
+  // Exact event trace matching Python heapq pops
+  const EVENTS = [
+    { t0: 2.4, t1: 5.2,  simT: 0, node: 0, kind: 'ACT',  line: 11, ans: [0,-1,-1,-1,-1], rec: [0,0,0,0,0], heap: ['(2,1,S)','(4,2,S)'],             popStr: '(0,0,ACT)', cap: 'Pop (0,0,ACT): ans[0]=0, push signals (2,1,S) & (4,2,S)',        pulses: [[0,1],[0,2]] },
+    { t0: 5.2, t1: 7.8,  simT: 2, node: 1, kind: 'SIG',  line: 14, ans: [0,-1,-1,-1,-1], rec: [0,1,0,0,0], heap: ['(2,1,A)','(4,2,S)'],             popStr: '(2,1,SIG)', cap: 'Pop (2,1,SIG): rec[1]=1/1 ready → push (2,1,ACT)',               pulses: [] },
+    { t0: 7.8, t1: 10.6, simT: 2, node: 1, kind: 'ACT',  line: 11, ans: [0,2,-1,-1,-1],  rec: [0,1,0,0,0], heap: ['(4,2,S)','(5,3,S)','(7,2,S)'],   popStr: '(2,1,ACT)', cap: 'Pop (2,1,ACT): ans[1]=2, push (5,3,S) & late (7,2,S)',           pulses: [[1,3],[1,2]] },
+    { t0: 10.6,t1: 13.0, simT: 4, node: 2, kind: 'SIG',  line: 14, ans: [0,2,-1,-1,-1],  rec: [0,1,1,0,0], heap: ['(4,2,A)','(5,3,S)','(7,2,S)'],   popStr: '(4,2,SIG)', cap: 'Pop (4,2,SIG): rec[2]=1/1 ready → push (4,2,ACT)',               pulses: [] },
+    { t0: 13.0,t1: 15.6, simT: 4, node: 2, kind: 'ACT',  line: 11, ans: [0,2,4,-1,-1],   rec: [0,1,1,0,0], heap: ['(5,3,S)','(6,3,S)','(7,2,S)'],   popStr: '(4,2,ACT)', cap: 'Pop (4,2,ACT): ans[2]=4, push signal (6,3,S)',                   pulses: [[2,3]] },
+    { t0: 15.6,t1: 18.2, simT: 5, node: 3, kind: 'SIG',  line: 13, ans: [0,2,4,-1,-1],   rec: [0,1,1,1,0], heap: ['(6,3,S)','(7,2,S)'],             popStr: '(5,3,SIG)', cap: 'Pop (5,3,SIG): rec[3]=1/2 — needs 1 more signal!',               pulses: [] },
+    { t0: 18.2,t1: 20.8, simT: 6, node: 3, kind: 'SIG',  line: 14, ans: [0,2,4,-1,-1],   rec: [0,1,1,2,0], heap: ['(6,3,A)','(7,2,S)'],             popStr: '(6,3,SIG)', cap: 'Pop (6,3,SIG): rec[3]=2/2 THRESHOLD MET → push (6,3,ACT)',       pulses: [] },
+    { t0: 20.8,t1: 23.4, simT: 6, node: 3, kind: 'ACT',  line: 11, ans: [0,2,4,6,-1],    rec: [0,1,1,2,0], heap: ['(7,2,S)','(8,4,S)'],             popStr: '(6,3,ACT)', cap: 'Pop (6,3,ACT): ans[3]=6, push signal (8,4,S)',                   pulses: [[3,4]] },
+    { t0: 23.4,t1: 26.2, simT: 7, node: 2, kind: 'SKIP', line: 6,  ans: [0,2,4,6,-1],    rec: [0,1,1,2,0], heap: ['(8,4,S)'],                       popStr: '(7,2,SIG)', cap: 'Pop (7,2,SIG): ans[2]=4 already set → stale, skip!',             pulses: [] },
+    { t0: 26.2,t1: 29.8, simT: 8, node: 4, kind: 'SIG',  line: 13, ans: [0,2,4,6,-1],    rec: [0,1,1,2,1], heap: [],                                popStr: '(8,4,SIG)', cap: 'Pop (8,4,SIG): rec[4]=1/2 < 2, heap empty → ans[4]=-1',          pulses: [] },
+  ];
+
+  const DURATION = 34;
+  window.SCENE_DURATION = DURATION;
+  window.PREVIEW_TIME = 19.6; // Node 3 just reached 2/2 charge, (6,3,A) pushed into heap alongside stale (7,2,S)!
+
+  window.SCENE_BEATS = [
+    { t: 0.4,  label: 'Seed (0, 0, True)', sfx: 'tick' },
+    { t: 2.5,  label: 't=0: Node 0 ON',    sfx: 'chime' },
+    { t: 7.9,  label: 't=2: Node 1 ON',    sfx: 'chime' },
+    { t: 13.1, label: 't=4: Node 2 ON',    sfx: 'chime' },
+    { t: 15.7, label: 't=5: Node 3 (1/2)', sfx: 'step' },
+    { t: 18.3, label: 't=6: Node 3 (2/2)', sfx: 'chime' },
+    { t: 23.5, label: 't=7: Skip Stale',   sfx: 'error' },
+    { t: 26.3, label: 't=8: Node 4 Starved',sfx: 'error' },
+    { t: 30.2, label: 'Result [0,2,4,6,-1]',sfx: 'solved' },
+  ];
+
+  function getEvent(t) {
+    if (t < 2.4) {
+      return {
+        simT: 0, node: -1, kind: 'INIT', line: 3, ans: [-1,-1,-1,-1,-1], rec: [0,0,0,0,0],
+        heap: ['(0,0,A)'], popStr: '—', pulses: [], subP: 0,
+        cap: 'Seed min-heap with (0, 0, True); S = False (SIG), A = True (ACT)',
+      };
+    }
+    for (const ev of EVENTS) {
+      if (t < ev.t1) {
+        return { ...ev, subP: (t - ev.t0) / (ev.t1 - ev.t0) };
+      }
+    }
+    return {
+      simT: 8, node: 4, kind: 'DONE', line: 15, ans: [0,2,4,6,-1], rec: [0,1,1,2,1],
+      heap: [], popStr: 'empty', pulses: [], subP: 1,
+      cap: 'Heap empty → return ans = [0, 2, 4, 6, -1]',
+    };
+  }
+
+  function drawNode(n, ev, t) {
+    const activated = ev.ans[n.id] !== -1;
+    const isStarved = (ev.kind === 'DONE' || (ev.kind === 'SIG' && ev.node === 4 && ev.subP > 0.45)) && n.id === 4;
+    const isTarget = ev.node === n.id;
+    const rec = ev.rec[n.id];
+    const r = 39;
+
+    ctx.save();
+    ctx.translate(n.x, n.y);
+
+    // Expanding shockwave ring on activation
+    if (isTarget && ev.kind === 'ACT' && ev.subP < 0.85) {
+      const rp = ev.subP / 0.85;
+      ctx.beginPath();
+      ctx.arc(0, 0, r + rp * 32, 0, Math.PI * 2);
+      ctx.strokeStyle = K.hexAlpha(PALETTE.accent, (1 - rp) * 0.7);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    // Main body
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = activated
+      ? 'rgba(8,51,68,0.92)'
+      : isStarved
+        ? 'rgba(55,14,18,0.90)'
+        : PALETTE.card;
+    ctx.fill();
+
+    // Base ring
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.strokeStyle = activated
+      ? PALETTE.accent
+      : isStarved
+        ? PALETTE.dead
+        : isTarget && ev.kind === 'SKIP'
+          ? PALETTE.skip
+          : 'rgba(148,163,184,0.34)';
+    ctx.lineWidth = isTarget ? 4.5 : 2.5;
+    ctx.stroke();
+
+    // Segmented threshold charge ring around outside for req > 0
+    if (n.req > 0) {
+      const outerR = r + 9;
+      const segGap = 0.22;
+      const totalA = Math.PI * 2;
+      const span = totalA / n.req - segGap;
+      for (let s = 0; s < n.req; s++) {
+        const a0 = -Math.PI / 2 + s * (totalA / n.req) + segGap / 2;
+        const a1 = a0 + span;
+        ctx.beginPath();
+        ctx.arc(0, 0, outerR, a0, a1);
+        ctx.strokeStyle = s < rec
+          ? (activated ? PALETTE.accent : PALETTE.sig)
+          : 'rgba(148,163,184,0.22)';
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+    }
+
+    // Node id
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 24px "Adwaita Sans", "Inter", sans-serif';
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(String(n.id), 0, -6);
+
+    // Threshold or activation timestamp inside node
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    if (activated) {
+      ctx.fillStyle = PALETTE.accent;
+      ctx.fillText(`t=${ev.ans[n.id]}`, 0, 17);
+    } else if (n.req === 0) {
+      ctx.fillStyle = PALETTE.accent;
+      ctx.fillText('src', 0, 17);
+    } else {
+      ctx.fillStyle = isStarved ? '#fca5a5' : (rec > 0 ? PALETTE.sig : PALETTE.muted);
+      ctx.fillText(`${rec}/${n.req}`, 0, 17);
+    }
+
+    // Required label neatly below (or above for node 1)
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = isStarved ? '#f87171' : 'rgba(148,163,184,0.85)';
+    const labelY = n.id === 1 ? -r - 24 : r + 24;
+    const subTxt = n.req === 0 ? 'req=0' : (isStarved ? 'ans = -1' : `req=${n.req}`);
+    ctx.fillText(subTxt, 0, labelY);
+
+    ctx.restore();
+  }
+
+  function drawEdge(e, ev) {
+    const a = NODES[e.u];
+    const b = NODES[e.v];
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    const ux = dx / len, uy = dy / len;
+    const x1 = a.x + ux * 46;
+    const y1 = a.y + uy * 46;
+    const x2 = b.x - ux * 52;
+    const y2 = b.y - uy * 52;
+
+    const isSending = ev.pulses.some(([u, v]) => u === e.u && v === e.v);
+    const srcOn = ev.ans[e.u] !== -1;
+
+    K.drawArrow(ctx, x1, y1, x2, y2, isSending ? PALETTE.sig : srcOn ? 'rgba(34,211,238,0.45)' : 'rgba(148,163,184,0.28)', isSending ? 4 : 2.5, 11);
+
+    // Delay badge
+    ctx.save();
+    K.roundRect(ctx, e.lx - 24, e.ly - 13, 48, 26, 13);
+    ctx.fillStyle = isSending ? 'rgba(67,20,7,0.95)' : 'rgba(13,18,28,0.95)';
+    ctx.fill();
+    ctx.strokeStyle = isSending ? PALETTE.sig : 'rgba(148,163,184,0.34)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = isSending ? '#fdba74' : '#e2e8f0';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`+${e.d}`, e.lx, e.ly + 1);
+    ctx.restore();
+
+    // Animated signal packet gliding along edge
+    if (isSending) {
+      const p = K.easeInOut(K.clamp(ev.subP * 1.15));
+      const px = K.lerp(x1, x2, p);
+      const py = K.lerp(y1, y2, p);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(px, py, 12, 0, Math.PI * 2);
+      ctx.fillStyle = K.hexAlpha(PALETTE.sig, 0.30);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffedd5';
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawHeapAndArrays(ev) {
+    // Top-left legend & top-right simulation clock inside stage y:214..252
+    ctx.save();
+    K.roundRect(ctx, 88, 214, 570, 40, 20);
+    ctx.fillStyle = PALETTE.card;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PALETTE.accent;
+    ctx.fillText('● ACT (True)', 114, 234);
+    ctx.fillStyle = PALETTE.sig;
+    ctx.fillText('● SIG (False)', 266, 234);
+    ctx.fillStyle = PALETTE.skip;
+    ctx.fillText('● STALE SKIP', 432, 234);
+    ctx.restore();
+
+    K.drawPill(ctx, 790, 234, 224, 42, `clock t = ${ev.simT}`, PALETTE.accent);
+
+    // Min-Heap Panel
+    const hx = 88, hy = 626, hw = 812, hh = 112;
+    ctx.save();
+    K.roundRect(ctx, hx, hy, hw, hh, 16);
+    ctx.fillStyle = PALETTE.card;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(34,211,238,0.28)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Popped spotlight box
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = PALETTE.muted;
+    ctx.textAlign = 'left';
+    ctx.fillText('POPPED', hx + 22, hy + 24);
+
+    const popCol = ev.kind === 'ACT' ? PALETTE.accent : ev.kind === 'SIG' ? PALETTE.sig : ev.kind === 'SKIP' ? PALETTE.skip : PALETTE.muted;
+    K.roundRect(ctx, hx + 18, hy + 40, 166, 52, 12);
+    ctx.fillStyle = K.hexAlpha(popCol, 0.16);
+    ctx.fill();
+    ctx.strokeStyle = popCol;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(ev.popStr, hx + 101, hy + 66);
+
+    // Vertical divider
+    ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(hx + 204, hy + 18);
+    ctx.lineTo(hx + 204, hy + hh - 18);
+    ctx.stroke();
+
+    // Sorted Min-Heap contents
+    ctx.textAlign = 'left';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = PALETTE.accent;
+    ctx.fillText('MIN-HEAP (next smallest first)   •   (t, node, A/S)', hx + 224, hy + 24);
+
+    if (ev.heap.length === 0) {
+      ctx.font = '600 18px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = PALETTE.muted;
+      ctx.fillText('heap is empty — simulation complete', hx + 224, hy + 66);
+    } else {
+      ev.heap.forEach((item, idx) => {
+        const ix = hx + 224 + idx * 184;
+        const isA = item.includes(',A)');
+        const col = isA ? PALETTE.accent : PALETTE.sig;
+        K.roundRect(ctx, ix, hy + 40, 168, 52, 12);
+        ctx.fillStyle = K.hexAlpha(col, idx === 0 ? 0.22 : 0.11);
+        ctx.fill();
+        ctx.strokeStyle = idx === 0 ? col : K.hexAlpha(col, 0.45);
+        ctx.lineWidth = idx === 0 ? 2.5 : 1.5;
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(item, ix + 84, hy + 66);
+      });
+    }
+    ctx.restore();
+
+    // ans[] and rec[] compact state arrays
+    drawStateRow('ans[]', 88, 764, ev.ans, (v, i) => v !== -1 ? PALETTE.accent : (i === 4 && ev.kind === 'DONE' ? PALETTE.dead : 'rgba(148,163,184,0.3)'));
+    drawStateRow('rec[]', 506, 764, ev.rec, (v, i) => v >= NODES[i].req && NODES[i].req > 0 ? PALETTE.accent : v > 0 ? PALETTE.sig : 'rgba(148,163,184,0.3)', NODES.map(n => n.req));
+  }
+
+  function drawStateRow(label, x, y, arr, colorFn, reqs) {
+    const cw = 72;
+    const gap = 8;
+    ctx.save();
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = PALETTE.muted;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, y + 12);
+
+    arr.forEach((v, i) => {
+      const cx = x + i * (cw + gap);
+      const col = colorFn(v, i);
+      K.roundRect(ctx, cx, y + 28, cw, 62, 12);
+      ctx.fillStyle = PALETTE.card;
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = '700 21px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = v === -1 && !(i === 4 && col === PALETTE.dead) ? '#64748b' : '#f8fafc';
+      ctx.fillText(reqs ? `${v}/${reqs[i]}` : String(v), cx + cw / 2, y + 52);
+
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = PALETTE.muted;
+      ctx.fillText(String(i), cx + cw / 2, y + 76);
+    });
+    ctx.restore();
+  }
+
+  window.renderFrame = function (t) {
+    const ev = getEvent(t);
+    K.drawBg(ctx, PALETTE);
+
+    K.drawHeader(ctx, {
+      lc: '4122',
+      title: 'Earliest Signal Activation Times',
+      tag: 'MIN-HEAP BFS',
+      lang: 'PYTHON3',
+      accent: PALETTE.accent,
+    });
+
+    const capCol = ev.kind === 'SKIP' ? PALETTE.skip : ev.kind === 'SIG' ? PALETTE.sig : PALETTE.accent;
+    K.drawCaption(ctx, ev.cap, capCol, 1);
+
+    // Draw graph edges then nodes
+    EDGES.forEach((e) => drawEdge(e, ev));
+    NODES.forEach((n) => drawNode(n, ev, t));
+
+    drawHeapAndArrays(ev);
+
+    // Note on bottom-left inside y <= 920
+    ctx.save();
+    K.drawPill(ctx, 494, 888, 636, 44, 'ans[u]!=-1 skips stale dupes in heap', PALETTE.sig);
+    ctx.restore();
+
+    K.drawCodePanel(ctx, 960, 250, 896, 560, CODE, ev.line, PALETTE.accent, 'SOLUTION.PY  •  THRESHOLD DIJKSTRA');
+
+    K.drawPill(ctx, 1408, 860, 620, 48, 'req=[0,1,1,2,2]  →  ans=[0,2,4,6,-1]', PALETTE.accent);
+
+    const outroAlpha = K.easeOut(K.seg(t, DURATION - 3.6, DURATION - 2.9));
+    K.drawOutroBadge(ctx, outroAlpha, {
+      title: 'ans = [0, 2, 4, 6, -1]',
+      subtitle: 'Node 3 waited for 2 signals; node 4 received only 1',
+      time: 'O((V+E) log E)',
+      space: 'O(V+E)',
+      accent: PALETTE.accent,
+    });
+
+    K.drawProgress(ctx, t, DURATION, PALETTE.accent);
+  };
+
+  window.__SCENE_READY = true;
+  window.renderFrame(window.PREVIEW_TIME);
+})();
+</script>
+</body>
+</html>

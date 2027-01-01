@@ -5569,7 +5569,7 @@
     "leetcode_url": "https://leetcode.com/problems/sort-vowels-by-frequency/",
     "folder": "problems/3913-sort-vowels-by-frequency",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5605,7 +5605,7 @@
     "leetcode_url": "https://leetcode.com/problems/sum-of-primes-between-number-and-its-reverse/",
     "folder": "problems/3918-sum-of-primes-between-number-and-its-reverse",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5677,7 +5677,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-operations-to-make-array-modulo-alternating-i/",
     "folder": "problems/3937-minimum-operations-to-make-array-modulo-alternating-i",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5713,7 +5713,7 @@
     "leetcode_url": "https://leetcode.com/problems/password-strength/",
     "folder": "problems/3941-password-strength",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5749,7 +5749,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-energy-to-maintain-brightness/",
     "folder": "problems/3951-minimum-energy-to-maintain-brightness",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5785,7 +5785,7 @@
     "leetcode_url": "https://leetcode.com/problems/valid-binary-strings-with-cost-limit/",
     "folder": "problems/3955-valid-binary-strings-with-cost-limit",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5821,7 +5821,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-lights-to-illuminate-a-road/",
     "folder": "problems/3964-minimum-lights-to-illuminate-a-road",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5857,7 +5857,7 @@
     "leetcode_url": "https://leetcode.com/problems/subsequence-after-one-replacement/",
     "folder": "problems/3983-subsequence-after-one-replacement",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5893,7 +5893,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-total-cost-to-process-all-elements/",
     "folder": "problems/3987-minimum-total-cost-to-process-all-elements",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5965,7 +5965,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-operations-to-make-mountain-array-i/",
     "folder": "problems/4075-minimum-operations-to-make-mountain-array-i",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -6001,7 +6001,7 @@
     "leetcode_url": "https://leetcode.com/problems/maximize-score-after-zeroing-subtrees/",
     "folder": "problems/4112-maximize-score-after-zeroing-subtrees",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -6019,7 +6019,7 @@
     "leetcode_url": "https://leetcode.com/problems/game-of-divisible-sums/",
     "folder": "problems/4113-game-of-divisible-sums",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -6055,7 +6055,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-cost-to-make-all-array-elements-equal/",
     "folder": "problems/4121-minimum-cost-to-make-all-array-elements-equal",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -6073,7 +6073,7 @@
     "leetcode_url": "https://leetcode.com/problems/earliest-signal-activation-times/",
     "folder": "problems/4122-earliest-signal-activation-times",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {

@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 3987 — Minimum Total Cost to Process All Elements</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #081113; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+(function () {
+  const K = window.Kit;
+  const ctx = K.setupCanvas();
+
+  const PAL = {
+    bg0: '#081113',
+    bg1: '#0f2326',
+    glow: 'rgba(45,212,191,0.11)',
+    grid: 'rgba(255,255,255,0.03)',
+    accent: '#2dd4bf',
+    energy: '#a3e635',
+    rectCost: '#fb923c',
+    triCost: '#facc15',
+    deficit: '#f43f5e',
+    muted: '#94a3b8',
+  };
+
+  const CODE_LINES = [
+    'def minimumCost(self, nums, k):',
+    '  mod = 10**9 + 7',
+    '  resource = k',
+    '  ops = 0',
+    '  cost = 0',
+    '  for x in nums:',
+    '    if resource < x:',
+    '      need = x - resource',
+    '      t = (need + k - 1) // k',
+    '      cost = (cost + ops*t + t*(t+1)//2) % mod',
+    '      ops += t',
+    '      resource += t * k',
+    '    resource -= x',
+    '  return cost % mod',
+  ];
+
+  // Exact trace for nums = [1, 5, 2, 8, 4], k = 3
+  const KVAL = 3;
+  const STEPS = [
+    { i: 0, x: 1, res0: 3, need: 0, tPacks: 0, oldOps: 0, addCost: 0,  newOps: 0, resMid: 3,  resEnd: 2, totalCost: 0,  t0: 2.6,  t1: 6.2 },
+    { i: 1, x: 5, res0: 2, need: 3, tPacks: 1, oldOps: 0, addCost: 1,  newOps: 1, resMid: 5,  resEnd: 0, totalCost: 1,  t0: 6.2,  t1: 11.4 },
+    { i: 2, x: 2, res0: 0, need: 2, tPacks: 1, oldOps: 1, addCost: 2,  newOps: 2, resMid: 3,  resEnd: 1, totalCost: 3,  t0: 11.4, t1: 16.6 },
+    { i: 3, x: 8, res0: 1, need: 7, tPacks: 3, oldOps: 2, addCost: 12, newOps: 5, resMid: 10, resEnd: 2, totalCost: 15, t0: 16.6, t1: 23.0 },
+    { i: 4, x: 4, res0: 2, need: 2, tPacks: 1, oldOps: 5, addCost: 6,  newOps: 6, resMid: 5,  resEnd: 1, totalCost: 21, t0: 23.0, t1: 27.6 },
+  ];
+
+  window.SCENE_DURATION = 32.0;
+  window.PREVIEW_TIME = 19.8; // x=8, need=7, t=3 -> shows 2x3 base + (1+2+3) triangle = +12!
+  window.SCENE_BEATS = [
+    { t: 0.4,  label: 'Start: resource=3',  sfx: 'tick' },
+    { t: 3.6,  label: 'x=1: enough (3>=1)', sfx: 'chime' },
+    { t: 7.4,  label: 'x=5: t=1, cost +1',  sfx: 'step' },
+    { t: 12.6, label: 'x=2: t=1, cost +2',  sfx: 'step' },
+    { t: 18.8, label: 'x=8: t=3, cost +12', sfx: 'step' },
+    { t: 24.4, label: 'x=4: t=1, cost +6',  sfx: 'step' },
+    { t: 28.4, label: 'Total cost = 21',    sfx: 'solved' },
+  ];
+
+  function drawCard(x, y, w, h, stroke = 'rgba(255,255,255,0.12)', fill = 'rgba(10,20,23,0.92)') {
+    K.roundRect(ctx, x, y, w, h, 18);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+  }
+
+  window.renderFrame = function (t) {
+    K.drawBg(ctx, PAL);
+    K.drawHeader(ctx, {
+      lc: 3987,
+      title: 'Minimum Total Cost to Process All Elements',
+      tag: 'Greedy Math',
+      lang: 'Python3',
+      accent: PAL.accent,
+    });
+
+    const inIntro = t < 2.6;
+    const isDone = t >= 27.6;
+    const curIdx = inIntro ? -1 : (isDone ? 4 : STEPS.findIndex(s => t >= s.t0 && t < s.t1));
+    const st = curIdx >= 0 ? STEPS[curIdx] : STEPS[0];
+    const loc = inIntro || isDone ? 0 : (t - st.t0);
+    const dur = st.t1 - st.t0;
+
+    // Animated state values
+    let dispRes = KVAL, dispOps = 0, dispCost = 0;
+    let tankRefillFrac = 0;
+    let showDeficit = false;
+    let showCostBars = false;
+    let newBarsCount = 0;
+
+    if (isDone) {
+      dispRes = 1; dispOps = 6; dispCost = 21;
+      newBarsCount = 6;
+    } else if (!inIntro) {
+      if (st.tPacks === 0) {
+        // Enough resource
+        const drainP = K.easeOut(K.seg(loc, 1.3, 2.3));
+        dispRes = K.lerp(st.res0, st.resEnd, drainP);
+        dispOps = st.oldOps;
+        dispCost = st.totalCost;
+      } else {
+        const refillStart = 1.2;
+        const refillEnd = dur - 1.9;
+        const drainStart = dur - 1.1;
+        const drainEnd = dur - 0.2;
+        showDeficit = loc >= 0.45 && loc < refillEnd;
+        showCostBars = loc >= 1.5 && loc < drainEnd;
+        tankRefillFrac = K.easeOut(K.seg(loc, refillStart, refillEnd - 0.6));
+        const drainP = K.easeOut(K.seg(loc, drainStart, drainEnd));
+        if (loc < drainStart) {
+          dispRes = K.lerp(st.res0, st.resMid, tankRefillFrac);
+        } else {
+          dispRes = K.lerp(st.resMid, st.resEnd, drainP);
+        }
+        dispOps = loc >= refillEnd - 0.5 ? st.newOps : st.oldOps;
+        dispCost = loc >= refillEnd - 0.5 ? st.totalCost : (st.totalCost - st.addCost);
+        newBarsCount = st.oldOps;
+      }
+    }
+
+    // Active line & caption
+    let activeLine = 2;
+    let caption = 'nums = [1, 5, 2, 8, 4],  k = 3  •  start resource = 3';
+    let capCol = PAL.accent;
+
+    if (inIntro) {
+      activeLine = t < 1.3 ? 2 : 3;
+      caption = 'Start: resource = 3,  ops = 0,  cost = 0';
+    } else if (isDone) {
+      activeLine = 13;
+      caption = 'All elements processed  →  return cost = 21';
+      capCol = PAL.energy;
+    } else if (st.tPacks === 0) {
+      if (loc < 1.2) {
+        activeLine = 6;
+        caption = `x=${st.x}: resource ${st.res0} >= ${st.x}  (no refill!)`;
+        capCol = PAL.energy;
+      } else {
+        activeLine = 12;
+        caption = `Drain x=${st.x}:  resource ${st.res0} - ${st.x} = ${st.resEnd}`;
+        capCol = PAL.accent;
+      }
+    } else {
+      const refillEnd = dur - 1.9;
+      const drainStart = dur - 1.1;
+      if (loc < 1.1) {
+        activeLine = 7;
+        caption = `Shortage! need = ${st.x} - ${st.res0} = ${st.need}`;
+        capCol = PAL.deficit;
+      } else if (loc < 2.0) {
+        activeLine = 8;
+        caption = `t = ceil(${st.need} / ${KVAL}) = ${st.tPacks} refill pack(s)`;
+        capCol = PAL.energy;
+      } else if (loc < refillEnd) {
+        activeLine = 9;
+        const rect = st.oldOps * st.tPacks;
+        const tri = st.tPacks * (st.tPacks + 1) / 2;
+        caption = `+cost = ${st.oldOps}·${st.tPacks} + ${tri} = ${rect + tri}  →  total ${st.totalCost}`;
+        capCol = PAL.triCost;
+      } else if (loc < drainStart) {
+        activeLine = 11;
+        caption = `ops = ${st.newOps},  resource = ${st.res0} + ${st.tPacks * KVAL} = ${st.resMid}`;
+        capCol = PAL.energy;
+      } else {
+        activeLine = 12;
+        caption = `Drain x=${st.x}:  resource ${st.resMid} - ${st.x} = ${st.resEnd}`;
+        capCol = PAL.accent;
+      }
+    }
+
+    K.drawCaption(ctx, caption, capCol, 1);
+
+    // Top status pills inside [74..920, y:218..266]
+    K.drawPill(ctx, 180, 244, 200, 44, `k = ${KVAL}`, PAL.accent);
+    K.drawPill(ctx, 456, 244, 240, 44, `ops = ${dispOps}`, PAL.rectCost);
+    K.drawPill(ctx, 760, 244, 280, 44, `cost = ${dispCost}`, PAL.triCost);
+
+    // Card 1: Demand Queue Strip [x:76..918, y:286..396]
+    drawCard(76, 286, 842, 110);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PAL.muted;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.fillText('DEMAND STREAM  nums   (each step drains x units)', 98, 314);
+
+    STEPS.forEach((row, idx) => {
+      const w = 144, gap = 18, x = 100 + idx * (w + gap), y = 330;
+      const done = isDone || (!inIntro && idx < curIdx);
+      const isCur = !inIntro && !isDone && idx === curIdx;
+      K.roundRect(ctx, x, y, w, 52, 12);
+      ctx.fillStyle = isCur
+        ? K.hexAlpha(PAL.accent, 0.22)
+        : done
+          ? K.hexAlpha(PAL.energy, 0.12)
+          : 'rgba(255,255,255,0.04)';
+      ctx.fill();
+      ctx.strokeStyle = isCur ? PAL.accent : done ? PAL.energy : 'rgba(148,163,184,0.25)';
+      ctx.lineWidth = isCur ? 3 : 1.6;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = '700 22px "Adwaita Mono", monospace';
+      ctx.fillStyle = isCur ? '#ffffff' : done ? PAL.energy : '#e2e8f0';
+      ctx.fillText(`x=${row.x}`, x + w / 2, y + 27);
+    });
+
+    // Card 2 (Left): Reactor Energy Tank [x:76..438, y:416..908]
+    drawCard(76, 416, 362, 492, showDeficit ? K.hexAlpha(PAL.deficit, 0.55) : K.hexAlpha(PAL.energy, 0.35));
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PAL.energy;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.fillText('ENERGY TANK  •  resource', 98, 444);
+
+    const tankX = 166, tankY = 486, tankW = 190, tankH = 340;
+    const maxCap = 10;
+    // Tank outer shell
+    K.roundRect(ctx, tankX, tankY, tankW, tankH, 16);
+    ctx.fillStyle = 'rgba(255,255,255,0.03)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(148,163,184,0.42)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Scale ticks 0..10
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#94a3b8';
+    for (let v = 0; v <= maxCap; v += 2) {
+      const yy = tankY + tankH - (v / maxCap) * tankH;
+      ctx.fillText(`${v}`, tankX - 14, yy);
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(tankX + 4, yy);
+      ctx.lineTo(tankX + tankW - 4, yy);
+      ctx.stroke();
+    }
+
+    // Current liquid fill
+    const fillH = Math.max(0, (Math.min(maxCap, dispRes) / maxCap) * (tankH - 6));
+    if (fillH > 1) {
+      K.roundRect(ctx, tankX + 4, tankY + tankH - 3 - fillH, tankW - 8, fillH, 12);
+      const lg = ctx.createLinearGradient(0, tankY + tankH - fillH, 0, tankY + tankH);
+      lg.addColorStop(0, K.hexAlpha(PAL.energy, 0.78));
+      lg.addColorStop(1, K.hexAlpha(PAL.accent, 0.72));
+      ctx.fillStyle = lg;
+      ctx.fill();
+    }
+
+    // Pack boundary dividers (+k = +3 chunks) during refill!
+    if (!inIntro && !isDone && st.tPacks > 0 && loc >= 1.1 && loc < dur - 1.1) {
+      for (let p = 1; p <= st.tPacks; p++) {
+        const lvl = st.res0 + p * KVAL;
+        if (lvl <= dispRes + 0.05) {
+          const ly = tankY + tankH - (lvl / maxCap) * tankH;
+          ctx.strokeStyle = 'rgba(8,17,19,0.75)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(tankX + 8, ly);
+          ctx.lineTo(tankX + tankW - 8, ly);
+          ctx.stroke();
+
+          const midY = ly + ((KVAL / maxCap) * tankH) / 2;
+          ctx.fillStyle = '#081113';
+          ctx.font = '700 17px "Adwaita Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`+k (${KVAL})`, tankX + tankW / 2, midY);
+        }
+      }
+    }
+
+    // Demand x threshold line
+    if (!inIntro && !isDone) {
+      const xY = tankY + tankH - (st.x / maxCap) * tankH;
+      ctx.save();
+      ctx.strokeStyle = showDeficit ? PAL.deficit : PAL.accent;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(tankX - 10, xY);
+      ctx.lineTo(tankX + tankW + 14, xY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = showDeficit ? PAL.deficit : PAL.accent;
+      ctx.font = '700 16px "Adwaita Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(`x=${st.x}`, tankX + tankW + 18, xY + 1);
+      ctx.restore();
+    }
+
+    // Tank numeric readout at bottom
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 22px "Adwaita Mono", monospace';
+    ctx.fillText(`resource = ${Math.round(dispRes)}`, 257, 868);
+
+    // Card 3 (Right): Geometric Cost Staircase [x:456..918, y:416..908]
+    drawCard(456, 416, 462, 492, K.hexAlpha(PAL.triCost, 0.35));
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PAL.triCost;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.fillText('COST STAIRCASE  •  ops·t + t(t+1)/2', 478, 444);
+
+    // 6 columns for refill ops 1..6
+    const maxOps = 6;
+    const barW = 54, barGap = 14, chartX0 = 496, chartBaseY = 796, unitH = 44;
+
+    // Horizontal faint guide lines 1..6
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#64748b';
+    for (let h = 1; h <= maxOps; h++) {
+      const gy = chartBaseY - h * unitH;
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(chartX0 - 6, gy);
+      ctx.lineTo(chartX0 + maxOps * (barW + barGap) - barGap + 6, gy);
+      ctx.stroke();
+      ctx.fillText(`${h}`, chartX0 - 12, gy);
+    }
+
+    const oldOpsShown = isDone ? 6 : (inIntro ? 0 : st.oldOps);
+    const activeTPacks = (!inIntro && !isDone && st.tPacks > 0 && loc >= 1.5) ? st.tPacks : 0;
+    const stairReveal = (!inIntro && !isDone && activeTPacks > 0) ? K.easeOut(K.seg(loc, 1.5, 2.3)) : 0;
+
+    for (let op = 1; op <= maxOps; op++) {
+      const bx = chartX0 + (op - 1) * (barW + barGap);
+      const isPast = op <= oldOpsShown;
+      const isNew = activeTPacks > 0 && op > oldOpsShown && op <= oldOpsShown + activeTPacks;
+
+      if (isPast) {
+        // Draw past bar stacked cleanly
+        for (let u = 1; u <= op; u++) {
+          const uy = chartBaseY - u * unitH + 3;
+          K.roundRect(ctx, bx, uy, barW, unitH - 6, 7);
+          ctx.fillStyle = isDone ? K.hexAlpha(PAL.accent, 0.35) : 'rgba(148,163,184,0.22)';
+          ctx.fill();
+          ctx.strokeStyle = isDone ? PAL.accent : 'rgba(148,163,184,0.42)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+      } else if (isNew) {
+        const localIdx = op - oldOpsShown; // 1..t
+        for (let u = 1; u <= op; u++) {
+          const isBaseRect = u <= oldOpsShown;
+          const uy = chartBaseY - u * unitH + 3;
+          ctx.save();
+          ctx.globalAlpha = stairReveal;
+          K.roundRect(ctx, bx, uy, barW, unitH - 6, 7);
+          ctx.fillStyle = isBaseRect
+            ? K.hexAlpha(PAL.rectCost, 0.55)
+            : K.hexAlpha(PAL.triCost, 0.62);
+          ctx.fill();
+          ctx.strokeStyle = isBaseRect ? PAL.rectCost : PAL.triCost;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        }
+      } else {
+        // Ghost slot
+        K.roundRect(ctx, bx, chartBaseY - op * unitH + 3, barW, op * unitH - 6, 8);
+        ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([4, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Op index below bar
+      ctx.textAlign = 'center';
+      ctx.font = '700 15px "Adwaita Mono", monospace';
+      ctx.fillStyle = isNew ? PAL.triCost : isPast ? '#cbd5e1' : '#64748b';
+      ctx.fillText(`#${op}`, bx + barW / 2, chartBaseY + 22);
+    }
+
+    // Legend / equation readout at bottom of Staircase Card
+    ctx.textAlign = 'center';
+    if (!inIntro && !isDone && activeTPacks > 0) {
+      const rect = st.oldOps * st.tPacks;
+      const tri = st.tPacks * (st.tPacks + 1) / 2;
+      ctx.font = '700 18px "Adwaita Mono", monospace';
+      ctx.fillStyle = PAL.rectCost;
+      ctx.fillText(`base ${st.oldOps}×${st.tPacks}=${rect}`, 576, 856);
+      ctx.fillStyle = PAL.triCost;
+      ctx.fillText(`tri 1..${st.tPacks}=${tri}`, 788, 856);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 20px "Adwaita Mono", monospace';
+      ctx.fillText(`added = ${rect} + ${tri} = +${rect + tri}`, 687, 886);
+    } else if (isDone) {
+      ctx.fillStyle = PAL.energy;
+      ctx.font = '700 20px "Adwaita Mono", monospace';
+      ctx.fillText('1 + 2 + 3 + 4 + 5 + 6 = 21', 687, 870);
+    } else {
+      ctx.fillStyle = PAL.muted;
+      ctx.font = '700 17px "Adwaita Mono", monospace';
+      ctx.fillText('Orange = ops·t    Yellow = t(t+1)/2', 687, 870);
+    }
+
+    // Code panel on right
+    K.drawCodePanel(ctx, 960, 250, 896, 610, CODE_LINES, activeLine, PAL.accent, 'YOUR SOLUTION  •  Python3');
+
+    K.drawProgress(ctx, t, window.SCENE_DURATION, PAL.accent);
+
+    // Outro badge
+    const outroA = K.seg(t, 28.4, 29.1);
+    K.drawOutroBadge(ctx, outroA, {
+      title: 'Minimum Cost = 21',
+      subtitle: '6 total refills across nums=[1,5,2,8,4], k=3',
+      time: 'O(n)',
+      space: 'O(1)',
+      accent: PAL.accent,
+    });
+  };
+
+  window.__SCENE_READY = true;
+  window.renderFrame(window.PREVIEW_TIME);
+})();
+</script>
+</body>
+</html>

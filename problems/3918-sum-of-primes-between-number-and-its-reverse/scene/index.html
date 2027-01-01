@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3918 — Sum of Primes Between Number and Its Reverse</title>
+<style>html,body{margin:0;background:#06120f;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#06120f',
+  bg1: '#0d221c',
+  glow: 'rgba(52,211,153,0.11)',
+  grid: 'rgba(209,250,229,0.032)',
+};
+const ACCENT = '#34d399';
+const GOLD = '#fbbf24';
+const ROSE = '#fb7185';
+const SKY = '#38bdf8';
+
+window.SCENE_DURATION = 32;
+window.PREVIEW_TIME = 17.6;
+
+const CODE = [
+  'psum = 0',
+  's = str(n)',
+  'rev = int(s[::-1])',
+  'start, end = min(n, rev), max(n, rev)',
+  'def prime(num):',
+  '    if num < 2: return False',
+  '    for i in range(2, int(num**0.5) + 1):',
+  '        if num % i == 0:',
+  '            return False',
+  '    return True',
+  'for i in range(start, end + 1):',
+  '    if prime(i):',
+  '        psum += i',
+  'return psum',
+];
+
+// Verified trace for n = 21 -> rev = 12 -> [12..21] -> 13+17+19 = 49
+const CANDIDATES = [
+  { num: 12, lim: 3, checks: [{ d: 2, r: 0 }], prime: false },
+  { num: 13, lim: 3, checks: [{ d: 2, r: 1 }, { d: 3, r: 1 }], prime: true },
+  { num: 14, lim: 3, checks: [{ d: 2, r: 0 }], prime: false },
+  { num: 15, lim: 3, checks: [{ d: 2, r: 1 }, { d: 3, r: 0 }], prime: false },
+  { num: 16, lim: 4, checks: [{ d: 2, r: 0 }], prime: false },
+  { num: 17, lim: 4, checks: [{ d: 2, r: 1 }, { d: 3, r: 2 }, { d: 4, r: 1 }], prime: true },
+  { num: 18, lim: 4, checks: [{ d: 2, r: 0 }], prime: false },
+  { num: 19, lim: 4, checks: [{ d: 2, r: 1 }, { d: 3, r: 1 }, { d: 4, r: 3 }], prime: true },
+  { num: 20, lim: 4, checks: [{ d: 2, r: 0 }], prime: false },
+  { num: 21, lim: 4, checks: [{ d: 2, r: 1 }, { d: 3, r: 0 }], prime: false },
+];
+
+// Schedule each candidate cleanly inside [5.2 .. 25.8]
+const START_T = 5.2;
+const STEP_T = 2.02;
+
+window.SCENE_BEATS = [
+  { t: 0.5, label: 'Reverse n = 21', sfx: 'step' },
+  { t: 2.8, label: 'Bounds [12..21]', sfx: 'tick' },
+  { t: 7.2, label: '13 is PRIME', sfx: 'chime' },
+  { t: 11.3, label: '15 hit by 3', sfx: 'error' },
+  { t: 15.3, label: '17 is PRIME', sfx: 'chime' },
+  { t: 19.3, label: '19 is PRIME', sfx: 'chime' },
+  { t: 25.5, label: 'Total psum = 49', sfx: 'step' },
+  { t: 28.4, label: 'Solved: 49', sfx: 'solved' },
+];
+
+window.renderFrame = function (t) {
+  t = K.clamp(t, 0, window.SCENE_DURATION);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 3918,
+    title: 'Sum of Primes Between Number and Its Reverse',
+    tag: 'Prime Scan',
+    lang: 'Python3',
+    accent: ACCENT,
+  });
+
+  // Compute active candidate index & running sum
+  let activeIdx = -1;
+  let activeP = 0;
+  let psum = 0;
+  const addedPrimes = [];
+  if (t >= START_T) {
+    const raw = (t - START_T) / STEP_T;
+    activeIdx = Math.min(CANDIDATES.length - 1, Math.floor(raw));
+    activeP = K.clamp(raw - activeIdx);
+    for (let k = 0; k < CANDIDATES.length; k++) {
+      const done = k < activeIdx || (k === activeIdx && activeP >= 0.85) || t >= START_T + CANDIDATES.length * STEP_T;
+      if (done && CANDIDATES[k].prime) {
+        psum += CANDIDATES[k].num;
+        addedPrimes.push(CANDIDATES[k].num);
+      }
+    }
+  }
+
+  let caption = '';
+  let activeLine = -1;
+  let stateText = 'n = 21  |  psum = 0';
+  let stateAccent = ACCENT;
+
+  if (t < 2.6) {
+    caption = 'Reverse digits of n = 21 using str(n)[::-1] -> 12';
+    activeLine = t < 0.8 ? 1 : 2;
+    stateText = 'n = 21   |   s = "21"   |   rev = 12';
+    stateAccent = SKY;
+  } else if (t < START_T) {
+    caption = 'Set start = min(21, 12) = 12 and end = max(21, 12) = 21';
+    activeLine = 3;
+    stateText = 'start = 12   |   end = 21   |   10 numbers';
+    stateAccent = GOLD;
+  } else if (t < START_T + CANDIDATES.length * STEP_T) {
+    const c = CANDIDATES[activeIdx];
+    const checkCount = Math.min(c.checks.length, Math.max(1, Math.ceil(activeP * (c.checks.length + 0.5))));
+    const lastChk = c.checks[checkCount - 1];
+    if (activeP < 0.82) {
+      caption = `Check ${c.num}: divide by i in [2..${c.lim}] -> ${c.num}%${lastChk.d} = ${lastChk.r}`;
+      activeLine = lastChk.r === 0 ? 8 : 7;
+      stateText = `num = ${c.num}  |  i = ${lastChk.d}..${c.lim}  |  psum = ${psum}`;
+      stateAccent = lastChk.r === 0 ? ROSE : SKY;
+    } else if (c.prime) {
+      caption = `${c.num} has no divisor <= ${c.lim} -> PRIME! psum += ${c.num}`;
+      activeLine = 12;
+      stateText = `PRIME ${c.num} added!   |   psum = ${psum}`;
+      stateAccent = ACCENT;
+    } else {
+      caption = `${c.num} % ${c.checks[c.checks.length - 1].d} == 0 -> composite, skip`;
+      activeLine = 8;
+      stateText = `skip ${c.num}   |   psum = ${psum}`;
+      stateAccent = ROSE;
+    }
+  } else {
+    caption = 'All numbers checked: 13 + 17 + 19 = 49';
+    activeLine = 13;
+    stateText = 'return 49   (primes: 13, 17, 19)';
+    stateAccent = GOLD;
+  }
+
+  K.drawCaption(ctx, caption, stateAccent, t < 28.4 ? 1 : 0.25);
+
+  // Stage container (strictly inside x: 70..925, y: 215..920)
+  ctx.save();
+  K.roundRect(ctx, 74, 218, 846, 696, 22);
+  ctx.fillStyle = 'rgba(255,255,255,0.022)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // ---- TOP: Mirror Digit Flip (y: 238..360) ----
+  ctx.save();
+  K.roundRect(ctx, 102, 240, 790, 120, 18);
+  ctx.fillStyle = 'rgba(4,16,13,0.72)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const flipP = K.easeInOut(K.seg(t, 0.7, 2.1));
+  const swapP = K.easeInOut(K.seg(t, 2.8, 4.1));
+
+  // Vertical mirror dashed line
+  ctx.strokeStyle = K.hexAlpha(SKY, 0.45);
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(497, 254);
+  ctx.lineTo(497, 346);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = 'rgba(148,163,184,0.8)';
+  ctx.font = '700 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('s[::-1]', 497, 266);
+
+  // n = 21 box moves right when min/max sorts [start, end]
+  const nX = K.lerp(240, 625, swapP);
+  const revX = K.lerp(625, 240, swapP);
+
+  // Draw number card helper
+  const drawNumCard = (cx, cyTop, label, val, col, alpha = 1) => {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    K.roundRect(ctx, cx - 96, cyTop, 192, 80, 14);
+    ctx.fillStyle = K.hexAlpha(col, 0.14);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, cx, cyTop + 20);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 34px "Adwaita Mono", monospace';
+    ctx.fillText(val, cx, cyTop + 56);
+    ctx.restore();
+  };
+
+  const arcY = Math.sin(swapP * Math.PI) * 14;
+  drawNumCard(nX, 260 - arcY, swapP > 0.5 ? 'end = max' : 'n = input', '21', swapP > 0.5 ? GOLD : SKY, 1);
+
+  if (flipP > 0.05) {
+    drawNumCard(revX, 260 + arcY, swapP > 0.5 ? 'start = min' : 'rev = flip', '12', swapP > 0.5 ? ACCENT : '#94a3b8', flipP);
+  }
+
+  // Flip arc arrow during reversal
+  if (t >= 0.6 && t < 2.6) {
+    ctx.strokeStyle = SKY;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(342, 300);
+    ctx.quadraticCurveTo(497, 252, 522, 300);
+    ctx.stroke();
+    K.drawArrow(ctx, 514, 294, 524, 302, SKY, 2.5, 10);
+  }
+
+  // Swap indicator pill
+  if (swapP > 0.1 && swapP < 0.99) {
+    ctx.fillStyle = GOLD;
+    ctx.font = '700 16px "Adwaita Mono", monospace';
+    ctx.fillText('min / max swap', 497, 336);
+  } else if (swapP >= 0.99) {
+    ctx.fillStyle = ACCENT;
+    ctx.font = '700 17px "Adwaita Mono", monospace';
+    ctx.fillText('range(12, 22)', 497, 300);
+  }
+  ctx.restore();
+
+  // ---- MIDDLE: 2 x 5 Candidate Sieve Deck (y: 392..616) ----
+  ctx.save();
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('RANGE  [12 .. 21]', 104, 390);
+  ctx.restore();
+
+  const cw = 144;
+  const ch = 88;
+  const gx = 17;
+  const gy = 18;
+  const gridX = 102;
+  const gridY = 412;
+
+  CANDIDATES.forEach((c, idx) => {
+    const col = idx % 5;
+    const row = Math.floor(idx / 5);
+    const x = gridX + col * (cw + gx);
+    const y = gridY + row * (ch + gy);
+
+    const isDone = t >= START_T + CANDIDATES.length * STEP_T || idx < activeIdx || (idx === activeIdx && activeP >= 0.85);
+    const isAct = idx === activeIdx && t >= START_T && t < START_T + CANDIDATES.length * STEP_T;
+
+    let bg = 'rgba(255,255,255,0.04)';
+    let stroke = 'rgba(255,255,255,0.12)';
+    let numCol = '#cbd5e1';
+    let sub = `√≈${c.lim}`;
+    let subCol = 'rgba(148,163,184,0.7)';
+
+    if (isAct && !isDone) {
+      bg = K.hexAlpha(SKY, 0.20);
+      stroke = SKY;
+      numCol = '#f8fafc';
+      sub = 'testing';
+      subCol = SKY;
+    } else if (isDone) {
+      if (c.prime) {
+        bg = K.hexAlpha(ACCENT, 0.22);
+        stroke = ACCENT;
+        numCol = '#f8fafc';
+        sub = 'PRIME ✓';
+        subCol = ACCENT;
+      } else {
+        const div = c.checks[c.checks.length - 1].d;
+        bg = K.hexAlpha(ROSE, 0.12);
+        stroke = K.hexAlpha(ROSE, 0.55);
+        numCol = '#fda4af';
+        sub = `÷ ${div} = 0`;
+        subCol = ROSE;
+      }
+    }
+
+    ctx.save();
+    if (isAct || (isDone && c.prime && t >= 25.5)) {
+      ctx.shadowColor = stroke;
+      ctx.shadowBlur = 18;
+    }
+    K.roundRect(ctx, x, y, cw, ch, 14);
+    ctx.fillStyle = bg;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = isAct ? 3 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = numCol;
+    ctx.font = '700 32px "Adwaita Mono", monospace';
+    ctx.fillText(String(c.num), x + cw / 2, y + 34);
+
+    ctx.fillStyle = subCol;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.fillText(sub, x + cw / 2, y + 66);
+    ctx.restore();
+  });
+
+  // ---- BOTTOM: Trial-Division Radar + psum Accumulator (y: 636..888) ----
+  // Left Box: Divisor Radar
+  ctx.save();
+  K.roundRect(ctx, 102, 642, 488, 240, 18);
+  ctx.fillStyle = 'rgba(4,16,13,0.78)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('TRIAL-DIVISION RADAR  (i ≤ ⌊√num⌋)', 126, 672);
+
+  if (activeIdx >= 0) {
+    const c = CANDIDATES[activeIdx];
+    const doneNow = t >= START_T + CANDIDATES.length * STEP_T;
+    const targetC = doneNow ? CANDIDATES[9] : c;
+    const pNow = doneNow ? 1 : activeP;
+    const shownChecks = Math.min(targetC.checks.length, Math.max(1, Math.ceil(pNow * (targetC.checks.length + 0.5))));
+
+    // Candidate badge inside radar
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 22px "Adwaita Mono", monospace';
+    ctx.fillText(`prime(${targetC.num})   limit = ${targetC.lim}`, 126, 712);
+
+    // Divisor slots i = 2, 3, 4
+    const maxD = targetC.lim;
+    const slotW = 128;
+    const slotGap = 18;
+    for (let d = 2; d <= 4; d++) {
+      const sx = 126 + (d - 2) * (slotW + slotGap);
+      const sy = 744;
+      const inRange = d <= maxD;
+      const chkIdx = targetC.checks.findIndex(item => item.d === d);
+      const tested = chkIdx >= 0 && chkIdx < shownChecks;
+
+      let sBg = 'rgba(255,255,255,0.03)';
+      let sStroke = 'rgba(255,255,255,0.10)';
+      let label = `i = ${d}`;
+      let detail = inRange ? 'pending' : 'out (>√)';
+      let dCol = 'rgba(148,163,184,0.45)';
+
+      if (tested) {
+        const res = targetC.checks[chkIdx];
+        if (res.r === 0) {
+          sBg = K.hexAlpha(ROSE, 0.24);
+          sStroke = ROSE;
+          detail = `rem = 0 ✗`;
+          dCol = ROSE;
+        } else {
+          sBg = K.hexAlpha(ACCENT, 0.16);
+          sStroke = ACCENT;
+          detail = `rem = ${res.r} ✓`;
+          dCol = ACCENT;
+        }
+      }
+
+      K.roundRect(ctx, sx, sy, slotW, 92, 12);
+      ctx.fillStyle = sBg;
+      ctx.fill();
+      ctx.strokeStyle = sStroke;
+      ctx.lineWidth = tested ? 2.5 : 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = inRange ? '#f8fafc' : 'rgba(148,163,184,0.4)';
+      ctx.font = '700 20px "Adwaita Mono", monospace';
+      ctx.fillText(label, sx + slotW / 2, sy + 28);
+
+      ctx.fillStyle = dCol;
+      ctx.font = '700 17px "Adwaita Mono", monospace';
+      ctx.fillText(detail, sx + slotW / 2, sy + 62);
+    }
+
+    // Verdict bar
+    const verdictY = 858;
+    ctx.textAlign = 'left';
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    if (pNow >= 0.80) {
+      ctx.fillStyle = targetC.prime ? ACCENT : ROSE;
+      ctx.fillText(
+        targetC.prime ? '→ return True  (add to psum)' : '→ return False (short-circuit)',
+        126,
+        verdictY
+      );
+    } else {
+      ctx.fillStyle = SKY;
+      ctx.fillText('checking remainder num % i ...', 126, verdictY);
+    }
+  } else {
+    ctx.fillStyle = 'rgba(148,163,184,0.5)';
+    ctx.font = '600 20px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('radar awaits range(12, 22)', 346, 770);
+  }
+  ctx.restore();
+
+  // Right Box: psum Accumulator Tube
+  ctx.save();
+  K.roundRect(ctx, 610, 642, 282, 240, 18);
+  ctx.fillStyle = 'rgba(4,16,13,0.78)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(GOLD, 0.35);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = GOLD;
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ACCUMULATOR  psum', 751, 672);
+
+  // Big running total
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 62px "Adwaita Mono", monospace';
+  ctx.fillText(String(psum), 751, 738);
+
+  // Mini fill gauge out of 49
+  const gaugeW = 228;
+  const gx0 = 751 - gaugeW / 2;
+  K.roundRect(ctx, gx0, 792, gaugeW, 20, 10);
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.fill();
+  const fw = gaugeW * (psum / 49);
+  if (fw > 4) {
+    K.roundRect(ctx, gx0, 792, fw, 20, 10);
+    ctx.fillStyle = GOLD;
+    ctx.fill();
+  }
+
+  // Added terms formula
+  ctx.fillStyle = addedPrimes.length ? '#fde68a' : 'rgba(148,163,184,0.5)';
+  ctx.font = '700 18px "Adwaita Mono", monospace';
+  ctx.fillText(addedPrimes.length ? addedPrimes.join(' + ') : '0 primes yet', 751, 846);
+  ctx.restore();
+
+  // ---- RIGHT: Code Panel (x:960, y:250, w:896, h:536) ----
+  K.drawCodePanel(ctx, 960, 250, 896, 536, CODE, activeLine, ACCENT, 'YOUR SOLUTION  •  solution.py');
+
+  // Compact Live State Bar
+  ctx.save();
+  K.roundRect(ctx, 960, 804, 896, 72, 16);
+  ctx.fillStyle = 'rgba(6,18,15,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(stateAccent, 0.55);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = stateAccent;
+  ctx.font = '700 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('STATE', 984, 840);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '600 20px "Adwaita Mono", monospace';
+  ctx.fillText(stateText, 1060, 840);
+  ctx.restore();
+
+  // Outro overlay (last 3.6s)
+  const outroA = K.easeOut(K.seg(t, 28.4, 29.1));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'n = 21  →  psum = 49',
+    subtitle: 'D = |n−rev|+1, M = max(n,rev)   •   Primes: 13, 17, 19',
+    time: 'O(D · √M)',
+    space: 'O(log n)',
+    accent: ACCENT,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ACCENT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

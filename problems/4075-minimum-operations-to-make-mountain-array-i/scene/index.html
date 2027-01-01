@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 4075 — Minimum Operations to Make Mountain Array I</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #09101a; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+(function () {
+  const K = window.Kit;
+  const ctx = K.setupCanvas();
+
+  const PAL = {
+    bg0: '#09101a',
+    bg1: '#122036',
+    glow: 'rgba(96,165,250,0.12)',
+    grid: 'rgba(255,255,255,0.03)',
+    accent: '#60a5fa',
+    left: '#38bdf8',
+    right: '#fb7185',
+    peak: '#facc15',
+    best: '#34d399',
+    muted: '#94a3b8',
+  };
+
+  const CODE_LINES = [
+    'if (n := len(nums)) < 3: return -1',
+    'INF, M = 10**9, max(nums) + n',
+    'def build(arr):',
+    '  prev=[INF]+[abs(arr[0]-v) for v in range(1,M+1)]',
+    '  rows = [prev]',
+    '  for x in arr[1:]:',
+    '    cur, m = [INF]*(M+1), INF',
+    '    for v in range(1, M+1):',
+    '      if m < INF: cur[v] = abs(x-v) + m',
+    '      if prev[v] < m: m = prev[v]',
+    '    rows.append(cur); prev = cur',
+    '  return rows',
+    'l, r = build(nums), build(nums[::-1])',
+    'best = min(l[p][v]+r[n-1-p][v]-abs(nums[p]-v)',
+    '  for p in range(1,n-1) for v in range(1,M+1))',
+    'return best if best < INF else -1',
+  ];
+
+  // Exact DP tables verified for nums = [2, 1, 2, 1], n = 4, M = 6
+  const NUMS = [2, 1, 2, 1];
+  const REV = [1, 2, 1, 2];
+  const N = 4;
+  const M = 6;
+  const INF = 1e9;
+
+  const L = [
+    [1, 0, 1, 2, 3, 4],
+    [INF, 2, 2, 3, 4, 5],
+    [INF, INF, 3, 4, 5, 6],
+    [INF, INF, INF, 6, 7, 8],
+  ];
+  const R = [
+    [0, 1, 2, 3, 4, 5],
+    [INF, 0, 1, 2, 3, 4],
+    [INF, INF, 2, 3, 4, 5],
+    [INF, INF, INF, 4, 5, 6],
+  ];
+
+  // Timeline:
+  // 0.0..2.8: Intro (nums=[2,1,2,1], M=6)
+  // 2.8..13.6: Build l[0..3] (prefix-min DP sweep)
+  // 13.6..20.4: Build r[0..3] on reversed [1,2,1,2]
+  // 20.4..29.6: Peak fusion checks:
+  //   20.4..25.4: p=1, v=3 -> 2 + 2 - 2 = 2 (best!)
+  //   25.4..27.6: p=2, v=3 -> 3 + 1 - 1 = 3
+  //   27.6..29.6: p=1, v=4 -> 3 + 3 - 3 = 3
+  // 29.6..30.4: Final lock best=2
+  // 30.4..34.0: Outro
+
+  window.SCENE_DURATION = 34.0;
+  window.PREVIEW_TIME = 23.8; // Peak fusion p=1, v=3 showing [2,3,2,1] + both DP cells lit!
+  window.SCENE_BEATS = [
+    { t: 0.4,  label: 'nums=[2,1,2,1], M=6', sfx: 'tick' },
+    { t: 3.4,  label: 'Build l[0..3]',       sfx: 'step' },
+    { t: 8.6,  label: 'Prefix-min m sweep',  sfx: 'step' },
+    { t: 14.0, label: 'Build r on reversed', sfx: 'step' },
+    { t: 21.0, label: 'Fuse p=1, v=3',       sfx: 'chime' },
+    { t: 23.6, label: 'best = 2: [2,3,2,1]', sfx: 'chime' },
+    { t: 26.2, label: 'p=2, v=3: cost 3',    sfx: 'step' },
+    { t: 30.4, label: 'Return best = 2',     sfx: 'solved' },
+  ];
+
+  function drawCard(x, y, w, h, stroke = 'rgba(255,255,255,0.12)', fill = 'rgba(11,18,32,0.92)') {
+    K.roundRect(ctx, x, y, w, h, 18);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+  }
+
+  function drawHeatmap(x, y, w, h, title, color, table, rowsRevealed, activeRow, activeCol, rowLabelFn) {
+    drawCard(x, y, w, h, K.hexAlpha(color, 0.38));
+    ctx.textAlign = 'left';
+    ctx.fillStyle = color;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.fillText(title, x + 16, y + 26);
+
+    const gridX = x + 52;
+    const gridY = y + 62;
+    const cw = 54;
+    const ch = 48;
+    const gap = 4;
+
+    // Column headers v=1..6
+    ctx.textAlign = 'center';
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    for (let v = 1; v <= M; v++) {
+      const cx = gridX + (v - 1) * (cw + gap) + cw / 2;
+      ctx.fillStyle = activeCol === v ? PAL.peak : PAL.muted;
+      ctx.fillText(`v=${v}`, cx, gridY - 14);
+    }
+
+    for (let i = 0; i < N; i++) {
+      const ry = gridY + i * (ch + gap);
+      // Row label
+      ctx.textAlign = 'right';
+      ctx.font = '700 15px "Adwaita Mono", monospace';
+      ctx.fillStyle = activeRow === i ? PAL.peak : PAL.muted;
+      ctx.fillText(rowLabelFn(i), gridX - 10, ry + ch / 2 + 1);
+
+      for (let vi = 0; vi < M; vi++) {
+        const cx = gridX + vi * (cw + gap);
+        const val = table[i][vi];
+        const revealed = i < rowsRevealed;
+        const isTarget = activeRow === i && activeCol === vi + 1;
+        const isRowHi = activeRow === i && activeCol === -1;
+
+        K.roundRect(ctx, cx, ry, cw, ch, 8);
+        if (!revealed) {
+          ctx.fillStyle = 'rgba(255,255,255,0.025)';
+          ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+          ctx.lineWidth = 1.2;
+        } else if (isTarget) {
+          ctx.fillStyle = K.hexAlpha(PAL.peak, 0.28);
+          ctx.strokeStyle = PAL.peak;
+          ctx.lineWidth = 3;
+        } else if (val >= INF) {
+          ctx.fillStyle = 'rgba(15,23,42,0.72)';
+          ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+          ctx.lineWidth = 1.2;
+        } else {
+          const heat = Math.max(0.10, 0.42 - val * 0.045);
+          ctx.fillStyle = K.hexAlpha(color, isRowHi ? heat + 0.14 : heat);
+          ctx.strokeStyle = isRowHi ? color : K.hexAlpha(color, 0.45);
+          ctx.lineWidth = isRowHi ? 2 : 1.3;
+        }
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        if (revealed) {
+          ctx.font = val >= INF ? '700 18px "Adwaita Mono", monospace' : '700 19px "Adwaita Mono", monospace';
+          ctx.fillStyle = isTarget ? '#ffffff' : val >= INF ? '#475569' : '#f8fafc';
+          ctx.fillText(val >= INF ? '∞' : `${val}`, cx + cw / 2, ry + ch / 2 + 1);
+        }
+      }
+    }
+  }
+
+  window.renderFrame = function (t) {
+    K.drawBg(ctx, PAL);
+    K.drawHeader(ctx, {
+      lc: 4075,
+      title: 'Minimum Operations to Make Mountain Array I',
+      tag: 'Prefix-Min DP',
+      lang: 'Python3',
+      accent: PAL.accent,
+    });
+
+    const isIntro = t < 2.8;
+    const isBuildL = t >= 2.8 && t < 13.6;
+    const isBuildR = t >= 13.6 && t < 20.4;
+    const isFuse = t >= 20.4 && t < 29.6;
+    const isDone = t >= 29.6;
+
+    // Row reveal counts for heatmaps
+    let lRows = 0, rRows = 0;
+    let lActRow = -1, lActCol = -1;
+    let rActRow = -1, rActCol = -1;
+    let shownBest = 'INF';
+    let targetMountain = null;
+    let peakIdx = -1, peakVal = -1;
+    let eqText = 'l[p][v] + r[n-1-p][v] - |nums[p] - v|';
+    let eqCol = PAL.muted;
+
+    let activeLine = 1;
+    let caption = 'nums = [2, 1, 2, 1]  (n=4, M = max + n = 6)';
+    let capCol = PAL.accent;
+
+    if (isIntro) {
+      activeLine = t < 1.3 ? 1 : 2;
+      caption = t < 1.3
+        ? 'nums = [2, 1, 2, 1],  n = 4,  M = 2 + 4 = 6'
+        : 'Split mountain into inc left (l) + dec right (r)';
+    } else if (isBuildL) {
+      const k = Math.min(N, 1 + Math.floor((t - 2.8) / 2.7));
+      lRows = k;
+      lActRow = k - 1;
+      activeLine = k === 1 ? 3 : ((t - 2.8) % 2.7 < 1.4 ? 8 : 9);
+      caption = k === 1
+        ? 'l[0][v] = |nums[0] - v| = |2 - v|'
+        : `build(nums) row i=${k - 1}: |${NUMS[k - 1]}-v| + prefix min m`;
+      capCol = PAL.left;
+    } else if (isBuildR) {
+      lRows = N;
+      const k = Math.min(N, 1 + Math.floor((t - 13.6) / 1.7));
+      rRows = k;
+      rActRow = k - 1;
+      activeLine = 12;
+      caption = `build(nums[::-1]=[1,2,1,2])  →  fill row r[${k - 1}]`;
+      capCol = PAL.right;
+    } else if (isFuse) {
+      lRows = N;
+      rRows = N;
+      activeLine = 13;
+      if (t < 25.4) {
+        // Best candidate p=1, v=3
+        peakIdx = 1; peakVal = 3;
+        lActRow = 1; lActCol = 3;
+        rActRow = 2; rActCol = 3;
+        targetMountain = [2, 3, 2, 1];
+        shownBest = t >= 22.8 ? '2' : 'INF';
+        caption = 'Peak p=1, v=3:  2 + 2 - |1-3| = 2  (new best!)';
+        eqText = 'l[1][3](2) + r[2][3](2) - |1-3|(2) = 2  ★ BEST';
+        capCol = PAL.peak;
+        eqCol = PAL.best;
+      } else if (t < 27.6) {
+        peakIdx = 2; peakVal = 3;
+        lActRow = 2; lActCol = 3;
+        rActRow = 1; rActCol = 3;
+        targetMountain = [1, 2, 3, 1];
+        shownBest = '2';
+        caption = 'Peak p=2, v=3:  3 + 1 - |2-3| = 3  (worse than 2)';
+        eqText = 'l[2][3](3) + r[1][3](1) - |2-3|(1) = 3  (skip)';
+        capCol = PAL.accent;
+        eqCol = PAL.muted;
+      } else {
+        peakIdx = 1; peakVal = 4;
+        lActRow = 1; lActCol = 4;
+        rActRow = 2; rActCol = 4;
+        targetMountain = [2, 4, 2, 1];
+        shownBest = '2';
+        caption = 'Peak p=1, v=4:  3 + 3 - |1-4| = 3  (worse than 2)';
+        eqText = 'l[1][4](3) + r[2][4](3) - |1-4|(3) = 3  (skip)';
+        capCol = PAL.accent;
+        eqCol = PAL.muted;
+      }
+    } else {
+      lRows = N; rRows = N;
+      peakIdx = 1; peakVal = 3;
+      lActRow = 1; lActCol = 3;
+      rActRow = 2; rActCol = 3;
+      targetMountain = [2, 3, 2, 1];
+      shownBest = '2';
+      activeLine = 15;
+      caption = 'Return best = 2  ([2, 1, 2, 1] → [2, 3, 2, 1])';
+      eqText = 'Subtract |nums[p]-v| once to avoid double-counting peak!';
+      capCol = PAL.best;
+      eqCol = PAL.best;
+    }
+
+    K.drawCaption(ctx, caption, capCol, 1);
+
+    // Top status pills inside [74..920, y:218..266]
+    K.drawPill(ctx, 186, 244, 216, 44, `M = ${M}`, PAL.accent);
+    const midLabel = isFuse || isDone ? `p=${peakIdx}, v=${peakVal}` : (isBuildR ? 'BUILD r[]' : isBuildL ? 'BUILD l[]' : 'n = 4');
+    K.drawPill(ctx, 466, 244, 250, 44, midLabel, isFuse || isDone ? PAL.peak : (isBuildR ? PAL.right : PAL.left));
+    K.drawPill(ctx, 774, 244, 260, 44, `best = ${shownBest}`, shownBest === '2' ? PAL.best : '#94a3b8');
+
+    // Card 1: Topographic Mountain Profile [x:76..918, y:286..522]
+    drawCard(76, 286, 842, 236, K.hexAlpha(capCol, 0.35));
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PAL.muted;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.fillText('ELEVATION PROFILE  •  DASHED = nums [2,1,2,1]   SOLID = TARGET MOUNTAIN', 98, 314);
+
+    const plotBaseY = 486;
+    const unitH = 34;
+    const colXs = [212, 396, 580, 764];
+
+    // Faint elevation grid lines 1..4
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#64748b';
+    for (let h = 1; h <= 4; h++) {
+      const gy = plotBaseY - h * unitH;
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(126, gy);
+      ctx.lineTo(860, gy);
+      ctx.stroke();
+      ctx.fillText(`${h}`, 116, gy);
+    }
+
+    // Draw original bars (dashed ghost outlines)
+    for (let i = 0; i < N; i++) {
+      const x = colXs[i] - 42;
+      const bh = NUMS[i] * unitH;
+      ctx.save();
+      K.roundRect(ctx, x, plotBaseY - bh, 84, bh, 10);
+      ctx.fillStyle = 'rgba(148,163,184,0.10)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(203,213,225,0.48)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = PAL.muted;
+      ctx.font = '700 16px "Adwaita Mono", monospace';
+      ctx.fillText(`i=${i} (${NUMS[i]})`, colXs[i], plotBaseY + 20);
+    }
+
+    // Draw target mountain polygon & colored slopes when fusing/done
+    if (targetMountain) {
+      const mPts = targetMountain.map((val, i) => ({ x: colXs[i], y: plotBaseY - val * unitH }));
+
+      // Left ascending slope fill
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(mPts[0].x, plotBaseY);
+      for (let i = 0; i <= peakIdx; i++) ctx.lineTo(mPts[i].x, mPts[i].y);
+      ctx.lineTo(mPts[peakIdx].x, plotBaseY);
+      ctx.closePath();
+      ctx.fillStyle = K.hexAlpha(PAL.left, 0.20);
+      ctx.fill();
+
+      // Right descending slope fill
+      ctx.beginPath();
+      ctx.moveTo(mPts[peakIdx].x, plotBaseY);
+      for (let i = peakIdx; i < N; i++) ctx.lineTo(mPts[i].x, mPts[i].y);
+      ctx.lineTo(mPts[N - 1].x, plotBaseY);
+      ctx.closePath();
+      ctx.fillStyle = K.hexAlpha(PAL.right, 0.20);
+      ctx.fill();
+
+      // Ridge line left
+      ctx.strokeStyle = PAL.left;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(mPts[0].x, mPts[0].y);
+      for (let i = 1; i <= peakIdx; i++) ctx.lineTo(mPts[i].x, mPts[i].y);
+      ctx.stroke();
+
+      // Ridge line right
+      ctx.strokeStyle = PAL.right;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(mPts[peakIdx].x, mPts[peakIdx].y);
+      for (let i = peakIdx + 1; i < N; i++) ctx.lineTo(mPts[i].x, mPts[i].y);
+      ctx.stroke();
+
+      // Vertices + delta labels
+      for (let i = 0; i < N; i++) {
+        const diff = targetMountain[i] - NUMS[i];
+        const pt = mPts[i];
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, i === peakIdx ? 11 : 7, 0, Math.PI * 2);
+        ctx.fillStyle = i === peakIdx ? PAL.peak : (i < peakIdx ? PAL.left : PAL.right);
+        ctx.fill();
+        ctx.strokeStyle = '#09101a';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.font = '700 16px "Adwaita Mono", monospace';
+        ctx.fillStyle = i === peakIdx ? PAL.peak : '#f8fafc';
+        const deltaTxt = diff === 0 ? `${targetMountain[i]}` : `${targetMountain[i]} (${diff > 0 ? '+' : ''}${diff})`;
+        ctx.fillText(deltaTxt, pt.x, pt.y - 18);
+      }
+      ctx.restore();
+    } else if (isBuildL) {
+      // Highlight left prefix being scanned
+      const upTo = Math.min(N - 1, lActRow);
+      for (let i = 0; i <= upTo; i++) {
+        const bh = NUMS[i] * unitH;
+        K.roundRect(ctx, colXs[i] - 42, plotBaseY - bh, 84, bh, 10);
+        ctx.fillStyle = K.hexAlpha(PAL.left, i === upTo ? 0.34 : 0.16);
+        ctx.fill();
+        ctx.strokeStyle = PAL.left;
+        ctx.lineWidth = i === upTo ? 3 : 2;
+        ctx.stroke();
+      }
+    } else if (isBuildR) {
+      // Highlight reversed suffix being scanned from right
+      const upTo = Math.min(N - 1, rActRow);
+      for (let j = 0; j <= upTo; j++) {
+        const i = N - 1 - j;
+        const bh = NUMS[i] * unitH;
+        K.roundRect(ctx, colXs[i] - 42, plotBaseY - bh, 84, bh, 10);
+        ctx.fillStyle = K.hexAlpha(PAL.right, j === upTo ? 0.34 : 0.16);
+        ctx.fill();
+        ctx.strokeStyle = PAL.right;
+        ctx.lineWidth = j === upTo ? 3 : 2;
+        ctx.stroke();
+      }
+    }
+
+    // Two side-by-side DP heatmaps [y: 540..842]
+    drawHeatmap(
+      76, 540, 412, 302,
+      'l[i][v]  •  INC FROM LEFT',
+      PAL.left, L, lRows, lActRow, lActCol,
+      (i) => `i=${i}`
+    );
+    drawHeatmap(
+      506, 540, 412, 302,
+      'r[j][v]  •  INC FROM RIGHT',
+      PAL.right, R, rRows, rActRow, rActCol,
+      (j) => `j=${j}`
+    );
+
+    // Bottom fusion equation bar [x:76..918, y:858..910]
+    drawCard(76, 858, 842, 52, K.hexAlpha(eqCol, 0.55), K.hexAlpha(eqCol, 0.10));
+    ctx.textAlign = 'center';
+    ctx.font = '700 20px "Adwaita Mono", monospace';
+    ctx.fillStyle = eqCol === PAL.muted ? '#cbd5e1' : eqCol;
+    ctx.fillText(eqText, 497, 885);
+
+    // Code panel on right
+    K.drawCodePanel(ctx, 960, 250, 896, 610, CODE_LINES, activeLine, PAL.accent, 'YOUR SOLUTION  •  Python3');
+
+    K.drawProgress(ctx, t, window.SCENE_DURATION, PAL.accent);
+
+    // Outro badge
+    const outroA = K.seg(t, 30.4, 31.1);
+    K.drawOutroBadge(ctx, outroA, {
+      title: 'Min Operations = 2',
+      subtitle: '[2, 1, 2, 1] → [2, 3, 2, 1]  (peak p=1, v=3)',
+      time: 'O(n · M)',
+      space: 'O(n · M)',
+      accent: PAL.best,
+    });
+  };
+
+  window.__SCENE_READY = true;
+  window.renderFrame(window.PREVIEW_TIME);
+})();
+</script>
+</body>
+</html>

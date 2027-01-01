@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 3983 — Subsequence After One Replacement</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0c0916; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+(function () {
+  const K = window.Kit;
+  const ctx = K.setupCanvas();
+
+  const PAL = {
+    bg0: '#0c0916',
+    bg1: '#1a1130',
+    glow: 'rgba(192,132,252,0.12)',
+    grid: 'rgba(255,255,255,0.032)',
+    accent: '#c084fc',
+    trackA: '#34d399',
+    trackB: '#f472b6',
+    amber: '#fbbf24',
+    muted: '#94a3b8',
+  };
+
+  const CODE_LINES = [
+    'bool canMakeSubsequence(string s, string t) {',
+    '  int n = s.size(), m = t.size();',
+    '  if (n > m) {',
+    '    return false;',
+    '  }',
+    '  int a = 0;',
+    '  int b = 0;',
+    '  for (char ch : t) {',
+    '    b = max(a+1, (b<n && ch==s[b]) ? b+1 : b);',
+    '    if (a < n && ch == s[a]) {',
+    '      a++;',
+    '    }',
+    '  }',
+    '  return b >= n;',
+    '}',
+  ];
+
+  // Exact trace for s = "abcde" (n=5), t = "zaxcde" (m=6)
+  const S = 'abcde';
+  const T = 'zaxcde';
+  const N = S.length; // 5
+  const STEPS = [
+    { idx: 0, ch: 'z', oldA: 0, oldB: 0, jump: 1, stay: 0, matchB: false, matchA: false, newA: 0, newB: 1, note: "replace 'z' → 'a'" },
+    { idx: 1, ch: 'a', oldA: 0, oldB: 1, jump: 1, stay: 1, matchB: false, matchA: true,  newA: 1, newB: 1, note: "exact match s[0]='a'" },
+    { idx: 2, ch: 'x', oldA: 1, oldB: 1, jump: 2, stay: 1, matchB: false, matchA: false, newA: 1, newB: 2, note: "replace 'x' → 'b'" },
+    { idx: 3, ch: 'c', oldA: 1, oldB: 2, jump: 2, stay: 3, matchB: true,  matchA: false, newA: 1, newB: 3, note: "exact match s[2]='c'" },
+    { idx: 4, ch: 'd', oldA: 1, oldB: 3, jump: 2, stay: 4, matchB: true,  matchA: false, newA: 1, newB: 4, note: "exact match s[3]='d'" },
+    { idx: 5, ch: 'e', oldA: 1, oldB: 4, jump: 2, stay: 5, matchB: true,  matchA: false, newA: 1, newB: 5, note: "exact match s[4]='e'" },
+  ];
+
+  // Timing: 0..2.8 intro, 6 steps of 3.8s each (2.8..25.6), 25.6..26.4 check, 26.4..30.0 outro
+  const T_START = 2.8;
+  const SLOT = 3.8;
+
+  window.SCENE_DURATION = 30.0;
+  window.PREVIEW_TIME = 11.85; // ch='x': diagonal wildcard jump a+1=2 beats stay=1!
+  window.SCENE_BEATS = [
+    { t: 0.4,  label: 'n=5 <= m=6 start',   sfx: 'tick' },
+    { t: 4.1,  label: "'z': wildcard b=1",  sfx: 'step' },
+    { t: 9.0,  label: "'a': exact a=1",     sfx: 'chime' },
+    { t: 11.7, label: "'x': wildcard b=2",  sfx: 'step' },
+    { t: 15.5, label: "'c': match b=3",     sfx: 'chime' },
+    { t: 19.3, label: "'d': match b=4",     sfx: 'chime' },
+    { t: 23.1, label: "'e': b=5 >= n",      sfx: 'chime' },
+    { t: 26.4, label: 'Return true',        sfx: 'solved' },
+  ];
+
+  function drawCard(x, y, w, h, stroke = 'rgba(255,255,255,0.12)', fill = 'rgba(15,10,28,0.90)') {
+    K.roundRect(ctx, x, y, w, h, 18);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+  }
+
+  window.renderFrame = function (t) {
+    K.drawBg(ctx, PAL);
+    K.drawHeader(ctx, {
+      lc: 3983,
+      title: 'Subsequence After One Replacement',
+      tag: 'Two-State DP',
+      lang: 'C++',
+      accent: PAL.accent,
+    });
+
+    const inIntro = t < T_START;
+    const isDone = t >= T_START + STEPS.length * SLOT;
+    const rawIdx = Math.floor((t - T_START) / SLOT);
+    const stepIdx = inIntro ? -1 : Math.min(STEPS.length - 1, Math.max(0, rawIdx));
+    const loc = inIntro ? 0 : (t - T_START - stepIdx * SLOT);
+    const st = stepIdx >= 0 ? STEPS[stepIdx] : STEPS[0];
+
+    // Current animated positions of a & b
+    let curA = 0, curB = 0;
+    if (isDone) {
+      curA = 1; curB = 5;
+    } else if (!inIntro) {
+      const bProg = K.easeOut(K.seg(loc, 0.9, 1.7));
+      const aProg = K.easeOut(K.seg(loc, 2.2, 2.9));
+      curB = K.lerp(st.oldB, st.newB, bProg);
+      curA = K.lerp(st.oldA, st.newA, aProg);
+    }
+
+    const dispA = isDone ? 1 : (inIntro ? 0 : (loc >= 2.2 ? st.newA : st.oldA));
+    const dispB = isDone ? 5 : (inIntro ? 0 : (loc >= 0.9 ? st.newB : st.oldB));
+
+    // Active line & caption
+    let activeLine = 6;
+    let caption = 's = "abcde" (n=5)   in   t = "zaxcde" (m=6)?';
+    let capCol = PAL.accent;
+
+    if (inIntro) {
+      activeLine = t < 1.3 ? 1 : 6;
+      caption = t < 1.3
+        ? 's = "abcde" (n=5),  t = "zaxcde" (m=6)'
+        : 'a = 0-edit prefix,  b = <=1-edit prefix';
+    } else if (!isDone) {
+      if (loc < 0.85) {
+        activeLine = 7;
+        caption = `Read t[${st.idx}] = '${st.ch}'  (old a=${st.oldA}, b=${st.oldB})`;
+        capCol = PAL.accent;
+      } else if (loc < 2.1) {
+        activeLine = 8;
+        const winJump = st.jump > st.stay;
+        if (winJump) {
+          caption = `b = max(a+1=${st.jump}, stay=${st.stay}) = ${st.newB}  (${st.note})`;
+          capCol = PAL.trackB;
+        } else if (st.matchB) {
+          caption = `b = max(a+1=${st.jump}, s[${st.oldB}]+1=${st.stay}) = ${st.newB}  (match!)`;
+          capCol = PAL.trackB;
+        } else {
+          caption = `b = max(a+1=${st.jump}, stay=${st.stay}) = ${st.newB}`;
+          capCol = PAL.accent;
+        }
+      } else {
+        activeLine = st.matchA ? 10 : 9;
+        caption = st.matchA
+          ? `'${st.ch}' == s[${st.oldA}]  →  a++ (${st.newA})`
+          : `'${st.ch}' != s[${st.oldA}]  →  a stays ${st.newA}`;
+        capCol = st.matchA ? PAL.trackA : PAL.muted;
+      }
+    } else {
+      activeLine = 13;
+      caption = 'b = 5 >= n = 5  →  return true  (replace x→b)';
+      capCol = PAL.trackA;
+    }
+
+    K.drawCaption(ctx, caption, capCol, 1);
+
+    // Top status pills inside [74..920, y:218..266]
+    K.drawPill(ctx, 200, 244, 240, 44, `a (0 edit)=${dispA}`, PAL.trackA);
+    K.drawPill(ctx, 476, 244, 250, 44, `b (<=1)=${dispB}`, PAL.trackB);
+    K.drawPill(ctx, 766, 244, 280, 44, `n=${N}   m=${T.length}`, PAL.accent);
+
+    // Card 1: Stream ribbon t [x:76..918, y:286..406]
+    drawCard(76, 286, 842, 120);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PAL.muted;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.fillText('INPUT STREAM  t   (scan each char ch)', 98, 314);
+
+    const tCellW = 92, tGap = 24, tStartX = 162, tY = 334;
+    for (let i = 0; i < T.length; i++) {
+      const x = tStartX + i * (tCellW + tGap);
+      const isCur = !inIntro && !isDone && i === stepIdx;
+      const done = isDone || i < stepIdx;
+      const isWild = (i === 2 && (isDone || stepIdx >= 2));
+
+      K.roundRect(ctx, x, tY, tCellW, 54, 12);
+      ctx.fillStyle = isCur
+        ? K.hexAlpha(PAL.accent, 0.28)
+        : isWild
+          ? K.hexAlpha(PAL.trackB, 0.22)
+          : done
+            ? 'rgba(255,255,255,0.06)'
+            : 'rgba(255,255,255,0.03)';
+      ctx.fill();
+      ctx.strokeStyle = isCur ? PAL.accent : isWild ? PAL.trackB : done ? 'rgba(148,163,184,0.35)' : 'rgba(148,163,184,0.18)';
+      ctx.lineWidth = isCur ? 3.5 : 1.8;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = '700 28px "Adwaita Mono", monospace';
+      ctx.fillStyle = isCur ? '#ffffff' : done ? '#e2e8f0' : '#94a3b8';
+      ctx.fillText(T[i], x + tCellW / 2, tY + 28);
+
+      if (isCur) {
+        // Scanning laser line below current char
+        ctx.strokeStyle = K.hexAlpha(PAL.accent, 0.65);
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(x + tCellW / 2, tY + 56);
+        ctx.lineTo(x + tCellW / 2, 426);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Card 2: Dual-Track Progress Rails along s = "abcde" [x:76..918, y:426..690]
+    drawCard(76, 426, 842, 264, K.hexAlpha(PAL.accent, 0.35));
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PAL.accent;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.fillText('DUAL-TRACK PREFIX MATCH ON  s = "abcde"  (stops 0..5)', 98, 454);
+
+    // 6 nodes (0..5) representing prefix lengths
+    const railX0 = 236;
+    const railStep = 120;
+    const nodeX = (k) => railX0 + k * railStep;
+    const trackAY = 524;
+    const trackBY = 630;
+
+    // Labels on left of rails
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PAL.trackA;
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    ctx.fillText('Track a', 100, trackAY - 8);
+    ctx.font = '600 15px "Adwaita Mono", monospace';
+    ctx.fillStyle = PAL.muted;
+    ctx.fillText('0 edits', 100, trackAY + 16);
+
+    ctx.fillStyle = PAL.trackB;
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    ctx.fillText('Track b', 100, trackBY - 8);
+    ctx.font = '600 15px "Adwaita Mono", monospace';
+    ctx.fillStyle = PAL.muted;
+    ctx.fillText('<=1 edit', 100, trackBY + 16);
+
+    // Draw base rails
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+    ctx.beginPath(); ctx.moveTo(nodeX(0), trackAY); ctx.lineTo(nodeX(N), trackAY); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(nodeX(0), trackBY); ctx.lineTo(nodeX(N), trackBY); ctx.stroke();
+
+    // Lit progress on rails
+    ctx.strokeStyle = PAL.trackA;
+    ctx.beginPath(); ctx.moveTo(nodeX(0), trackAY); ctx.lineTo(nodeX(curA), trackAY); ctx.stroke();
+    ctx.strokeStyle = PAL.trackB;
+    ctx.beginPath(); ctx.moveTo(nodeX(0), trackBY); ctx.lineTo(nodeX(curB), trackBY); ctx.stroke();
+
+    // Target char labels between nodes (edges i -> i+1 match s[i])
+    for (let i = 0; i < N; i++) {
+      const mx = (nodeX(i) + nodeX(i + 1)) / 2;
+      ctx.textAlign = 'center';
+      ctx.font = '700 20px "Adwaita Mono", monospace';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(`'${S[i]}'`, mx, trackAY - 28);
+
+      // Vertical faint grid guide
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(nodeX(i), trackAY - 18);
+      ctx.lineTo(nodeX(i), trackBY + 18);
+      ctx.stroke();
+    }
+
+    // Milestone nodes 0..5 on both tracks
+    for (let k = 0; k <= N; k++) {
+      const x = nodeX(k);
+      // Track A node
+      ctx.beginPath(); ctx.arc(x, trackAY, 15, 0, Math.PI * 2);
+      ctx.fillStyle = k <= curA + 0.01 ? K.hexAlpha(PAL.trackA, 0.30) : '#120d22';
+      ctx.fill();
+      ctx.strokeStyle = k <= curA + 0.01 ? PAL.trackA : 'rgba(148,163,184,0.3)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.font = '700 16px "Adwaita Mono", monospace';
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(`${k}`, x, trackAY + 1);
+
+      // Track B node
+      ctx.beginPath(); ctx.arc(x, trackBY, 15, 0, Math.PI * 2);
+      ctx.fillStyle = k <= curB + 0.01 ? K.hexAlpha(PAL.trackB, 0.30) : '#120d22';
+      ctx.fill();
+      ctx.strokeStyle = k === N ? PAL.amber : k <= curB + 0.01 ? PAL.trackB : 'rgba(148,163,184,0.3)';
+      ctx.lineWidth = k === N ? 3 : 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(`${k}`, x, trackBY + 1);
+    }
+
+    // Goal badge under node 5 on track B
+    ctx.textAlign = 'center';
+    ctx.fillStyle = dispB >= N ? PAL.trackA : PAL.amber;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.fillText('GOAL', nodeX(N), trackBY + 34);
+
+    // Active transition arrows for current step!
+    if (!inIntro && !isDone && loc >= 0.75) {
+      if (st.jump > st.stay) {
+        // Diagonal wildcard jump from Track A (oldA) -> Track B (oldA + 1)
+        const x1 = nodeX(st.oldA), y1 = trackAY + 17;
+        const x2 = nodeX(st.jump), y2 = trackBY - 17;
+        K.drawArrow(ctx, x1, y1, x2, y2, PAL.trackB, 4, 14);
+        ctx.fillStyle = PAL.trackB;
+        ctx.font = '700 16px "Adwaita Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('wildcard: a+1', (x1 + x2) / 2 + 12, (y1 + y2) / 2 - 10);
+      } else if (st.matchB) {
+        // Horizontal exact match arrow on Track B
+        const x1 = nodeX(st.oldB) + 17, x2 = nodeX(st.newB) - 17;
+        K.drawArrow(ctx, x1, trackBY - 26, x2, trackBY - 26, PAL.trackB, 3.5, 12);
+        ctx.fillStyle = PAL.trackB;
+        ctx.font = '700 15px "Adwaita Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`match '${st.ch}'`, (x1 + x2) / 2, trackBY - 42);
+      }
+      if (loc >= 2.1 && st.matchA) {
+        // Horizontal exact match on Track A
+        const x1 = nodeX(st.oldA) + 17, x2 = nodeX(st.newA) - 17;
+        K.drawArrow(ctx, x1, trackAY + 26, x2, trackAY + 26, PAL.trackA, 3.5, 12);
+      }
+    }
+
+    // Moving glowing pointer rings
+    ctx.save();
+    ctx.beginPath(); ctx.arc(nodeX(curA), trackAY, 21, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.trackA; ctx.lineWidth = 3; ctx.stroke();
+    ctx.beginPath(); ctx.arc(nodeX(curB), trackBY, 21, 0, Math.PI * 2);
+    ctx.strokeStyle = PAL.trackB; ctx.lineWidth = 3; ctx.stroke();
+    ctx.restore();
+
+    // Card 3: Step Decision Formula + History Table [x:76..918, y:714..908]
+    drawCard(76, 714, 842, 194);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PAL.muted;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.fillText('TRANSITION TRACE   •   b = max(a + 1, match ? b + 1 : b)', 98, 742);
+
+    // 6 history columns
+    const hW = 122, hGap = 12, hX0 = 98, hY = 762;
+    STEPS.forEach((row, idx) => {
+      const rx = hX0 + idx * (hW + hGap);
+      const reached = isDone || idx < stepIdx || (idx === stepIdx && loc >= 0.9);
+      const isCur = !inIntro && !isDone && idx === stepIdx;
+      const isWild = row.jump > row.stay;
+
+      K.roundRect(ctx, rx, hY, hW, 128, 12);
+      ctx.fillStyle = isCur
+        ? K.hexAlpha(isWild ? PAL.trackB : PAL.accent, 0.16)
+        : reached
+          ? 'rgba(255,255,255,0.05)'
+          : 'rgba(255,255,255,0.02)';
+      ctx.fill();
+      ctx.strokeStyle = isCur ? (isWild ? PAL.trackB : PAL.accent) : reached ? 'rgba(148,163,184,0.28)' : 'rgba(148,163,184,0.12)';
+      ctx.lineWidth = isCur ? 2.5 : 1.4;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = '700 20px "Adwaita Mono", monospace';
+      ctx.fillStyle = isCur ? '#ffffff' : reached ? '#e2e8f0' : '#64748b';
+      ctx.fillText(`'${row.ch}'`, rx + hW / 2, hY + 24);
+
+      if (reached) {
+        ctx.font = '700 15px "Adwaita Mono", monospace';
+        ctx.fillStyle = isWild ? PAL.trackB : PAL.amber;
+        ctx.fillText(isWild ? 'a+1 wins' : row.matchB ? 'b+1 wins' : 'tie', rx + hW / 2, hY + 54);
+
+        ctx.fillStyle = PAL.trackB;
+        ctx.font = '700 17px "Adwaita Mono", monospace';
+        ctx.fillText(`b → ${row.newB}`, rx + hW / 2, hY + 82);
+
+        const showA = isDone || idx < stepIdx || loc >= 2.1;
+        ctx.fillStyle = showA ? PAL.trackA : '#64748b';
+        ctx.font = '700 16px "Adwaita Mono", monospace';
+        ctx.fillText(showA ? `a → ${row.newA}` : `a = ${row.oldA}`, rx + hW / 2, hY + 109);
+      } else {
+        ctx.fillStyle = '#475569';
+        ctx.font = '700 16px "Adwaita Mono", monospace';
+        ctx.fillText('---', rx + hW / 2, hY + 76);
+      }
+    });
+
+    // Code panel on right
+    K.drawCodePanel(ctx, 960, 250, 896, 610, CODE_LINES, activeLine, PAL.accent, 'YOUR SOLUTION  •  C++');
+
+    K.drawProgress(ctx, t, window.SCENE_DURATION, PAL.accent);
+
+    // Outro badge
+    const outroA = K.seg(t, 26.4, 27.1);
+    K.drawOutroBadge(ctx, outroA, {
+      title: 'return true  (b = 5 >= 5)',
+      subtitle: 'Replace t[2]=\'x\' with \'b\' → "abcde"',
+      time: 'O(m)',
+      space: 'O(1)',
+      accent: PAL.trackA,
+    });
+  };
+
+  window.__SCENE_READY = true;
+  window.renderFrame(window.PREVIEW_TIME);
+})();
+</script>
+</body>
+</html>

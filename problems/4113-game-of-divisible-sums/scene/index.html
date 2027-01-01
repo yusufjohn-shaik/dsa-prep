@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 4113 — Game of Divisible Sums</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #110b22; display: flex; align-items: center; justify-content: center; }
+    canvas { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+  </style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+(() => {
+  const K = window.Kit;
+  const ctx = K.setupCanvas();
+
+  const PALETTE = {
+    bg0: '#100a20',
+    bg1: '#1d1236',
+    glow: 'rgba(192,132,252,0.12)',
+    grid: 'rgba(216,180,254,0.036)',
+    accent: '#c084fc',
+    keep: '#2dd4bf',
+    swap: '#fb7185',
+    gold: '#fbbf24',
+    card: 'rgba(20,13,38,0.92)',
+    muted: '#a5b4fc',
+  };
+
+  const CODE = [
+    'def maxDifference(self, nums: list[int]) -> int:',
+    '    n = len(nums)',
+    '    dp = [0] * (n + 2)',
+    '    for i in range(n - 1, -1, -1):',
+    '        s = nums[i]',
+    '        if s % 3 == 0: one = s - dp[i + 1]',
+    '        else:          one = s + dp[i + 1]',
+    '        best = one',
+    '        if i + 1 < n:',
+    '            s = nums[i] + nums[i + 1]',
+    '            if s % 3 == 0: two = s - dp[i + 2]',
+    '            else:          two = s + dp[i + 2]',
+    '            best = max(best, two)',
+    '        dp[i] = best',
+    '    return dp[0]',
+  ];
+
+  // Verified trace for nums = [1, 2, 3, 3, 4]
+  // dp = [13, 12, 2, 7, 4, 0, 0]
+  const NUMS = [1, 2, 3, 3, 4];
+  const DP_FINAL = [13, 12, 2, 7, 4, 0, 0];
+
+  const STEPS = [
+    { i: 4, s1: 4, m1: false, d1Idx: 5, d1Val: 0, one: 4, hasTwo: false, s2: null, m2: null, d2Idx: null, d2Val: null, two: null, best: 4, win: 'one' },
+    { i: 3, s1: 3, m1: true,  d1Idx: 4, d1Val: 4, one: -1, hasTwo: true, s2: 7, m2: false, d2Idx: 5, d2Val: 0, two: 7, best: 7, win: 'two' },
+    { i: 2, s1: 3, m1: true,  d1Idx: 3, d1Val: 7, one: -4, hasTwo: true, s2: 6, m2: true,  d2Idx: 4, d2Val: 4, two: 2, best: 2, win: 'two' },
+    { i: 1, s1: 2, m1: false, d1Idx: 2, d1Val: 2, one: 4,  hasTwo: true, s2: 5, m2: false, d2Idx: 3, d2Val: 7, two: 12, best: 12, win: 'two' },
+    { i: 0, s1: 1, m1: false, d1Idx: 1, d1Val: 12, one: 13, hasTwo: true, s2: 3, m2: true, d2Idx: 2, d2Val: 2, two: 1, best: 13, win: 'one' },
+  ];
+
+  const DURATION = 32;
+  window.SCENE_DURATION = DURATION;
+  window.PREVIEW_TIME = 25.8; // i=0 dramatic trap: take 1 (13) beats take 2 mod-3 swap (1), full dp visible!
+
+  window.SCENE_BEATS = [
+    { t: 0.4, label: 'Game Rules & dp[]', sfx: 'tick' },
+    { t: 3.4, label: 'i=4: Base 4 → 4', sfx: 'step' },
+    { t: 7.4, label: 'i=3: -1 vs 7', sfx: 'chime' },
+    { t: 12.2, label: 'i=2: Both Swap!', sfx: 'error' },
+    { t: 17.6, label: 'i=1: 4 vs 12', sfx: 'chime' },
+    { t: 23.0, label: 'i=0: 13 beats 1', sfx: 'chime' },
+    { t: 28.4, label: 'Answer dp[0] = 13', sfx: 'solved' },
+  ];
+
+  function getState(t) {
+    if (t < 3.0) {
+      return {
+        mode: 'intro', step: null, showWin: false, filledUpTo: 5, line: 2,
+        cap: 'Take 1 or 2 tiles: sum ÷ 3 swaps turn (-dp), else keep (+dp)',
+      };
+    }
+    const ranges = [
+      [3.0, 7.0, 0],
+      [7.0, 12.0, 1],
+      [12.0, 17.4, 2],
+      [17.4, 22.8, 3],
+      [22.8, 28.2, 4],
+    ];
+    for (const [a, b, idx] of ranges) {
+      if (t < b) {
+        const st = STEPS[idx];
+        const p = (t - a) / (b - a);
+        let line = 4;
+        let showWin = false;
+        let cap = '';
+        if (p < 0.34) {
+          line = st.m1 ? 5 : 6;
+          cap = `i=${st.i}: Take 1 (${st.s1}) → ${st.m1 ? '÷3 SWAP' : 'KEEP'} → one = ${st.one}`;
+        } else if (st.hasTwo && p < 0.72) {
+          line = st.m2 ? 10 : 11;
+          cap = `i=${st.i}: Take 2 (${st.s2}) → ${st.m2 ? '÷3 SWAP' : 'KEEP'} → two = ${st.two}`;
+        } else {
+          showWin = true;
+          line = st.hasTwo ? 13 : 13;
+          cap = st.hasTwo
+            ? `i=${st.i}: max(${st.one}, ${st.two}) = ${st.best} (${st.win === 'one' ? 'TAKE 1' : 'TAKE 2'} wins!)`
+            : `i=${st.i}: no pair left → dp[4] = ${st.best}`;
+        }
+        return { mode: 'step', step: st, showWin, filledUpTo: showWin ? st.i : st.i + 1, line, cap, subP: p };
+      }
+    }
+    return {
+      mode: 'done', step: STEPS[4], showWin: true, filledUpTo: 0, line: 14,
+      cap: 'dp[0] = 13 → take 1 tile first to avoid the mod-3 turn swap!',
+      subP: 1,
+    };
+  }
+
+  function drawTiles(st, showWin, t) {
+    const startX = 116;
+    const y = 258;
+    const w = 96;
+    const gap = 12;
+
+    ctx.save();
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = PALETTE.muted;
+    ctx.textAlign = 'left';
+    ctx.fillText('nums[0..4]  +  2 end sentinels (dp = 0)', startX, y - 24);
+
+    for (let idx = 0; idx < 7; idx++) {
+      const tx = startX + idx * (w + gap);
+      const isGhost = idx >= 5;
+      const isCur = st && idx === st.i;
+      const isNext = st && idx === st.i + 1 && st.hasTwo;
+      const enter = K.easeOut(K.seg(t, 0.1 + idx * 0.08, 0.45 + idx * 0.08));
+
+      ctx.save();
+      ctx.globalAlpha = isGhost ? 0.45 * enter : enter;
+      K.roundRect(ctx, tx, y, w, 86, 16);
+
+      if (isCur) {
+        ctx.fillStyle = K.hexAlpha(PALETTE.accent, 0.24);
+      } else if (isNext && !showWin) {
+        ctx.fillStyle = K.hexAlpha(PALETTE.gold, 0.15);
+      } else {
+        ctx.fillStyle = PALETTE.card;
+      }
+      ctx.fill();
+
+      ctx.strokeStyle = isCur
+        ? PALETTE.accent
+        : isNext && showWin && st.win === 'two'
+          ? PALETTE.gold
+          : isNext
+            ? K.hexAlpha(PALETTE.gold, 0.55)
+            : 'rgba(196,181,253,0.22)';
+      ctx.lineWidth = isCur ? 3.5 : 2;
+      if (isGhost) ctx.setLineDash([6, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Value
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 34px "Adwaita Sans", "Inter", sans-serif';
+      ctx.fillStyle = isGhost ? '#94a3b8' : '#f8fafc';
+      ctx.fillText(isGhost ? '0' : String(NUMS[idx]), tx + w / 2, y + 38);
+
+      // Index
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = isCur ? PALETTE.accent : 'rgba(165,180,252,0.72)';
+      ctx.fillText(isGhost ? `pad ${idx}` : `i=${idx}`, tx + w / 2, y + 69);
+      ctx.restore();
+    }
+
+    // Active bracket indicators below tiles for Take 1 / Take 2
+    if (st) {
+      const bx1 = startX + st.i * (w + gap);
+      // Take 1 bracket
+      ctx.strokeStyle = showWin && st.win === 'one' ? PALETTE.gold : PALETTE.keep;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(bx1 + 10, y + 96);
+      ctx.lineTo(bx1 + 10, y + 104);
+      ctx.lineTo(bx1 + w - 10, y + 104);
+      ctx.lineTo(bx1 + w - 10, y + 96);
+      ctx.stroke();
+
+      if (st.hasTwo) {
+        const bx2End = bx1 + 2 * w + gap;
+        ctx.strokeStyle = showWin && st.win === 'two' ? PALETTE.gold : PALETTE.accent;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(bx1 + 10, y + 114);
+        ctx.lineTo(bx1 + 10, y + 122);
+        ctx.lineTo(bx2End - 10, y + 122);
+        ctx.lineTo(bx2End - 10, y + 114);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawDecisionCard(x, y, w, h, { title, active, disabled, sumVal, isMod3, dpIdx, dpVal, result, isWinner, showWin }) {
+    ctx.save();
+    K.roundRect(ctx, x, y, w, h, 20);
+    const tone = disabled ? '#64748b' : isWinner && showWin ? PALETTE.gold : isMod3 ? PALETTE.swap : PALETTE.keep;
+    ctx.fillStyle = disabled ? 'rgba(15,23,42,0.52)' : PALETTE.card;
+    ctx.fill();
+    ctx.strokeStyle = isWinner && showWin ? PALETTE.gold : active ? tone : K.hexAlpha(tone, 0.36);
+    ctx.lineWidth = isWinner && showWin ? 4 : active ? 3 : 2;
+    ctx.stroke();
+
+    // Header bar
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = isWinner && showWin ? PALETTE.gold : '#e2e8f0';
+    ctx.fillText(title, x + 22, y + 32);
+
+    if (isWinner && showWin) {
+      K.roundRect(ctx, x + w - 118, y + 16, 98, 30, 15);
+      ctx.fillStyle = K.hexAlpha(PALETTE.gold, 0.22);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.gold;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = PALETTE.gold;
+      ctx.fillText('WINNER', x + w - 69, y + 32);
+    }
+
+    ctx.textAlign = 'center';
+    if (disabled) {
+      ctx.font = '600 20px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = '#64748b';
+      ctx.fillText('i + 1 == n  (skip)', x + w / 2, y + h / 2 + 12);
+      ctx.restore();
+      return;
+    }
+
+    // Sum + mod 3 pill
+    const pillText = isMod3 ? `s=${sumVal}  ÷3 SWAP` : `s=${sumVal}  ¬3 KEEP`;
+    const pillCol = isMod3 ? PALETTE.swap : PALETTE.keep;
+    K.drawPill(ctx, x + w / 2, y + 86, 260, 42, pillText, pillCol);
+
+    // Formula line
+    const sign = isMod3 ? '−' : '+';
+    ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = '#f1f5f9';
+    ctx.fillText(`${sumVal} ${sign} dp[${dpIdx}](${dpVal})`, x + w / 2, y + 140);
+
+    // Final candidate score
+    ctx.font = '700 38px "Adwaita Sans", "Inter", sans-serif';
+    ctx.fillStyle = result < 0 ? PALETTE.swap : (isWinner && showWin ? PALETTE.gold : '#f8fafc');
+    ctx.fillText(`= ${result}`, x + w / 2, y + 186);
+
+    ctx.restore();
+  }
+
+  function drawDpLedger(filledUpTo, st, showWin) {
+    const startX = 116;
+    const y = 682;
+    const w = 96;
+    const gap = 12;
+
+    ctx.save();
+    for (let idx = 0; idx < 7; idx++) {
+      const tx = startX + idx * (w + gap);
+      const known = idx >= filledUpTo;
+      const isCur = st && idx === st.i;
+      const isRef = st && (idx === st.d1Idx || (st.hasTwo && idx === st.d2Idx));
+
+      K.roundRect(ctx, tx, y, w, 78, 14);
+      ctx.fillStyle = isCur && showWin
+        ? K.hexAlpha(PALETTE.gold, 0.20)
+        : isRef
+          ? K.hexAlpha(PALETTE.accent, 0.16)
+          : known
+            ? 'rgba(45,212,191,0.10)'
+            : 'rgba(15,23,42,0.58)';
+      ctx.fill();
+      ctx.strokeStyle = isCur && showWin
+        ? PALETTE.gold
+        : isRef
+          ? PALETTE.accent
+          : known
+            ? 'rgba(45,212,191,0.45)'
+            : 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = (isCur || isRef) ? 3 : 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 28px "Adwaita Sans", "Inter", sans-serif';
+      ctx.fillStyle = known ? (idx === 0 && showWin ? PALETTE.gold : '#f8fafc') : 'rgba(148,163,184,0.4)';
+      ctx.fillText(known ? String(DP_FINAL[idx]) : '?', tx + w / 2, y + 32);
+
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = isRef ? PALETTE.accent : 'rgba(165,180,252,0.72)';
+      ctx.fillText(`dp[${idx}]`, tx + w / 2, y + 61);
+    }
+
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = PALETTE.accent;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('dp[0..6]  max score diff from i  (filled ← right-to-left)', startX, y + 98);
+
+    // Small reference connector ticks from dp[i+1] / dp[i+2] up toward cards
+    if (st) {
+      const x1 = startX + st.d1Idx * (w + gap) + w / 2;
+      K.drawArrow(ctx, x1, y - 4, 286, 622, st.m1 ? PALETTE.swap : PALETTE.keep, 2.5, 9);
+      if (st.hasTwo) {
+        const x2 = startX + st.d2Idx * (w + gap) + w / 2;
+        K.drawArrow(ctx, x2, y - 4, 710, 622, st.m2 ? PALETTE.swap : PALETTE.keep, 2.5, 9);
+      }
+    }
+    ctx.restore();
+  }
+
+  window.renderFrame = function (t) {
+    const state = getState(t);
+    K.drawBg(ctx, PALETTE);
+
+    K.drawHeader(ctx, {
+      lc: '4113',
+      title: 'Game of Divisible Sums',
+      tag: 'MINIMAX DP',
+      lang: 'PYTHON3',
+      accent: PALETTE.accent,
+    });
+
+    K.drawCaption(ctx, state.cap, state.step && state.step.m1 && state.line === 5 ? PALETTE.swap : state.showWin ? PALETTE.gold : PALETTE.accent, 1);
+
+    drawTiles(state.step, state.showWin, t);
+
+    // Decision cards
+    const st = state.step;
+    if (st) {
+      drawDecisionCard(96, 396, 382, 222, {
+        title: `TAKE 1  (nums[${st.i}])`,
+        active: !state.showWin && state.subP < 0.34,
+        disabled: false,
+        sumVal: st.s1,
+        isMod3: st.m1,
+        dpIdx: st.d1Idx,
+        dpVal: st.d1Val,
+        result: st.one,
+        isWinner: st.win === 'one',
+        showWin: state.showWin,
+      });
+
+      drawDecisionCard(518, 396, 382, 222, {
+        title: st.hasTwo ? `TAKE 2  (i=${st.i}, ${st.i + 1})` : 'TAKE 2  (N/A)',
+        active: st.hasTwo && !state.showWin && state.subP >= 0.34,
+        disabled: !st.hasTwo,
+        sumVal: st.s2,
+        isMod3: st.m2,
+        dpIdx: st.d2Idx,
+        dpVal: st.d2Val,
+        result: st.two,
+        isWinner: st.win === 'two',
+        showWin: state.showWin,
+      });
+    } else {
+      // Intro polarity legend card
+      K.roundRect(ctx, 96, 408, 804, 198, 22);
+      ctx.fillStyle = PALETTE.card;
+      ctx.fill();
+      ctx.strokeStyle = K.hexAlpha(PALETTE.accent, 0.45);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 22px "Adwaita Sans", "Inter", sans-serif';
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText('Turn-Polarity Rule at Every Index i', 498, 456);
+
+      K.drawPill(ctx, 292, 532, 360, 60, 's%3==0 → SWAP (−dp)', PALETTE.swap);
+      K.drawPill(ctx, 704, 532, 360, 60, 's%3!=0 → KEEP (+dp)', PALETTE.keep);
+    }
+
+    drawDpLedger(state.filledUpTo, state.step, state.showWin);
+
+    // Bottom rule ribbon
+    ctx.save();
+    K.roundRect(ctx, 96, 806, 804, 72, 18);
+    ctx.fillStyle = PALETTE.card;
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(196,181,253,0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = PALETTE.keep;
+    ctx.fillText('KEEP: s + dp[next]', 292, 842);
+    ctx.fillStyle = 'rgba(148,163,184,0.45)';
+    ctx.fillText('|', 498, 842);
+    ctx.fillStyle = PALETTE.swap;
+    ctx.fillText('SWAP (÷3): s − dp[next]', 704, 842);
+    ctx.restore();
+
+    K.drawCodePanel(ctx, 960, 250, 896, 540, CODE, state.line, PALETTE.accent, 'SOLUTION.PY  •  SUFFIX MINIMAX DP');
+
+    K.drawPill(ctx, 1408, 842, 620, 48, 'nums=[1,2,3,3,4]  →  dp[0] = 13', PALETTE.gold);
+
+    const outroAlpha = K.easeOut(K.seg(t, DURATION - 3.6, DURATION - 2.9));
+    K.drawOutroBadge(ctx, outroAlpha, {
+      title: 'Max Difference = 13',
+      subtitle: 'At i=0, take [1] (+12) beats [1,2] (swap: −2)',
+      time: 'O(n)',
+      space: 'O(n)',
+      accent: PALETTE.accent,
+    });
+
+    K.drawProgress(ctx, t, DURATION, PALETTE.accent);
+  };
+
+  window.__SCENE_READY = true;
+  window.renderFrame(window.PREVIEW_TIME);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3913 — Sort Vowels by Frequency</title>
+<style>html,body{margin:0;background:#100b0f;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#100b0f',
+  bg1: '#1d1317',
+  glow: 'rgba(245,158,11,0.11)',
+  grid: 'rgba(255,244,224,0.03)',
+};
+const ACCENT = '#f59e0b';
+const TEAL = '#2dd4bf';
+const ROSE = '#fb7185';
+const STONE = '#475569';
+const CREAM = '#fef3c7';
+
+window.SCENE_DURATION = 30;
+window.PREVIEW_TIME = 17.4;
+
+const CODE = [
+  "vowels = set('aeiou')",
+  "v = [ch for ch in s if ch in vowels]",
+  "freq = {}",
+  "for ch in v:",
+  "    freq[ch] = freq.get(ch, 0) + 1",
+  "order = []  # collected, unused in sort",
+  "for ch in v:",
+  "    if ch not in order: order.append(ch)",
+  "first = {}",
+  "for i, ch in enumerate(s):",
+  "    if ch in vowels and ch not in first:",
+  "        first[ch] = i",
+  "v.sort(key=lambda ch: (-freq[ch], first[ch]))",
+  "res, i = list(s), 0",
+  "for j in range(len(res)):",
+  "    if res[j] in vowels: res[j] = v[i]; i += 1",
+];
+
+// Concrete traced input matching solution.py identically
+const S = 'cuedaoea';
+const VOWELS = new Set(['a', 'e', 'i', 'o', 'u']);
+const CHARS = S.split('');
+const V_RAW = ['u', 'e', 'a', 'o', 'e', 'a'];
+const V_ORIG_IDX = [1, 2, 4, 5, 6, 7];
+const FREQ_FINAL = { u: 1, e: 2, a: 2, o: 1 };
+const FIRST_FINAL = { u: 1, e: 2, a: 4, o: 5 };
+const DISTINCT_ORDER = ['u', 'e', 'a', 'o'];
+const SORTED_V = ['e', 'e', 'a', 'a', 'u', 'o'];
+const RES_FINAL = ['c', 'e', 'e', 'd', 'a', 'a', 'u', 'o'];
+
+const V_COLOR = {
+  e: '#f59e0b',
+  a: '#2dd4bf',
+  u: '#fb7185',
+  o: '#a78bfa',
+};
+
+window.SCENE_BEATS = [
+  { t: 0.4, label: 'Scan string s', sfx: 'step' },
+  { t: 3.4, label: 'Extract vowels', sfx: 'tick' },
+  { t: 7.4, label: 'Count freq[]', sfx: 'step' },
+  { t: 11.4, label: 'Record first[]', sfx: 'tick' },
+  { t: 15.0, label: 'Tie-break sort', sfx: 'chime' },
+  { t: 19.4, label: 'Refill slots', sfx: 'step' },
+  { t: 25.0, label: 'Joined result', sfx: 'chime' },
+  { t: 26.4, label: 'Solved: ceedaauo', sfx: 'solved' },
+];
+
+function drawTile(x, y, w, h, ch, sub, opts = {}) {
+  const {
+    fill = 'rgba(255,255,255,0.06)',
+    stroke = 'rgba(255,255,255,0.16)',
+    textColor = '#f8fafc',
+    badge = '',
+    badgeColor = ACCENT,
+    glow = false,
+    alpha = 1,
+    locked = false,
+  } = opts;
+  ctx.save();
+  ctx.globalAlpha = K.clamp(alpha);
+  if (glow) {
+    ctx.shadowColor = stroke;
+    ctx.shadowBlur = 18;
+  }
+  K.roundRect(ctx, x, y, w, h, 14);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.lineWidth = glow ? 3 : 2;
+  ctx.strokeStyle = stroke;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = textColor;
+  ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(ch, x + w / 2, y + h / 2 - (sub ? 6 : 0));
+
+  if (sub !== undefined && sub !== '') {
+    ctx.fillStyle = 'rgba(226,232,240,0.65)';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(sub, x + w / 2, y + h - 15);
+  }
+  if (locked) {
+    // Crisp vector padlock icon at top-right (zero font crowding)
+    const lx = x + w - 18;
+    const ly = y + 15;
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(lx, ly - 3, 4.5, Math.PI, 0);
+    ctx.stroke();
+    K.roundRect(ctx, lx - 6.5, ly - 2, 13, 10, 2.5);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fill();
+  }
+  if (badge) {
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    const bw = Math.max(30, badge.length * 9 + 14);
+    K.roundRect(ctx, x + w / 2 - bw / 2, y - 24, bw, 22, 11);
+    ctx.fillStyle = K.hexAlpha(badgeColor, 0.22);
+    ctx.fill();
+    ctx.strokeStyle = badgeColor;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(badge, x + w / 2, y - 13);
+  }
+  ctx.restore();
+}
+
+function drawSectionLabel(text, x, y, color = '#cbd5e1') {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y);
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  t = K.clamp(t, 0, window.SCENE_DURATION);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 3913,
+    title: 'Sort Vowels by Frequency',
+    tag: 'Frequency Sort',
+    lang: 'Python3',
+    accent: ACCENT,
+  });
+
+  // Timeline phases
+  // 0.0 - 3.2: Intro string s, identify vowels vs locked consonants
+  // 3.2 - 7.0: Extract vowels v = [u, e, a, o, e, a]
+  // 7.0 - 11.2: Build freq equalizer bars
+  // 11.2 - 14.8: Record first[] indices (#1, #2, #4, #5)
+  // 14.8 - 19.2: Sort by (-freq[ch], first[ch]) -> tie-break spotlight
+  // 19.2 - 25.0: Refill vowel slots in res with parabolic arcs
+  // 25.0 - 26.4: Final joined string highlight
+  // 26.4 - 30.0: Outro badge
+
+  let caption = '';
+  let activeLine = -1;
+  let stateText = 's = "cuedaoea"';
+  let stateAccent = ACCENT;
+
+  if (t < 3.2) {
+    caption = 'Lock consonants (c, d) and mark lowercase vowels in s';
+    activeLine = t < 1.2 ? 0 : 1;
+    stateText = 'vowels = {a, e, i, o, u}   |   len(s) = 8';
+  } else if (t < 7.0) {
+    caption = 'Collect vowels into v = [u, e, a, o, e, a] in order';
+    activeLine = 1;
+    const shown = Math.min(6, Math.floor(K.seg(t, 3.2, 6.6) * 6.4));
+    stateText = `v = [${V_RAW.slice(0, shown).map(c => `'${c}'`).join(', ')}]`;
+  } else if (t < 11.2) {
+    caption = 'Count occurrences of each vowel into freq{}';
+    activeLine = t < 7.6 ? 2 : 4;
+    const shown = Math.min(6, Math.floor(K.seg(t, 7.2, 10.6) * 6.2));
+    const fc = {};
+    for (let k = 0; k < shown; k++) fc[V_RAW[k]] = (fc[V_RAW[k]] || 0) + 1;
+    stateText = `freq = { ${Object.entries(fc).map(([k, v]) => `${k}:${v}`).join(', ')} }`;
+  } else if (t < 14.8) {
+    caption = 'Store first index of each vowel for tie-breaking';
+    activeLine = t < 11.8 ? 8 : 11;
+    const shown = Math.min(4, Math.floor(K.seg(t, 11.3, 14.3) * 4.4));
+    const pairs = DISTINCT_ORDER.slice(0, shown).map(c => `${c}:${FIRST_FINAL[c]}`);
+    stateText = `first = { ${pairs.join(', ')} }`;
+    stateAccent = TEAL;
+  } else if (t < 19.2) {
+    caption = 'Sort by (-freq, first): e beats a (#2<#4), u beats o (#1<#5)';
+    activeLine = 12;
+    stateText = 'key = (-freq[ch], first[ch])  ->  [e,e,a,a,u,o]';
+    stateAccent = ACCENT;
+  } else if (t < 25.0) {
+    caption = 'Write sorted vowels back into vowel slots of res';
+    activeLine = t < 20.0 ? 13 : 15;
+    const filled = Math.min(6, Math.floor(K.seg(t, 19.8, 24.4) * 6.3));
+    let cur = ['c', '_', '_', 'd', '_', '_', '_', '_'];
+    for (let k = 0; k < filled; k++) cur[V_ORIG_IDX[k]] = SORTED_V[k];
+    stateText = `i = ${filled}/6   |   res = "${cur.join('')}"`;
+    stateAccent = TEAL;
+  } else {
+    caption = 'Result: "ceedaauo" — consonants stayed fixed!';
+    activeLine = 15;
+    stateText = 'return "ceedaauo"   |   6 vowels placed';
+    stateAccent = TEAL;
+  }
+
+  K.drawCaption(ctx, caption, stateAccent, t < 26.4 ? 1 : 0.25);
+
+  // Subtle stage frame (strictly inside x: 70..925, y: 215..920)
+  ctx.save();
+  K.roundRect(ctx, 74, 218, 846, 696, 22);
+  ctx.fillStyle = 'rgba(255,255,255,0.022)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // ---- ROW 1: Input String s (y: 236..350) ----
+  drawSectionLabel('INPUT STRING  s', 104, 236, '#fcd34d');
+  const tileW = 84;
+  const tileH = 74;
+  const tileGap = 14;
+  const rowX = 104;
+  const rowY = 276;
+
+  const scanP = K.seg(t, 0.3, 2.8);
+  const firstP = K.seg(t, 11.3, 14.3);
+  const freqStep = Math.floor(K.seg(t, 7.2, 10.6) * 6.2);
+
+  CHARS.forEach((ch, idx) => {
+    const isVowel = VOWELS.has(ch);
+    const tx = rowX + idx * (tileW + tileGap);
+    const scanned = idx / 7 <= scanP + 0.05;
+    const isFirstHit = isVowel && FIRST_FINAL[ch] === idx && firstP > 0;
+    const firstOrderIdx = DISTINCT_ORDER.indexOf(ch);
+    const showFirstBadge = isFirstHit && (firstOrderIdx / 4) < firstP;
+    const vPos = V_ORIG_IDX.indexOf(idx);
+    const activeFreqHit = t >= 7.2 && t < 11.0 && vPos === Math.min(5, freqStep);
+
+    let fill = 'rgba(255,255,255,0.05)';
+    let stroke = 'rgba(255,255,255,0.16)';
+    let textColor = '#f8fafc';
+    let glow = false;
+
+    if (scanned) {
+      if (isVowel) {
+        const col = V_COLOR[ch];
+        fill = K.hexAlpha(col, activeFreqHit ? 0.34 : 0.16);
+        stroke = col;
+        glow = activeFreqHit || (showFirstBadge && t < 14.8);
+      } else {
+        fill = 'rgba(71,85,105,0.28)';
+        stroke = STONE;
+        textColor = '#94a3b8';
+      }
+    }
+
+    drawTile(tx, rowY, tileW, tileH, ch, `i=${idx}`, {
+      fill,
+      stroke,
+      textColor,
+      locked: scanned && !isVowel,
+      badge: showFirstBadge ? `#${idx}` : '',
+      badgeColor: TEAL,
+      glow,
+    });
+  });
+
+  // ---- ROW 2: Frequency Equalizer + Tie-Break Arena (y: 374..618) ----
+  ctx.save();
+  K.roundRect(ctx, 104, 374, 786, 244, 18);
+  ctx.fillStyle = 'rgba(12,9,14,0.68)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  drawSectionLabel(
+    t < 14.8 ? 'FREQUENCY EQUALIZER  (freq[ch], first[ch])' : 'SORTED BY  (-freq[ch],  first[ch])',
+    128,
+    396,
+    t < 14.8 ? '#e2e8f0' : ACCENT
+  );
+
+  // Small honest note for unused order list in user's code
+  ctx.save();
+  ctx.fillStyle = 'rgba(148,163,184,0.65)';
+  ctx.font = '600 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('order=[u,e,a,o] (unused)', 868, 396);
+  ctx.restore();
+
+  // Compute live bar heights
+  const liveCounts = { u: 0, e: 0, a: 0, o: 0 };
+  if (t >= 7.2) {
+    const upto = Math.min(6, Math.floor(K.seg(t, 7.2, 10.6) * 6.2) + (t >= 10.6 ? 0 : 0));
+    for (let k = 0; k < upto; k++) liveCounts[V_RAW[k]]++;
+    if (t >= 10.6) {
+      Object.assign(liveCounts, FREQ_FINAL);
+    }
+  }
+
+  // Order smoothly interpolates from discovery order [u, e, a, o] -> sorted order [e, a, u, o]
+  const sortP = K.easeInOut(K.seg(t, 14.9, 17.0));
+  const sortedDistinct = ['e', 'a', 'u', 'o'];
+  const barW = 110;
+  const barGap = 54;
+  const eqBaseX = 186;
+  const eqBaseY = 576;
+  const maxBarH = 98;
+
+  DISTINCT_ORDER.forEach((ch, rawSlot) => {
+    const sortedSlot = sortedDistinct.indexOf(ch);
+    const slot = K.lerp(rawSlot, sortedSlot, sortP);
+    const bx = eqBaseX + slot * (barW + barGap);
+    const col = V_COLOR[ch];
+    const cnt = liveCounts[ch];
+    const bh = cnt * (maxBarH / 2);
+
+    // Track
+    ctx.save();
+    K.roundRect(ctx, bx, eqBaseY - maxBarH - 8, barW, maxBarH + 8, 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Fill bar
+    if (bh > 2) {
+      K.roundRect(ctx, bx + 4, eqBaseY - bh - 4, barW - 8, bh, 9);
+      ctx.fillStyle = K.hexAlpha(col, 0.28 + 0.14 * sortP);
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    // Vowel label + count
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 28px "Adwaita Mono", monospace';
+    ctx.fillText(ch, bx + barW / 2, eqBaseY - 28);
+
+    ctx.fillStyle = col;
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    ctx.fillText(`freq=${cnt}`, bx + barW / 2, eqBaseY + 22);
+
+    // First-index badge once recorded
+    const fIdx = DISTINCT_ORDER.indexOf(ch);
+    const showF = t >= 11.3 + fIdx * 0.65;
+    if (showF) {
+      const fAlpha = K.easeOut(K.seg(t, 11.3 + fIdx * 0.65, 11.7 + fIdx * 0.65));
+      ctx.globalAlpha = fAlpha;
+      K.roundRect(ctx, bx + 12, eqBaseY - maxBarH - 34, barW - 24, 24, 12);
+      ctx.fillStyle = K.hexAlpha(TEAL, 0.20);
+      ctx.fill();
+      ctx.strokeStyle = TEAL;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 15px "Adwaita Mono", monospace';
+      ctx.fillText(`first:${FIRST_FINAL[ch]}`, bx + barW / 2, eqBaseY - maxBarH - 22);
+    }
+    ctx.restore();
+  });
+
+  // Tie-break callout brackets during sort window
+  if (t >= 16.4 && t < 19.8) {
+    const ba = Math.min(K.easeOut(K.seg(t, 16.4, 17.0)), 1 - K.seg(t, 19.2, 19.8));
+    ctx.save();
+    ctx.globalAlpha = ba;
+    // Left tie bracket: e vs a (freq=2)
+    const x1 = eqBaseX + barW / 2;
+    const x2 = eqBaseX + (barW + barGap) + barW / 2;
+    ctx.strokeStyle = TEAL;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x1, 439);
+    ctx.lineTo(x1, 431);
+    ctx.lineTo(x2, 431);
+    ctx.lineTo(x2, 439);
+    ctx.stroke();
+    ctx.fillStyle = CREAM;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('tie 2: #2 < #4', (x1 + x2) / 2, 420);
+
+    // Right tie bracket: u vs o (freq=1)
+    const x3 = eqBaseX + 2 * (barW + barGap) + barW / 2;
+    const x4 = eqBaseX + 3 * (barW + barGap) + barW / 2;
+    ctx.strokeStyle = ROSE;
+    ctx.beginPath();
+    ctx.moveTo(x3, 439);
+    ctx.lineTo(x3, 431);
+    ctx.lineTo(x4, 431);
+    ctx.lineTo(x4, 439);
+    ctx.stroke();
+    ctx.fillText('tie 1: #1 < #5', (x3 + x4) / 2, 420);
+    ctx.restore();
+  }
+
+  // ---- ROW 3: Queue v (extracted / sorted) (y: 642..724) ----
+  drawSectionLabel(t < 15.6 ? 'VOWEL LIST  v' : 'SORTED  v  (READ BY i)', 104, 642, t < 15.6 ? '#cbd5e1' : TEAL);
+  const vTileW = 78;
+  const vTileH = 62;
+  const vGap = 24;
+  const vStartX = 166;
+  const vY = 662;
+
+  if (t >= 3.2) {
+    for (let k = 0; k < 6; k++) {
+      const appear = K.easeOut(K.seg(t, 3.3 + k * 0.45, 3.8 + k * 0.45));
+      const chRaw = V_RAW[k];
+      const chSort = SORTED_V[k];
+      const swapP = K.easeInOut(K.seg(t, 15.8 + k * 0.16, 16.9 + k * 0.16));
+      const chShow = swapP < 0.5 ? chRaw : chSort;
+      const col = V_COLOR[chShow];
+      const tx = vStartX + k * (vTileW + vGap);
+      const consumed = t >= 19.8 && K.seg(t, 19.8 + k * 0.72, 20.5 + k * 0.72) > 0.35;
+
+      // Extraction drop animation from input row to v row
+      let drawY = vY;
+      if (t < 7.0 && appear < 1) {
+        drawY = K.lerp(rowY + 20, vY, appear);
+      }
+
+      drawTile(tx, drawY, vTileW, vTileH, chShow, `v[${k}]`, {
+        fill: K.hexAlpha(col, consumed ? 0.06 : 0.22),
+        stroke: consumed ? 'rgba(148,163,184,0.35)' : col,
+        textColor: consumed ? 'rgba(226,232,240,0.4)' : '#f8fafc',
+        alpha: appear,
+        glow: t >= 19.8 && Math.abs(t - (20.1 + k * 0.72)) < 0.36,
+      });
+
+      // Small arrow pointer i under next unconsumed element
+      if (t >= 19.3 && t < 24.8) {
+        const curI = Math.min(5, Math.floor(K.seg(t, 19.8, 24.4) * 6));
+        if (k === curI) {
+          ctx.save();
+          ctx.fillStyle = TEAL;
+          ctx.font = '700 15px "Adwaita Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('▲ i', tx + vTileW / 2, vY + vTileH + 14);
+          ctx.restore();
+        }
+      }
+    }
+  } else {
+    ctx.save();
+    ctx.fillStyle = 'rgba(148,163,184,0.45)';
+    ctx.font = '600 18px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('[  waiting to extract vowels  ]', 497, vY + 32);
+    ctx.restore();
+  }
+
+  // ---- ROW 4: Output Loom res (y: 790..864) ----
+  drawSectionLabel('OUTPUT ARRAY  res = list(s)', 104, 766, TEAL);
+  const resY = 790;
+  CHARS.forEach((origCh, j) => {
+    const isVowel = VOWELS.has(origCh);
+    const tx = rowX + j * (tileW + tileGap);
+    const vSlot = V_ORIG_IDX.indexOf(j);
+
+    let showCh = origCh;
+    let fill = 'rgba(71,85,105,0.25)';
+    let stroke = STONE;
+    let textColor = '#cbd5e1';
+    let glow = false;
+
+    if (isVowel) {
+      if (t < 19.3) {
+        showCh = origCh;
+        fill = 'rgba(255,255,255,0.03)';
+        stroke = 'rgba(255,255,255,0.14)';
+        textColor = 'rgba(203,213,225,0.45)';
+      } else {
+        const flyP = K.easeInOut(K.seg(t, 19.8 + vSlot * 0.72, 20.45 + vSlot * 0.72));
+        if (flyP >= 1) {
+          showCh = RES_FINAL[j];
+          const col = V_COLOR[showCh];
+          fill = K.hexAlpha(col, 0.24);
+          stroke = col;
+          textColor = '#f8fafc';
+          glow = t >= 25.0;
+        } else {
+          showCh = '·';
+          fill = 'rgba(255,255,255,0.03)';
+          stroke = K.hexAlpha(TEAL, 0.45);
+          textColor = 'rgba(148,163,184,0.5)';
+        }
+      }
+    }
+
+    drawTile(tx, resY, tileW, tileH, showCh, `j=${j}`, {
+      fill,
+      stroke,
+      textColor,
+      locked: !isVowel,
+      glow,
+    });
+  });
+
+  // Parabolic flying vowel arcs during refill
+  if (t >= 19.8 && t < 25.0) {
+    for (let k = 0; k < 6; k++) {
+      const flyP = K.easeInOut(K.seg(t, 19.8 + k * 0.72, 20.45 + k * 0.72));
+      if (flyP > 0 && flyP < 1) {
+        const ch = SORTED_V[k];
+        const col = V_COLOR[ch];
+        const sx = vStartX + k * (vTileW + vGap) + vTileW / 2;
+        const sy = vY + vTileH / 2;
+        const ex = rowX + V_ORIG_IDX[k] * (tileW + tileGap) + tileW / 2;
+        const ey = resY + tileH / 2;
+        const cx = K.lerp(sx, ex, flyP);
+        const cy = K.lerp(sy, ey, flyP) - Math.sin(flyP * Math.PI) * 58;
+
+        ctx.save();
+        ctx.strokeStyle = K.hexAlpha(col, 0.55);
+        ctx.lineWidth = 3;
+        ctx.setLineDash([7, 7]);
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo((sx + ex) / 2, Math.min(sy, ey) - 64, ex, ey);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 22;
+        ctx.fillStyle = '#0f0c12';
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 28px "Adwaita Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ch, cx, cy + 1);
+        ctx.restore();
+      }
+    }
+  }
+
+  // Final result pill highlight on stage
+  if (t >= 25.0 && t < 26.4) {
+    const pa = K.easeOut(K.seg(t, 25.0, 25.5));
+    ctx.save();
+    ctx.globalAlpha = pa;
+    K.drawPill(ctx, 497, 894, 360, 40, 'RETURN "ceedaauo"', TEAL);
+    ctx.restore();
+  }
+
+  // ---- RIGHT: Code Panel (x:960, y:250, w:896, h:546) ----
+  K.drawCodePanel(ctx, 960, 250, 896, 546, CODE, activeLine, ACCENT, 'YOUR SOLUTION  •  solution.py');
+
+  // Compact Live State Watch Box (x:960..1856, y:812..880)
+  ctx.save();
+  K.roundRect(ctx, 960, 812, 896, 68, 16);
+  ctx.fillStyle = 'rgba(16,11,15,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(stateAccent, 0.55);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = stateAccent;
+  ctx.font = '700 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('STATE', 984, 846);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '600 19px "Adwaita Mono", monospace';
+  ctx.fillText(stateText, 1060, 846);
+  ctx.restore();
+
+  // Outro overlay (last 3.6s)
+  const outroA = K.easeOut(K.seg(t, 26.4, 27.1));
+  K.drawOutroBadge(ctx, outroA, {
+    title: '"cuedaoea"  →  "ceedaauo"',
+    subtitle: 'Sort vowels by (-freq, first index); consonants stay fixed',
+    time: 'O(n log n)',
+    space: 'O(n)',
+    accent: ACCENT,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ACCENT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

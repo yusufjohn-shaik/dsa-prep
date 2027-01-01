@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3951 — Minimum Energy to Maintain Brightness</title>
+<style>html,body{margin:0;background:#0a0f1a;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#0a0f1a',
+  bg1: '#141d30',
+  glow: 'rgba(250,204,21,0.10)',
+  grid: 'rgba(254,249,195,0.03)',
+};
+const ACCENT = '#facc15';
+const CYAN = '#38bdf8';
+const GREEN = '#4ade80';
+const ORANGE = '#f97316';
+const SLATE = '#475569';
+
+window.SCENE_DURATION = 32;
+window.PREVIEW_TIME = 18.0;
+
+const CODE = [
+  'intervals.sort()',
+  'total = 0',
+  'l, r = intervals[0]',
+  'for nl, nr in intervals[1:]:',
+  '    if nl <= r + 1:',
+  '        r = max(r, nr)',
+  '    else:',
+  '        total += r - l + 1',
+  '        l, r = nl, nr',
+  'total += r - l + 1',
+  'bulbs = (brightness + 2) // 3',
+  'return bulbs * total',
+];
+
+// Verified input: n = 12, brightness = 7, intervals = [[6,7], [1,4], [2,3], [5,5], [10,11]]
+// Sorted: [[1,4], [2,3], [5,5], [6,7], [10,11]] -> merged [1,7] (7) + [10,11] (2) -> total = 9
+// bulbs = (7 + 2) // 3 = 3 -> energy = 3 * 9 = 27
+const RAW_IV = [
+  { l: 6, r: 7, col: '#fb923c' },
+  { l: 1, r: 4, col: '#38bdf8' },
+  { l: 2, r: 3, col: '#a78bfa' },
+  { l: 5, r: 5, col: '#34d399' },
+  { l: 10, r: 11, col: '#f472b6' },
+];
+const SORTED_IV = [
+  { l: 1, r: 4, col: '#38bdf8', rawIdx: 1 },
+  { l: 2, r: 3, col: '#a78bfa', rawIdx: 2 },
+  { l: 5, r: 5, col: '#34d399', rawIdx: 3 },
+  { l: 6, r: 7, col: '#fb923c', rawIdx: 0 },
+  { l: 10, r: 11, col: '#f472b6', rawIdx: 4 },
+];
+const BRIGHTNESS = 7;
+
+window.SCENE_BEATS = [
+  { t: 0.5, label: 'Unsorted intervals', sfx: 'step' },
+  { t: 2.2, label: 'intervals.sort()', sfx: 'tick' },
+  { t: 5.4, label: 'Init [l=1, r=4]', sfx: 'step' },
+  { t: 8.4, label: 'Nested [2,3]', sfx: 'tick' },
+  { t: 11.8, label: 'Touch +1: [5,5]', sfx: 'chime' },
+  { t: 15.2, label: 'Touch +1: [6,7]', sfx: 'chime' },
+  { t: 19.0, label: 'Gap! Flush +7', sfx: 'step' },
+  { t: 24.0, label: '3 bulbs × 9 = 27', sfx: 'chime' },
+  { t: 28.4, label: 'Solved: 27', sfx: 'solved' },
+];
+
+window.renderFrame = function (t) {
+  t = K.clamp(t, 0, window.SCENE_DURATION);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 3951,
+    title: 'Minimum Energy to Maintain Brightness',
+    tag: 'Merge + Math',
+    lang: 'Python3',
+    accent: ACCENT,
+  });
+
+  // Compute live merge state faithfully following solution.py
+  let activeSpan = null; // [l, r]
+  const flushedSpans = [];
+  let total = 0;
+  let activeIvIdx = -1;
+  let bridgeNote = '';
+  let bulbsShown = false;
+  let multP = 0;
+
+  if (t >= 4.8) {
+    activeIvIdx = 0;
+    activeSpan = [1, 4];
+  }
+  if (t >= 7.8) {
+    activeIvIdx = 1; // [2, 3]: 2 <= 5 -> max(4,3) = 4
+    activeSpan = [1, 4];
+    bridgeNote = '2 ≤ 4+1 → r = max(4, 3) = 4 (nested)';
+  }
+  if (t >= 11.2) {
+    activeIvIdx = 2; // [5, 5]: 5 <= 5 -> adjacent! [1, 5]
+    activeSpan = [1, 5];
+    bridgeNote = '5 ≤ 4+1 → adjacent touch! r = 5';
+  }
+  if (t >= 14.6) {
+    activeIvIdx = 3; // [6, 7]: 6 <= 6 -> adjacent! [1, 7]
+    activeSpan = [1, 7];
+    bridgeNote = '6 ≤ 5+1 → adjacent touch! r = 7';
+  }
+  if (t >= 18.2) {
+    activeIvIdx = 4; // [10, 11]: 10 > 8 -> gap! flush 7, new [10, 11]
+    flushedSpans.push({ l: 1, r: 7, len: 7 });
+    total = 7;
+    activeSpan = [10, 11];
+    bridgeNote = '10 > 7+1 → gap! flush 7, start [10, 11]';
+  }
+  if (t >= 21.6) {
+    flushedSpans.push({ l: 10, r: 11, len: 2 });
+    total = 9;
+    activeSpan = null;
+    activeIvIdx = -1;
+    bridgeNote = 'final flush: total += 11-10+1 = 2 → 9';
+  }
+  if (t >= 23.6) {
+    bulbsShown = true;
+    multP = K.easeOut(K.seg(t, 24.4, 27.2));
+  }
+
+  let caption = '';
+  let activeLine = -1;
+  let stateText = 'n=12, brightness=7  |  5 intervals';
+  let stateAccent = ACCENT;
+
+  if (t < 2.0) {
+    caption = 'Raw intervals arrive unsorted — sort by start first';
+    activeLine = 0;
+    stateText = '[[6,7], [1,4], [2,3], [5,5], [10,11]]';
+    stateAccent = CYAN;
+  } else if (t < 4.8) {
+    caption = 'intervals.sort() aligns them left-to-right on the timeline';
+    activeLine = 0;
+    stateText = 'sorted: [[1,4], [2,3], [5,5], [6,7], [10,11]]';
+    stateAccent = CYAN;
+  } else if (t < 7.8) {
+    caption = 'Initialize active span [l, r] = [1, 4], total = 0';
+    activeLine = 2;
+    stateText = 'l = 1, r = 4   |   total = 0';
+  } else if (t < 11.2) {
+    caption = '[2, 3]: 2 <= 4+1, contained inside -> r = max(4, 3) = 4';
+    activeLine = 5;
+    stateText = 'l = 1, r = 4   |   total = 0   (nested)';
+    stateAccent = '#a78bfa';
+  } else if (t < 14.6) {
+    caption = '[5, 5]: 5 <= 4+1! Touching intervals merge into [1, 5]';
+    activeLine = 5;
+    stateText = 'l = 1, r = 5   |   total = 0   (+1 bridge)';
+    stateAccent = GREEN;
+  } else if (t < 18.2) {
+    caption = '[6, 7]: 6 <= 5+1! Adjacent touch extends span to [1, 7]';
+    activeLine = 5;
+    stateText = 'l = 1, r = 7   |   total = 0   (+1 bridge)';
+    stateAccent = ORANGE;
+  } else if (t < 21.6) {
+    caption = '[10, 11]: gap (10 > 8) -> flush 7-1+1 = 7, reset [10, 11]';
+    activeLine = t < 19.6 ? 7 : 8;
+    stateText = 'total = 7   |   new [l=10, r=11]';
+    stateAccent = '#f472b6';
+  } else if (t < 23.6) {
+    caption = 'After loop: flush final span [10, 11] (+2) -> total = 9';
+    activeLine = 9;
+    stateText = 'total = 7 + 2 = 9 active units';
+    stateAccent = GREEN;
+  } else if (t < 28.4) {
+    caption = 'bulbs = (7+2)//3 = 3   →   energy = 3 × 9 = 27';
+    activeLine = t < 25.0 ? 10 : 11;
+    stateText = `bulbs = 3   |   total = 9   |   return 27`;
+    stateAccent = ACCENT;
+  } else {
+    caption = 'Minimum energy = 27 across 9 lit units × 3 bulbs';
+    activeLine = 11;
+    stateText = 'return 27';
+    stateAccent = ACCENT;
+  }
+
+  K.drawCaption(ctx, caption, stateAccent, t < 28.4 ? 1 : 0.25);
+
+  // Stage container (strictly inside x: 70..925, y: 215..920)
+  ctx.save();
+  K.roundRect(ctx, 74, 218, 846, 696, 22);
+  ctx.fillStyle = 'rgba(255,255,255,0.022)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // ---- TOP: Unsorted -> Sorted Interval Pills (y: 238..330) ----
+  ctx.save();
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(t < 2.2 ? 'INPUT  intervals (unsorted)' : 'SORTED  intervals.sort()', 104, 248);
+
+  const sortP = K.easeInOut(K.seg(t, 2.0, 3.8));
+  const pillW = 140;
+  const pillGap = 22;
+  const px0 = 104;
+  const py0 = 270;
+
+  SORTED_IV.forEach((iv, sortedPos) => {
+    const pos = K.lerp(iv.rawIdx, sortedPos, sortP);
+    const x = px0 + pos * (pillW + pillGap);
+    const isAct = activeIvIdx === sortedPos;
+    const isDone = (activeIvIdx > sortedPos) || t >= 21.6;
+
+    if (isAct) {
+      ctx.shadowColor = iv.col;
+      ctx.shadowBlur = 16;
+    }
+    K.roundRect(ctx, x, py0, pillW, 50, 12);
+    ctx.fillStyle = isAct ? K.hexAlpha(iv.col, 0.28) : K.hexAlpha(iv.col, isDone ? 0.08 : 0.14);
+    ctx.fill();
+    ctx.strokeStyle = isAct ? iv.col : K.hexAlpha(iv.col, isDone ? 0.45 : 0.75);
+    ctx.lineWidth = isAct ? 3 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isDone && !isAct ? 'rgba(226,232,240,0.55)' : '#f8fafc';
+    ctx.font = '700 22px "Adwaita Mono", monospace';
+    ctx.fillText(`[${iv.l}, ${iv.r}]`, x + pillW / 2, py0 + 26);
+  });
+  ctx.restore();
+
+  // ---- MIDDLE: Timeline Ruler 1..12 + Expanding Merge Bracket (y: 344..600) ----
+  ctx.save();
+  K.roundRect(ctx, 102, 344, 790, 260, 18);
+  ctx.fillStyle = 'rgba(8,13,24,0.80)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('STAGE TIMELINE  1 .. 12   (merge if nl ≤ r + 1)', 126, 372);
+
+  // Ruler grid 1..12
+  const unitW = 61;
+  const rx0 = 132;
+  const baseY = 534;
+
+  // Draw individual interval bars stacked nicely above ruler
+  SORTED_IV.forEach((iv, idx) => {
+    const shown = t >= 3.4;
+    if (!shown) return;
+    const bx = rx0 + (iv.l - 1) * unitW + 2;
+    const bw = (iv.r - iv.l + 1) * unitW - 4;
+    const by = 402 + (idx % 3) * 32;
+    const isAct = idx === activeIvIdx;
+
+    K.roundRect(ctx, bx, by, bw, 25, 6);
+    ctx.fillStyle = K.hexAlpha(iv.col, isAct ? 0.55 : 0.24);
+    ctx.fill();
+    ctx.strokeStyle = iv.col;
+    ctx.lineWidth = isAct ? 2.5 : 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${iv.l}..${iv.r}`, bx + bw / 2, by + 13);
+  });
+
+  // Adjacent +1 bridge flash markers between 4-5 and 5-6
+  if (t >= 11.2 && t < 18.4) {
+    const drawBridge = (uLeft, col) => {
+      const bx = rx0 + uLeft * unitW;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(bx - 6, 514);
+      ctx.lineTo(bx + 6, 514);
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.font = '700 15px "Adwaita Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('+1', bx, 500);
+    };
+    drawBridge(4, GREEN);
+    if (t >= 14.6) drawBridge(5, ORANGE);
+  }
+
+  // Flushed final merged bars on ruler
+  flushedSpans.forEach(sp => {
+    const bx = rx0 + (sp.l - 1) * unitW + 2;
+    const bw = sp.len * unitW - 4;
+    K.roundRect(ctx, bx, baseY - 22, bw, 32, 8);
+    ctx.fillStyle = K.hexAlpha(GREEN, 0.28);
+    ctx.fill();
+    ctx.strokeStyle = GREEN;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 16px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`+${sp.len}`, bx + bw / 2, baseY - 6);
+  });
+
+  // Active expanding golden [l, r] bracket
+  if (activeSpan) {
+    const [al, ar] = activeSpan;
+    const bx = rx0 + (al - 1) * unitW + 2;
+    const bw = (ar - al + 1) * unitW - 4;
+    ctx.shadowColor = ACCENT;
+    ctx.shadowBlur = 16;
+    K.roundRect(ctx, bx, baseY - 24, bw, 36, 8);
+    ctx.fillStyle = K.hexAlpha(ACCENT, 0.26);
+    ctx.fill();
+    ctx.strokeStyle = ACCENT;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#fef9c3';
+    ctx.font = '700 16px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`[${al}, ${ar}]`, bx + bw / 2, baseY - 6);
+  }
+
+  // Ticks 1..12
+  for (let u = 1; u <= 12; u++) {
+    const tx = rx0 + (u - 1) * unitW;
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(tx, 396);
+    ctx.lineTo(tx, baseY + 14);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(203,213,225,0.75)';
+    ctx.font = '600 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(u), tx + unitW / 2, baseY + 30);
+  }
+  // Right edge tick line
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.beginPath();
+  ctx.moveTo(rx0 + 12 * unitW, 396);
+  ctx.lineTo(rx0 + 12 * unitW, baseY + 14);
+  ctx.stroke();
+
+  // Merge decision note bar at bottom of timeline card
+  ctx.textAlign = 'center';
+  ctx.fillStyle = bridgeNote ? '#fef08a' : 'rgba(148,163,184,0.55)';
+  ctx.font = '700 17px "Adwaita Mono", monospace';
+  ctx.fillText(bridgeNote || `total = ${total}   (ready to merge)`, 497, 586);
+  ctx.restore();
+
+  // ---- BOTTOM: Brightness -> Bulbs Packing & 3 x 9 Energy Array (y: 626..892) ----
+  // Left sub-card: Ceiling division packing
+  ctx.save();
+  K.roundRect(ctx, 102, 628, 304, 260, 18);
+  ctx.fillStyle = 'rgba(8,13,24,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = bulbsShown ? K.hexAlpha(ACCENT, 0.55) : 'rgba(255,255,255,0.09)';
+  ctx.lineWidth = bulbsShown ? 2.5 : 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.fillText('BULBS = (b + 2) // 3', 254, 658);
+
+  // Show 3 bulbs packing brightness = 7 as [3] [3] [1]
+  const caps = [3, 3, 1];
+  for (let b = 0; b < 3; b++) {
+    const by = 690 + b * 54;
+    const filled = caps[b];
+    ctx.fillStyle = bulbsShown ? '#fef08a' : 'rgba(148,163,184,0.55)';
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`B${b + 1}`, 128, by + 20);
+
+    for (let w = 0; w < 3; w++) {
+      const wx = 166 + w * 64;
+      const isLit = w < filled;
+      K.roundRect(ctx, wx, by, 54, 38, 8);
+      ctx.fillStyle = isLit
+        ? (bulbsShown ? K.hexAlpha(ACCENT, 0.36) : 'rgba(250,204,21,0.12)')
+        : 'rgba(255,255,255,0.03)';
+      ctx.fill();
+      ctx.strokeStyle = isLit ? ACCENT : 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = isLit ? 2 : 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = isLit ? '#f8fafc' : 'rgba(148,163,184,0.3)';
+      ctx.font = '700 15px "Adwaita Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(isLit ? '1' : '0', wx + 27, by + 20);
+    }
+  }
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = bulbsShown ? ACCENT : '#94a3b8';
+  ctx.font = '700 19px "Adwaita Mono", monospace';
+  ctx.fillText(`(7 + 2) // 3 = 3 bulbs`, 254, 864);
+  ctx.restore();
+
+  // Right sub-card: 3 x 9 Energy Grid = 27
+  ctx.save();
+  K.roundRect(ctx, 426, 628, 466, 260, 18);
+  ctx.fillStyle = 'rgba(8,13,24,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = multP > 0.9 ? K.hexAlpha(GREEN, 0.65) : 'rgba(255,255,255,0.09)';
+  ctx.lineWidth = multP > 0.9 ? 2.5 : 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.fillText('TOTAL ENERGY = BULBS × TOTAL', 659, 658);
+
+  const gx0 = 468;
+  const gy0 = 690;
+  const cellW = 36;
+  const cellH = 38;
+  const gGap = 7;
+  const litCells = Math.round(multP * 27);
+
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 9; col++) {
+      const idx = col * 3 + row;
+      const cxCell = gx0 + col * (cellW + gGap);
+      const cyCell = gy0 + row * (cellH + 16);
+      const unitActive = col < total;
+      const energized = idx < litCells;
+
+      K.roundRect(ctx, cxCell, cyCell, cellW, cellH, 7);
+      if (energized) {
+        ctx.fillStyle = K.hexAlpha(ACCENT, 0.42);
+        ctx.strokeStyle = ACCENT;
+      } else if (unitActive) {
+        ctx.fillStyle = K.hexAlpha(GREEN, 0.16);
+        ctx.strokeStyle = K.hexAlpha(GREEN, 0.55);
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.03)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      }
+      ctx.lineWidth = 1.5;
+      ctx.fill();
+      ctx.stroke();
+
+      if (energized) {
+        // Crisp vector lightning-diamond core (font-independent)
+        const dcx = cxCell + cellW / 2;
+        const dcy = cyCell + cellH / 2;
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath();
+        ctx.moveTo(dcx, dcy - 8);
+        ctx.lineTo(dcx + 7, dcy);
+        ctx.lineTo(dcx, dcy + 8);
+        ctx.lineTo(dcx - 7, dcy);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
+  // Gap indicator divider between col 7 and 8
+  ctx.fillStyle = 'rgba(148,163,184,0.75)';
+  ctx.font = '600 15px "Adwaita Mono", monospace';
+  ctx.fillText('7 units [1..7]  +  2 units [10..11] = 9', 659, 838);
+
+  const eText = multP > 0 ? `3 × 9 = ${litCells}` : `total = ${total} / 9`;
+  ctx.fillStyle = multP > 0.9 ? GREEN : ACCENT;
+  ctx.font = '700 22px "Adwaita Mono", monospace';
+  ctx.fillText(eText, 659, 868);
+  ctx.restore();
+
+  // ---- RIGHT: Code Panel (x:960, y:250, w:896, h:508) ----
+  K.drawCodePanel(ctx, 960, 250, 896, 508, CODE, activeLine, ACCENT, 'YOUR SOLUTION  •  solution.py');
+
+  // Compact Live State Watch Box
+  ctx.save();
+  K.roundRect(ctx, 960, 778, 896, 76, 16);
+  ctx.fillStyle = 'rgba(10,15,26,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(stateAccent, 0.55);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = stateAccent;
+  ctx.font = '700 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('STATE', 984, 816);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '600 20px "Adwaita Mono", monospace';
+  ctx.fillText(stateText, 1060, 816);
+  ctx.restore();
+
+  // Outro overlay (last 3.6s)
+  const outroA = K.easeOut(K.seg(t, 28.4, 29.1));
+  K.drawOutroBadge(ctx, outroA, {
+    title: '3 bulbs × 9 units  →  27',
+    subtitle: 'm = len(intervals); merge if nl ≤ r+1, ceil(b/3) bulbs',
+    time: 'O(m log m)',
+    space: 'O(m)',
+    accent: ACCENT,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ACCENT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3941 — Password Strength</title>
+<style>html,body{margin:0;background:#0c0817;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#0c0817',
+  bg1: '#1a1030',
+  glow: 'rgba(167,139,250,0.12)',
+  grid: 'rgba(237,233,254,0.03)',
+};
+const ACCENT = '#a78bfa';
+const C_LOW = '#38bdf8';
+const C_UP = '#818cf8';
+const C_DIG = '#fbbf24';
+const C_SPEC = '#f43f5e';
+const C_NONE = '#64748b';
+const C_MINT = '#34d399';
+
+window.SCENE_DURATION = 26;
+window.PREVIEW_TIME = 15.8;
+
+const CODE = [
+  'count = 0',
+  'dc = set(password)',
+  'for ch in dc:',
+  '    if ch.isalpha():',
+  '        if ch.islower():',
+  '            count += 1',
+  '        else:',
+  '            count += 2',
+  '    elif ch.isdigit():',
+  '        count += 3',
+  "    elif ch in '!#@$':",
+  '        count += 5',
+  'return count',
+];
+
+// Verified example: password = "aB5!a5?" -> distinct {a, B, 5, !, ?} -> 1+2+3+5+0 = 11
+const INPUT = [
+  { ch: 'a', dup: false, cat: 'low', pts: 1, col: C_LOW, chute: 0 },
+  { ch: 'B', dup: false, cat: 'up', pts: 2, col: C_UP, chute: 1 },
+  { ch: '5', dup: false, cat: 'dig', pts: 3, col: C_DIG, chute: 2 },
+  { ch: '!', dup: false, cat: 'spec', pts: 5, col: C_SPEC, chute: 3 },
+  { ch: 'a', dup: true, cat: 'low', pts: 0, col: C_SPEC, chute: -1 },
+  { ch: '5', dup: true, cat: 'dig', pts: 0, col: C_SPEC, chute: -1 },
+  { ch: '?', dup: false, cat: 'none', pts: 0, col: C_NONE, chute: 4 },
+];
+
+const UNIQUE = INPUT.filter(x => !x.dup); // a, B, 5, !, ?
+
+const CHUTES = [
+  { title: 'a–z', rule: 'islower()', pts: '+1', col: C_LOW },
+  { title: 'A–Z', rule: 'isupper()', pts: '+2', col: C_UP },
+  { title: '0–9', rule: 'isdigit()', pts: '+3', col: C_DIG },
+  { title: '!#@$', rule: "in '!#@$'", pts: '+5', col: C_SPEC },
+  { title: 'other', rule: 'else', pts: '+0', col: C_NONE },
+];
+
+window.SCENE_BEATS = [
+  { t: 0.4, label: 'Input password', sfx: 'step' },
+  { t: 2.2, label: 'Build set(pw)', sfx: 'tick' },
+  { t: 5.6, label: "Drop dup 'a'", sfx: 'error' },
+  { t: 6.7, label: "Drop dup '5'", sfx: 'error' },
+  { t: 9.8, label: "Score 'a' +1", sfx: 'step' },
+  { t: 13.8, label: "Score '!' +5", sfx: 'chime' },
+  { t: 19.6, label: 'Total count = 11', sfx: 'chime' },
+  { t: 22.4, label: 'Solved: 11', sfx: 'solved' },
+];
+
+window.renderFrame = function (t) {
+  t = K.clamp(t, 0, window.SCENE_DURATION);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 3941,
+    title: 'Password Strength',
+    tag: 'Set + Rules',
+    lang: 'Python3',
+    accent: ACCENT,
+  });
+
+  // Scoring phase timeline: 9.2 -> 19.2 (5 unique tokens, 2.0s each)
+  const SCORE_START = 9.2;
+  const SCORE_STEP = 2.0;
+  let scoreIdx = -1;
+  let scoreP = 0;
+  let count = 0;
+  const terms = [];
+
+  if (t >= SCORE_START) {
+    const raw = (t - SCORE_START) / SCORE_STEP;
+    scoreIdx = Math.min(UNIQUE.length - 1, Math.floor(raw));
+    scoreP = K.clamp(raw - scoreIdx);
+    for (let k = 0; k < UNIQUE.length; k++) {
+      if (k < scoreIdx || (k === scoreIdx && scoreP >= 0.72) || t >= SCORE_START + UNIQUE.length * SCORE_STEP) {
+        count += UNIQUE[k].pts;
+        terms.push(`${UNIQUE[k].ch}(+${UNIQUE[k].pts})`);
+      }
+    }
+  }
+
+  let caption = '';
+  let activeLine = -1;
+  let stateText = 'password = "aB5!a5?"   |   count = 0';
+  let stateAccent = ACCENT;
+
+  if (t < 1.8) {
+    caption = 'Start with password = "aB5!a5?" (7 chars, has repeats)';
+    activeLine = 0;
+    stateText = 'count = 0   |   len = 7';
+  } else if (t < SCORE_START) {
+    const dupHit = t >= 5.5 && t < 7.6;
+    caption = dupHit
+      ? "set() rejects duplicate 'a' and '5' — each counts once!"
+      : 'Deduplicate with dc = set(password) before scoring';
+    activeLine = 1;
+    stateText = dupHit ? "rejected duplicates: 'a', '5'" : 'dc = set("aB5!a5?") -> 5 distinct chars';
+    stateAccent = dupHit ? C_SPEC : ACCENT;
+  } else if (t < SCORE_START + UNIQUE.length * SCORE_STEP) {
+    const u = UNIQUE[scoreIdx];
+    const lineMap = { low: 5, up: 7, dig: 9, spec: 11, none: 10 };
+    const descMap = {
+      low: `lowercase '${u.ch}' -> count += 1`,
+      up: `uppercase '${u.ch}' -> count += 2`,
+      dig: `digit '${u.ch}' -> count += 3`,
+      spec: `special '${u.ch}' in '!#@$' -> count += 5`,
+      none: `'${u.ch}' matches no rule -> +0 (ignored)`,
+    };
+    caption = descMap[u.cat];
+    activeLine = scoreP < 0.25 ? 2 : lineMap[u.cat];
+    stateText = `ch = '${u.ch}'  (+${u.pts})   |   count = ${count}`;
+    stateAccent = u.col;
+  } else {
+    caption = 'Distinct scores: 1 + 2 + 3 + 5 + 0 = 11';
+    activeLine = 12;
+    stateText = 'return 11   (5 unique chars scored)';
+    stateAccent = C_MINT;
+  }
+
+  K.drawCaption(ctx, caption, stateAccent, t < 22.4 ? 1 : 0.25);
+
+  // Stage container (strictly inside x: 70..925, y: 215..920)
+  ctx.save();
+  K.roundRect(ctx, 74, 218, 846, 696, 22);
+  ctx.fillStyle = 'rgba(255,255,255,0.022)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // ---- TOP: Input Conveyor -> set() Dedup Gate (y: 238..410) ----
+  ctx.save();
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('INPUT  password = "aB5!a5?"   →   DEDUP GATE  set()', 104, 248);
+
+  // Horizontal conveyor line
+  K.roundRect(ctx, 102, 270, 790, 114, 18);
+  ctx.fillStyle = 'rgba(12,8,23,0.75)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(ACCENT, 0.30);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.restore();
+
+  const cw = 84;
+  const cgap = 20;
+  const cx0 = 142;
+  const cy0 = 290;
+
+  INPUT.forEach((item, i) => {
+    const x = cx0 + i * (cw + cgap);
+    const gateP = K.seg(t, 2.0 + i * 0.85, 2.65 + i * 0.85);
+    const isRejected = item.dup && gateP > 0.4;
+    const dropY = isRejected ? Math.sin(K.clamp((gateP - 0.4) / 0.6) * Math.PI * 0.5) * 44 : 0;
+    const activePass = gateP > 0 && gateP < 1;
+
+    ctx.save();
+    if (isRejected) ctx.globalAlpha = 0.75;
+    if (activePass) {
+      ctx.shadowColor = item.dup ? C_SPEC : ACCENT;
+      ctx.shadowBlur = 18;
+    }
+    K.roundRect(ctx, x, cy0 + dropY, cw, 68, 12);
+    ctx.fillStyle = isRejected
+      ? K.hexAlpha(C_SPEC, 0.16)
+      : (gateP > 0.5 ? K.hexAlpha(item.col, 0.18) : 'rgba(255,255,255,0.05)');
+    ctx.fill();
+    ctx.strokeStyle = isRejected ? C_SPEC : (gateP > 0.5 ? item.col : 'rgba(255,255,255,0.20)');
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isRejected ? '#fda4af' : '#f8fafc';
+    ctx.font = '700 32px "Adwaita Mono", monospace';
+    ctx.fillText(item.ch, x + cw / 2, cy0 + dropY + 34);
+
+    if (isRejected) {
+      // Strike line + DUP tag
+      ctx.strokeStyle = C_SPEC;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x + 12, cy0 + dropY + 56);
+      ctx.lineTo(x + cw - 12, cy0 + dropY + 12);
+      ctx.stroke();
+
+      K.roundRect(ctx, x + 8, cy0 - 20, cw - 16, 24, 12);
+      ctx.fillStyle = C_SPEC;
+      ctx.fill();
+      ctx.fillStyle = '#0c0817';
+      ctx.font = '700 15px "Adwaita Mono", monospace';
+      ctx.fillText('DUP', x + cw / 2, cy0 - 8);
+    } else if (gateP > 0.7) {
+      ctx.fillStyle = C_MINT;
+      ctx.font = '700 15px "Adwaita Mono", monospace';
+      ctx.fillText('in set', x + cw / 2, cy0 + 82);
+    }
+    ctx.restore();
+  });
+
+  // ---- MIDDLE: 5 Scoring Chutes (y: 422..680) ----
+  ctx.save();
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('WEIGHTED SCORING CHUTES  (for ch in dc)', 104, 424);
+  ctx.restore();
+
+  const chW = 144;
+  const chH = 216;
+  const chGap = 17;
+  const chX0 = 102;
+  const chY0 = 446;
+
+  CHUTES.forEach((chute, ci) => {
+    const x = chX0 + ci * (chW + chGap);
+    const matchingTok = UNIQUE.find(u => u.chute === ci);
+    const tokIdx = UNIQUE.indexOf(matchingTok);
+    const active = t >= SCORE_START && scoreIdx === tokIdx && t < SCORE_START + UNIQUE.length * SCORE_STEP;
+    const landed = tokIdx >= 0 && (t >= SCORE_START + UNIQUE.length * SCORE_STEP || tokIdx < scoreIdx || (tokIdx === scoreIdx && scoreP >= 0.72));
+
+    ctx.save();
+    if (active) {
+      ctx.shadowColor = chute.col;
+      ctx.shadowBlur = 22;
+    }
+    K.roundRect(ctx, x, chY0, chW, chH, 16);
+    ctx.fillStyle = active ? K.hexAlpha(chute.col, 0.18) : 'rgba(12,8,23,0.72)';
+    ctx.fill();
+    ctx.strokeStyle = active ? chute.col : (landed ? K.hexAlpha(chute.col, 0.65) : 'rgba(255,255,255,0.12)');
+    ctx.lineWidth = active ? 3 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // Header band inside chute
+    K.roundRect(ctx, x + 8, chY0 + 8, chW - 16, 56, 10);
+    ctx.fillStyle = K.hexAlpha(chute.col, 0.16);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 20px "Adwaita Mono", monospace';
+    ctx.fillText(chute.title, x + chW / 2, chY0 + 26);
+    ctx.fillStyle = chute.col;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.fillText(chute.rule, x + chW / 2, chY0 + 49);
+
+    // Big points badge at bottom of chute
+    K.drawPill(ctx, x + chW / 2, chY0 + chH - 30, 96, 36, chute.pts, chute.col);
+
+    // Landed chip inside chute
+    if (landed && matchingTok) {
+      ctx.fillStyle = K.hexAlpha(chute.col, 0.28);
+      ctx.strokeStyle = chute.col;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(x + chW / 2, chY0 + 120, 32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 32px "Adwaita Mono", monospace';
+      ctx.fillText(matchingTok.ch, x + chW / 2, chY0 + 121);
+    }
+    ctx.restore();
+  });
+
+  // Animated falling chip during active score step
+  if (t >= SCORE_START && t < SCORE_START + UNIQUE.length * SCORE_STEP && scoreP < 0.72) {
+    const u = UNIQUE[scoreIdx];
+    const srcIdx = INPUT.indexOf(u);
+    const sx = cx0 + srcIdx * (cw + cgap) + cw / 2;
+    const sy = cy0 + 68;
+    const ex = chX0 + u.chute * (chW + chGap) + chW / 2;
+    const ey = chY0 + 120;
+    const fp = K.easeInOut(K.seg(scoreP, 0, 0.72));
+    const px = K.lerp(sx, ex, fp);
+    const py = K.lerp(sy, ey, fp);
+
+    ctx.save();
+    ctx.strokeStyle = K.hexAlpha(u.col, 0.45);
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(ex, ey);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.shadowColor = u.col;
+    ctx.shadowBlur = 24;
+    ctx.fillStyle = '#130c24';
+    ctx.strokeStyle = u.col;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(px, py, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 30px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(u.ch, px, py + 1);
+    ctx.restore();
+  }
+
+  // ---- BOTTOM: Segmented Strength Vault Meter (y: 702..888) ----
+  ctx.save();
+  K.roundRect(ctx, 102, 696, 790, 190, 18);
+  ctx.fillStyle = 'rgba(12,8,23,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = count === 11 ? C_MINT : K.hexAlpha(ACCENT, 0.35);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('STRENGTH METER  (count)', 128, 728);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = count === 11 ? C_MINT : ACCENT;
+  ctx.font = '700 28px "Adwaita Mono", monospace';
+  ctx.fillText(`${count} / 11`, 864, 728);
+
+  // 11 color-coded segments: [a:1][B:2][5:3][!:5]
+  const segColors = [
+    C_LOW,
+    C_UP, C_UP,
+    C_DIG, C_DIG, C_DIG,
+    C_SPEC, C_SPEC, C_SPEC, C_SPEC, C_SPEC,
+  ];
+  const segW = 58;
+  const segGap = 9;
+  const segX0 = 128;
+  const segY0 = 758;
+
+  for (let s = 0; s < 11; s++) {
+    const sx = segX0 + s * (segW + segGap);
+    const lit = s < count;
+    const col = segColors[s];
+    K.roundRect(ctx, sx, segY0, segW, 56, 10);
+    ctx.fillStyle = lit ? K.hexAlpha(col, 0.38) : 'rgba(255,255,255,0.04)';
+    ctx.fill();
+    ctx.strokeStyle = lit ? col : 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = lit ? 2.5 : 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = lit ? '#f8fafc' : 'rgba(148,163,184,0.35)';
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    ctx.fillText(String(s + 1), sx + segW / 2, segY0 + 29);
+  }
+
+  // Formula strip inside bottom of meter
+  ctx.textAlign = 'center';
+  ctx.fillStyle = terms.length ? '#f1f5f9' : 'rgba(148,163,184,0.5)';
+  ctx.font = '700 20px "Adwaita Mono", monospace';
+  const expr = terms.length ? `${terms.join(' + ')} = ${count}` : 'awaiting unique tokens...';
+  ctx.fillText(expr, 497, 852);
+  ctx.restore();
+
+  // ---- RIGHT: Code Panel (x:960, y:250, w:896, h:520) ----
+  K.drawCodePanel(ctx, 960, 250, 896, 520, CODE, activeLine, ACCENT, 'YOUR SOLUTION  •  solution.py');
+
+  // Compact Live State Watch Box
+  ctx.save();
+  K.roundRect(ctx, 960, 790, 896, 76, 16);
+  ctx.fillStyle = 'rgba(12,8,23,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(stateAccent, 0.55);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = stateAccent;
+  ctx.font = '700 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('STATE', 984, 828);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '600 20px "Adwaita Mono", monospace';
+  ctx.fillText(stateText, 1060, 828);
+  ctx.restore();
+
+  // Outro overlay (last 3.6s)
+  const outroA = K.easeOut(K.seg(t, 22.4, 23.1));
+  K.drawOutroBadge(ctx, outroA, {
+    title: '"aB5!a5?"  →  strength 11',
+    subtitle: 'set() drops duplicates; unique chars sum 1+2+3+5+0',
+    time: 'O(n)',
+    space: 'O(n)',
+    accent: ACCENT,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ACCENT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

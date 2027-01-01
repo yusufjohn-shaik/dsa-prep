@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3937 — Minimum Operations to Make Array Modulo Alternating I</title>
+<style>html,body{margin:0;background:#070b18;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#070b18',
+  bg1: '#101830',
+  glow: 'rgba(34,211,238,0.11)',
+  grid: 'rgba(207,250,254,0.03)',
+};
+const ACCENT = '#22d3ee';
+const AMBER = '#fbbf24';
+const MINT = '#4ade80';
+const PINK = '#f472b6';
+const SLATE = '#475569';
+
+window.SCENE_DURATION = 34;
+window.PREVIEW_TIME = 18.8;
+
+const CODE = [
+  'n = len(nums)',
+  "ans = float('inf')",
+  'for x in range(k):',
+  '    for y in range(k):',
+  '        if x == y: continue',
+  '        ops = 0',
+  '        for i in range(n):',
+  '            cur = nums[i] % k',
+  '            target = x if i % 2 == 0 else y',
+  '            d1 = (cur - target) % k',
+  '            d2 = (target - cur) % k',
+  '            ops += min(d1, d2)',
+  '        ans = min(ans, ops)',
+  'return ans',
+];
+
+// Verified concrete input: nums = [4, 2, 7, 2, 5], k = 4 -> best (0,2), ans = 2
+const NUMS = [4, 2, 7, 2, 5];
+const KVAL = 4;
+const CUR = NUMS.map(v => v % KVAL); // [0, 2, 3, 2, 1]
+const mod = (a, m) => ((a % m) + m) % m;
+
+function pairOps(x, y) {
+  let ops = 0;
+  for (let i = 0; i < NUMS.length; i++) {
+    const tgt = i % 2 === 0 ? x : y;
+    const d1 = mod(CUR[i] - tgt, KVAL);
+    const d2 = mod(tgt - CUR[i], KVAL);
+    ops += Math.min(d1, d2);
+  }
+  return ops;
+}
+
+// Precompute matrix and ordered sweep list
+const PAIRS = [];
+for (let x = 0; x < KVAL; x++) {
+  for (let y = 0; y < KVAL; y++) {
+    PAIRS.push({ x, y, skip: x === y, ops: x === y ? null : pairOps(x, y) });
+  }
+}
+
+// Custom timeline mapping so (0, 2) gets a rich slow spotlight with all 5 indices!
+// 0.0 - 3.6: Introduce nums and reduce % 4 -> [0, 2, 3, 2, 1], even=x / odd=y
+// 3.6 - 7.6: Sweep (0,0) skip, (0,1)=4
+// 7.6 - 21.8: Spotlight (0,2)=2 -> walk i=0,1,2,3,4 on Mod-4 clock (huge wrap demo on i=2!)
+// 21.8 - 28.8: Rapid sweep remaining pairs (0,3)..(3,3), confirm ans stays 2
+// 28.8 - 30.4: Final crown on (0,2) = 2
+// 30.4 - 34.0: Outro badge
+
+window.SCENE_BEATS = [
+  { t: 0.5, label: 'Reduce nums % 4', sfx: 'step' },
+  { t: 3.8, label: 'Skip x == y', sfx: 'tick' },
+  { t: 5.8, label: 'Try (0, 1) -> 4', sfx: 'step' },
+  { t: 8.2, label: 'Try (0, 2)', sfx: 'tick' },
+  { t: 15.0, label: 'Wrap 3 -> 0 (+1)', sfx: 'chime' },
+  { t: 21.2, label: 'New best: ans = 2', sfx: 'chime' },
+  { t: 28.6, label: 'Scan complete', sfx: 'step' },
+  { t: 30.4, label: 'Solved: 2', sfx: 'solved' },
+];
+
+function drawClockDial(cx, cy, r, activeX, activeY, focusI, showArcs, wrapP) {
+  ctx.save();
+
+  // Outer chassis ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, r + 24, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(10,16,34,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Main dial track
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  // Node positions for mod 4: 0 top, 1 right, 2 bottom, 3 left
+  const pos = (v) => {
+    const ang = -Math.PI / 2 + (v / KVAL) * Math.PI * 2;
+    return { x: cx + r * Math.cos(ang), y: cy + r * Math.sin(ang), ang };
+  };
+
+  // Draw CW / CCW arcs if inspecting a specific element
+  let curV = null;
+  let tgtV = null;
+  let dCCW = 0;
+  let dCW = 0;
+  let bestCost = 0;
+  let bestDir = 'none';
+
+  if (focusI >= 0 && activeX !== null && activeY !== null) {
+    curV = CUR[focusI];
+    tgtV = focusI % 2 === 0 ? activeX : activeY;
+    dCCW = mod(curV - tgtV, KVAL); // counter-clockwise steps from cur -> tgt
+    dCW = mod(tgtV - curV, KVAL);  // clockwise steps from cur -> tgt
+    bestCost = Math.min(dCCW, dCW);
+    bestDir = bestCost === 0 ? 'match' : dCW <= dCCW ? 'cw' : 'ccw';
+
+    if (showArcs && curV !== tgtV) {
+      const aCur = pos(curV).ang;
+      const cwSpan = (dCW / KVAL) * Math.PI * 2;
+      const ccwSpan = (dCCW / KVAL) * Math.PI * 2;
+
+      // CW arc
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 18, aCur, aCur + cwSpan * wrapP, false);
+      ctx.strokeStyle = bestDir === 'cw' ? MINT : 'rgba(244,114,182,0.40)';
+      ctx.lineWidth = bestDir === 'cw' ? 8 : 4;
+      ctx.setLineDash(bestDir === 'cw' ? [] : [6, 6]);
+      ctx.stroke();
+
+      // CCW arc
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 32, aCur, aCur - ccwSpan * wrapP, true);
+      ctx.strokeStyle = bestDir === 'ccw' ? MINT : 'rgba(244,114,182,0.40)';
+      ctx.lineWidth = bestDir === 'ccw' ? 8 : 4;
+      ctx.setLineDash(bestDir === 'ccw' ? [] : [6, 6]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving dot along shortest arc
+      const dirSign = bestDir === 'cw' ? 1 : -1;
+      const span = bestDir === 'cw' ? cwSpan : ccwSpan;
+      const pAng = aCur + dirSign * span * wrapP;
+      const px = cx + (r - (bestDir === 'cw' ? 18 : 32)) * Math.cos(pAng);
+      const py = cy + (r - (bestDir === 'cw' ? 18 : 32)) * Math.sin(pAng);
+      ctx.shadowColor = MINT;
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = MINT;
+      ctx.beginPath();
+      ctx.arc(px, py, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  // Draw the 4 tick nodes
+  for (let v = 0; v < KVAL; v++) {
+    const p = pos(v);
+    const isX = v === activeX;
+    const isY = v === activeY;
+    const isCur = v === curV;
+    const isTgt = v === tgtV;
+
+    let fill = '#0f172a';
+    let stroke = 'rgba(148,163,184,0.45)';
+    if (isX) { fill = K.hexAlpha(ACCENT, 0.25); stroke = ACCENT; }
+    else if (isY) { fill = K.hexAlpha(AMBER, 0.25); stroke = AMBER; }
+    if (isCur && focusI >= 0) stroke = '#f8fafc';
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 29, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = (isCur || isTgt) ? 4 : 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 24px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(v), p.x, p.y + 1);
+
+    // Small x / y labels outside clock
+    if (isX || isY) {
+      const lx = cx + (r + 48) * Math.cos(p.ang);
+      const ly = cy + (r + 48) * Math.sin(p.ang);
+      ctx.fillStyle = isX ? ACCENT : AMBER;
+      ctx.font = '700 15px "Adwaita Mono", monospace';
+      ctx.fillText(isX ? 'x' : 'y', lx, ly);
+    }
+  }
+
+  // Center readout inside clock
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (focusI >= 0 && curV !== null) {
+    ctx.fillStyle = 'rgba(148,163,184,0.85)';
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.fillText(`i=${focusI} (${focusI % 2 === 0 ? 'even→x' : 'odd→y'})`, cx, cy - 28);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 28px "Adwaita Mono", monospace';
+    ctx.fillText(`${curV} → ${tgtV}`, cx, cy + 4);
+
+    ctx.fillStyle = bestCost === 0 ? ACCENT : MINT;
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    ctx.fillText(
+      bestCost === 0 ? 'cost = 0 ✓' : `min(${dCCW},${dCW}) = ${bestCost}`,
+      cx,
+      cy + 36
+    );
+  } else {
+    ctx.fillStyle = ACCENT;
+    ctx.font = '700 24px "Adwaita Mono", monospace';
+    ctx.fillText('mod 4', cx, cy - 10);
+    ctx.fillStyle = 'rgba(148,163,184,0.8)';
+    ctx.font = '600 15px "Adwaita Mono", monospace';
+    ctx.fillText('wrap ring', cx, cy + 18);
+  }
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  t = K.clamp(t, 0, window.SCENE_DURATION);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 3937,
+    title: 'Min Ops for Modulo Alternating Array I',
+    tag: 'Mod Clock',
+    lang: 'Python3',
+    accent: ACCENT,
+  });
+
+  // Determine active pair, active element i, filled matrix count, and best ans so far
+  let activePairIdx = -1;
+  let focusI = -1;
+  let wrapP = 1;
+  let runningOps = null;
+  let ansSoFar = Infinity;
+  let bestPair = null;
+  const filledSet = new Set();
+
+  if (t >= 3.6 && t < 5.2) {
+    activePairIdx = 0; // (0, 0) skip
+  } else if (t >= 5.2 && t < 7.6) {
+    activePairIdx = 1; // (0, 1) -> 4
+    filledSet.add('0,0');
+    const sp = K.seg(t, 5.2, 7.2);
+    focusI = Math.min(4, Math.floor(sp * 5));
+    wrapP = K.easeInOut(K.seg(sp * 5 - focusI, 0, 0.8));
+    if (t >= 7.0) {
+      filledSet.add('0,1');
+      ansSoFar = 4;
+      bestPair = [0, 1];
+      runningOps = 4;
+    } else {
+      let s = 0;
+      for (let q = 0; q <= focusI; q++) {
+        const tgt = q % 2 === 0 ? 0 : 1;
+        s += Math.min(mod(CUR[q] - tgt, KVAL), mod(tgt - CUR[q], KVAL));
+      }
+      runningOps = s;
+    }
+  } else if (t >= 7.6 && t < 21.8) {
+    activePairIdx = 2; // (0, 2) -> SPOTLIGHT (ans = 2!)
+    filledSet.add('0,0');
+    filledSet.add('0,1');
+    ansSoFar = 4;
+    bestPair = [0, 1];
+
+    const local = K.seg(t, 7.6, 20.6);
+    focusI = Math.min(4, Math.floor(local * 5));
+    const sub = local * 5 - focusI;
+    wrapP = K.easeInOut(K.seg(sub, 0.08, 0.72));
+
+    let s = 0;
+    for (let q = 0; q <= focusI; q++) {
+      const tgt = q % 2 === 0 ? 0 : 2;
+      s += Math.min(mod(CUR[q] - tgt, KVAL), mod(tgt - CUR[q], KVAL));
+    }
+    runningOps = s;
+    if (t >= 20.6) {
+      filledSet.add('0,2');
+      ansSoFar = 2;
+      bestPair = [0, 2];
+    }
+  } else if (t >= 21.8 && t < 28.8) {
+    filledSet.add('0,0');
+    filledSet.add('0,1');
+    filledSet.add('0,2');
+    ansSoFar = 2;
+    bestPair = [0, 2];
+
+    const rem = 13; // indices 3..15
+    const p = K.seg(t, 21.8, 28.6);
+    const step = Math.min(rem - 1, Math.floor(p * rem));
+    activePairIdx = 3 + step;
+    for (let j = 3; j <= activePairIdx; j++) {
+      filledSet.add(`${PAIRS[j].x},${PAIRS[j].y}`);
+    }
+    const ap = PAIRS[activePairIdx];
+    runningOps = ap.skip ? null : ap.ops;
+  } else if (t >= 28.8) {
+    for (const p of PAIRS) filledSet.add(`${p.x},${p.y}`);
+    activePairIdx = 2; // Highlight winning (0, 2)
+    ansSoFar = 2;
+    bestPair = [0, 2];
+    runningOps = 2;
+  }
+
+  const ap = activePairIdx >= 0 ? PAIRS[activePairIdx] : null;
+  let caption = '';
+  let activeLine = -1;
+  let stateText = 'nums = [4,2,7,2,5]  |  k = 4';
+  let stateAccent = ACCENT;
+
+  if (t < 3.6) {
+    caption = 'Take nums[i] % 4 -> [0, 2, 3, 2, 1]; even->x, odd->y';
+    activeLine = t < 1.2 ? 0 : 7;
+    stateText = 'cur = [0, 2, 3, 2, 1]   |   ans = inf';
+  } else if (ap && ap.skip) {
+    caption = `x=${ap.x}, y=${ap.y}: x == y, skip diagonal (must alternate)`;
+    activeLine = 4;
+    stateText = `skip (${ap.x}, ${ap.y})   |   ans = ${ansSoFar === Infinity ? 'inf' : ansSoFar}`;
+    stateAccent = PINK;
+  } else if (t >= 5.2 && t < 7.6) {
+    caption = `Try (x=0, y=1): total circular steps = ${runningOps}`;
+    activeLine = t >= 7.0 ? 12 : 11;
+    stateText = `(x,y)=(0,1)  ops=${runningOps}  |  ans=${ansSoFar === Infinity ? 'inf' : ansSoFar}`;
+    stateAccent = AMBER;
+  } else if (t >= 7.6 && t < 21.8) {
+    if (focusI === 2) {
+      caption = 'i=2: 3->0 wraps CW in 1 step (vs 3 CCW) — min(3,1) = 1!';
+      stateAccent = MINT;
+    } else if (focusI === 4) {
+      caption = 'i=4: 1->0 steps CCW in 1 (vs 3 CW) — min(1,3) = 1!';
+      stateAccent = MINT;
+    } else if (t >= 20.6) {
+      caption = 'Pair (0, 2) finishes with ops = 2 -> new best ans = 2!';
+      stateAccent = MINT;
+    } else {
+      caption = `Try (x=0, y=2): i=${focusI} matches target ${focusI % 2 === 0 ? 0 : 2} (cost 0)`;
+      stateAccent = ACCENT;
+    }
+    activeLine = t >= 20.6 ? 12 : (focusI === 2 || focusI === 4 ? 11 : 9);
+    stateText = `(x,y)=(0,2)  i=${focusI}  ops=${runningOps}  |  ans=${ansSoFar}`;
+  } else if (t >= 21.8 && t < 28.8) {
+    caption = `Sweep (${ap.x}, ${ap.y}): ops = ${ap.ops} — cannot beat ans = 2`;
+    activeLine = 12;
+    stateText = `(${ap.x},${ap.y}) -> ops=${ap.ops}  |  best=(0,2) ans=2`;
+    stateAccent = ACCENT;
+  } else {
+    caption = 'Best pair (x=0, y=2) gives minimum ans = 2 operations';
+    activeLine = 13;
+    stateText = 'return 2   (target: [0, 2, 0, 2, 0])';
+    stateAccent = MINT;
+  }
+
+  K.drawCaption(ctx, caption, stateAccent, t < 30.4 ? 1 : 0.25);
+
+  // Stage container (strictly inside x: 70..925, y: 215..920)
+  ctx.save();
+  K.roundRect(ctx, 74, 218, 846, 696, 22);
+  ctx.fillStyle = 'rgba(255,255,255,0.022)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // ---- TOP: Array Strip nums -> nums % 4 (y: 244..395) ----
+  ctx.save();
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ARRAY  nums  →  cur = nums[i] % 4   (k = 4)', 106, 252);
+  ctx.restore();
+
+  const tw = 138;
+  const th = 104;
+  const tgap = 22;
+  const tx0 = 106;
+  const ty0 = 280;
+  const modP = K.easeOut(K.seg(t, 0.7, 2.2));
+
+  NUMS.forEach((rawVal, i) => {
+    const x = tx0 + i * (tw + tgap);
+    const isEven = i % 2 === 0;
+    const roleCol = isEven ? ACCENT : AMBER;
+    const isActiveI = focusI === i && t >= 5.2 && t < 21.8;
+    const tgt = ap && !ap.skip ? (isEven ? ap.x : ap.y) : null;
+    const stepCost = tgt !== null ? Math.min(mod(CUR[i] - tgt, KVAL), mod(tgt - CUR[i], KVAL)) : null;
+
+    ctx.save();
+    if (isActiveI) {
+      ctx.shadowColor = MINT;
+      ctx.shadowBlur = 20;
+    }
+    K.roundRect(ctx, x, ty0, tw, th, 14);
+    ctx.fillStyle = isActiveI ? K.hexAlpha(MINT, 0.20) : K.hexAlpha(roleCol, 0.10);
+    ctx.fill();
+    ctx.strokeStyle = isActiveI ? MINT : K.hexAlpha(roleCol, 0.65);
+    ctx.lineWidth = isActiveI ? 3 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Top mini raw value
+    ctx.fillStyle = 'rgba(203,213,225,0.75)';
+    ctx.font = '600 15px "Adwaita Mono", monospace';
+    ctx.fillText(`nums[${i}]=${rawVal}`, x + tw / 2, ty0 + 20);
+
+    // Big reduced cur value
+    const showVal = modP > 0.35 ? String(CUR[i]) : String(rawVal);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 36px "Adwaita Mono", monospace';
+    ctx.fillText(showVal, x + tw / 2, ty0 + 56);
+
+    // Role / target tag
+    ctx.fillStyle = roleCol;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    const roleTxt = tgt !== null ? `${isEven ? 'x' : 'y'}=${tgt}  (+${stepCost})` : (isEven ? 'even → x' : 'odd → y');
+    ctx.fillText(roleTxt, x + tw / 2, ty0 + 87);
+    ctx.restore();
+  });
+
+  // ---- BOTTOM-LEFT: Circular Mod-4 Clock (center ~ 300, 620, r=128) ----
+  ctx.save();
+  K.roundRect(ctx, 102, 420, 396, 466, 18);
+  ctx.fillStyle = 'rgba(7,12,26,0.74)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('MOD-4 WRAP CLOCK', 300, 448);
+
+  const showClockArc = t >= 5.2 && t < 21.8 && ap && !ap.skip;
+  drawClockDial(300, 646, 114, ap ? ap.x : null, ap ? ap.y : null, showClockArc ? focusI : -1, showClockArc, wrapP);
+
+  // Legend below clock
+  ctx.font = '600 15px "Adwaita Mono", monospace';
+  ctx.fillStyle = MINT;
+  ctx.fillText('solid = min(d1, d2)', 300, 834);
+  ctx.fillStyle = 'rgba(244,114,182,0.85)';
+  ctx.fillText('dashed = longer arc', 300, 860);
+  ctx.restore();
+
+  // ---- BOTTOM-RIGHT: 4x4 (x, y) Cost Heatmap (x: 518..892, y: 420..886) ----
+  ctx.save();
+  K.roundRect(ctx, 518, 420, 374, 466, 18);
+  ctx.fillStyle = 'rgba(7,12,26,0.74)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('PAIR COST MATRIX  (x, y)', 705, 448);
+
+  const mx0 = 584;
+  const my0 = 514;
+  const cell = 64;
+  const cgap = 8;
+
+  // Axis headers y = 0..3
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  for (let y = 0; y < KVAL; y++) {
+    ctx.fillStyle = (ap && ap.y === y) ? AMBER : '#94a3b8';
+    ctx.fillText(`y=${y}`, mx0 + y * (cell + cgap) + cell / 2, my0 - 20);
+  }
+  // Axis headers x = 0..3
+  for (let x = 0; x < KVAL; x++) {
+    ctx.fillStyle = (ap && ap.x === x) ? ACCENT : '#94a3b8';
+    ctx.textAlign = 'right';
+    ctx.fillText(`x=${x}`, mx0 - 12, my0 + x * (cell + cgap) + cell / 2);
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const p of PAIRS) {
+    const cxCell = mx0 + p.y * (cell + cgap);
+    const cyCell = my0 + p.x * (cell + cgap);
+    const key = `${p.x},${p.y}`;
+    const isFilled = filledSet.has(key);
+    const isActive = ap && ap.x === p.x && ap.y === p.y;
+    const isBest = bestPair && bestPair[0] === p.x && bestPair[1] === p.y && isFilled;
+
+    let bg = 'rgba(255,255,255,0.035)';
+    let stroke = 'rgba(255,255,255,0.10)';
+    let txt = '';
+    let tCol = '#cbd5e1';
+
+    if (p.skip) {
+      bg = 'rgba(71,85,105,0.18)';
+      stroke = isActive ? PINK : 'rgba(100,116,139,0.35)';
+      txt = '×';
+      tCol = isActive ? PINK : 'rgba(148,163,184,0.45)';
+    } else if (isFilled) {
+      if (isBest) {
+        bg = K.hexAlpha(MINT, 0.28);
+        stroke = MINT;
+        tCol = '#f8fafc';
+      } else {
+        const heat = K.clamp((p.ops - 2) / 6);
+        bg = K.hexAlpha(heat < 0.4 ? ACCENT : PINK, 0.14);
+        stroke = K.hexAlpha(heat < 0.4 ? ACCENT : PINK, 0.55);
+      }
+      txt = String(p.ops);
+    } else if (isActive) {
+      bg = K.hexAlpha(ACCENT, 0.18);
+      stroke = ACCENT;
+      txt = runningOps !== null ? String(runningOps) : '…';
+      tCol = '#f8fafc';
+    }
+
+    if (isActive || isBest) {
+      ctx.shadowColor = isBest ? MINT : ACCENT;
+      ctx.shadowBlur = 14;
+    }
+    K.roundRect(ctx, cxCell, cyCell, cell, cell, 10);
+    ctx.fillStyle = bg;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = (isActive || isBest) ? 3 : 1.5;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = tCol;
+    ctx.font = p.skip ? '700 22px "Adwaita Mono", monospace' : '700 24px "Adwaita Mono", monospace';
+    ctx.fillText(txt, cxCell + cell / 2, cyCell + cell / 2 + 1);
+  }
+
+  // Best answer badge below matrix
+  const bestTxt = ansSoFar === Infinity ? 'ans = inf' : `ans = ${ansSoFar}  (${bestPair[0]}, ${bestPair[1]})`;
+  K.drawPill(ctx, 705, 842, 300, 48, bestTxt, ansSoFar === 2 ? MINT : AMBER);
+  ctx.restore();
+
+  // ---- RIGHT: Code Panel (x:960, y:250, w:896, h:536) ----
+  K.drawCodePanel(ctx, 960, 250, 896, 536, CODE, activeLine, ACCENT, 'YOUR SOLUTION  •  solution.py');
+
+  // Live State Strip
+  ctx.save();
+  K.roundRect(ctx, 960, 804, 896, 72, 16);
+  ctx.fillStyle = 'rgba(7,11,24,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(stateAccent, 0.55);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = stateAccent;
+  ctx.font = '700 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('STATE', 984, 840);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '600 20px "Adwaita Mono", monospace';
+  ctx.fillText(stateText, 1060, 840);
+  ctx.restore();
+
+  // Outro overlay (last 3.6s)
+  const outroA = K.easeOut(K.seg(t, 30.4, 31.1));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'nums=[4,2,7,2,5], k=4  →  2',
+    subtitle: 'Optimal (x=0, y=2) wraps 3→0 and 1→0 in 1 step each',
+    time: 'O(k² · n)',
+    space: 'O(1)',
+    accent: ACCENT,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ACCENT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

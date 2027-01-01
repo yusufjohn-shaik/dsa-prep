@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 4112 — Maximize Score After Zeroing Subtrees</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #071412; display: flex; align-items: center; justify-content: center; }
+    canvas { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+  </style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+(() => {
+  const K = window.Kit;
+  const ctx = K.setupCanvas();
+
+  const PALETTE = {
+    bg0: '#071412',
+    bg1: '#0c221e',
+    glow: 'rgba(16,185,129,0.12)',
+    grid: 'rgba(110,231,183,0.036)',
+    accent: '#34d399',
+    must: '#fbbf24',
+    opt: '#38bdf8',
+    prune: '#f43f5e',
+    neg: '#fb7185',
+    card: 'rgba(9,26,23,0.92)',
+    muted: '#94a3b8',
+  };
+
+  const CODE = [
+    'def maxScore(self, parent, op, score):',
+    '    n = len(parent); adj = [[] for _ in range(n)]',
+    '    for i in range(1, n): adj[parent[i]].append(i)',
+    '    order = [0]',
+    '    for u in order: order.extend(adj[u])',
+    '    dp = [0] * n',
+    '    for u in reversed(order):',
+    '        if not adj[u]: dp[u] = score[u]; continue',
+    '        total, mn = 0, float("inf")',
+    '        for v in adj[u]:',
+    '            total += dp[v]; mn = min(mn, dp[v])',
+    '        if op[u] == 1:',
+    '            dp[u] = score[u] + total - mn',
+    '        else:',
+    '            dp[u] = score[u] + total - min(0, mn)',
+    '    return dp[0]',
+  ];
+
+  // Concrete tree matching exact user solution:
+  // parent = [-1, 0, 0, 1, 1, 2, 2]
+  // op     = [ 0, 1, 0, 0, 0, 0, 0]
+  // score  = [ 4, 3, 2, 5, 8,-4, 7]
+  // order  = [0, 1, 2, 3, 4, 5, 6]
+  // dp     = [24, 11, 9, 5, 8, -4, 7]
+  const NODES = [
+    { id: 0, x: 498, y: 332, score: 4, op: 0, children: [1, 2], leaf: false, dpFinal: 24 },
+    { id: 1, x: 288, y: 472, score: 3, op: 1, children: [3, 4], leaf: false, dpFinal: 11 },
+    { id: 2, x: 708, y: 472, score: 2, op: 0, children: [5, 6], leaf: false, dpFinal: 9 },
+    { id: 3, x: 178, y: 626, score: 5, op: 0, children: [], leaf: true, dpFinal: 5 },
+    { id: 4, x: 398, y: 626, score: 8, op: 0, children: [], leaf: true, dpFinal: 8 },
+    { id: 5, x: 598, y: 626, score: -4, op: 0, children: [], leaf: true, dpFinal: -4 },
+    { id: 6, x: 818, y: 626, score: 7, op: 0, children: [], leaf: true, dpFinal: 7 },
+  ];
+  const ORDER = [0, 1, 2, 3, 4, 5, 6];
+
+  const DURATION = 30;
+  window.SCENE_DURATION = DURATION;
+  window.PREVIEW_TIME = 20.6; // u=1 just pruned child 3 (op=1); u=2 already pruned -4 (op=0)
+
+  window.SCENE_BEATS = [
+    { t: 0.4, label: 'Build Tree & BFS', sfx: 'tick' },
+    { t: 4.0, label: 'Leaf Base Cases', sfx: 'step' },
+    { t: 10.6, label: 'u=2: Cut -4 (op=0)', sfx: 'chime' },
+    { t: 16.6, label: 'u=1: Cut 5 (op=1)', sfx: 'error' },
+    { t: 22.0, label: 'u=0: Keep Both', sfx: 'chime' },
+    { t: 26.4, label: 'Return dp[0] = 24', sfx: 'solved' },
+  ];
+
+  // Helper: map t -> discrete phase info
+  function getPhase(t) {
+    if (t < 3.6) return { kind: 'build', u: -1, orderIdx: -1, line: t < 1.8 ? 2 : 4, cap: 'Build children adj and BFS order = [0, 1, 2, 3, 4, 5, 6]' };
+    if (t < 5.2) return { kind: 'leaf', u: 6, orderIdx: 6, line: 7, cap: 'Reverse BFS: leaf u=6 → dp[6] = score[6] = 7' };
+    if (t < 6.8) return { kind: 'leaf', u: 5, orderIdx: 5, line: 7, cap: 'Leaf u=5 has negative value → dp[5] = -4' };
+    if (t < 8.4) return { kind: 'leaf', u: 4, orderIdx: 4, line: 7, cap: 'Leaf u=4 → dp[4] = score[4] = 8' };
+    if (t < 10.0) return { kind: 'leaf', u: 3, orderIdx: 3, line: 7, cap: 'Leaf u=3 → dp[3] = score[3] = 5' };
+    if (t < 12.6) return { kind: 'scan', u: 2, orderIdx: 2, line: 10, cap: 'u=2 (op=0): sum children total = 3, min mn = -4' };
+    if (t < 15.8) return { kind: 'apply', u: 2, orderIdx: 2, line: 14, cap: 'op=0 MAY cut: drop min(0,-4)=-4 → dp[2] = 2+3-(-4) = 9' };
+    if (t < 18.4) return { kind: 'scan', u: 1, orderIdx: 1, line: 10, cap: 'u=1 (op=1): sum children total = 13, min mn = 5' };
+    if (t < 21.6) return { kind: 'apply', u: 1, orderIdx: 1, line: 12, cap: 'op=1 MUST cut: drop smallest child 5 → dp[1] = 3+13-5 = 11' };
+    if (t < 23.6) return { kind: 'scan', u: 0, orderIdx: 0, line: 10, cap: 'u=0 (op=0): total = 11 + 9 = 20, min mn = 9' };
+    if (t < 26.2) return { kind: 'apply', u: 0, orderIdx: 0, line: 14, cap: 'min(0, 9) = 0, keep both! dp[0] = 4 + 20 - 0 = 24' };
+    return { kind: 'done', u: 0, orderIdx: 0, line: 15, cap: 'All nodes resolved bottom-up → return dp[0] = 24' };
+  }
+
+  function drawCutMark(x, y, scale, alpha) {
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = K.clamp(alpha);
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.beginPath();
+    ctx.arc(0, 0, 18, 0, Math.PI * 2);
+    ctx.fillStyle = '#2a0a12';
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.prune;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-8, -8); ctx.lineTo(8, 8);
+    ctx.moveTo(8, -8); ctx.lineTo(-8, 8);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawLegend() {
+    ctx.save();
+    K.roundRect(ctx, 90, 218, 816, 44, 22);
+    ctx.fillStyle = 'rgba(12,34,30,0.86)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(52,211,153,0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+
+    // op=1
+    ctx.fillStyle = PALETTE.must;
+    ctx.beginPath(); ctx.arc(130, 240, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText('op=1  MUST zero 1 child', 148, 240);
+
+    // op=0
+    ctx.fillStyle = PALETTE.opt;
+    ctx.beginPath(); ctx.arc(410, 240, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText('op=0  MAY zero 1 child', 428, 240);
+
+    // pruned
+    ctx.fillStyle = PALETTE.prune;
+    ctx.beginPath(); ctx.arc(690, 240, 8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText('Zeroed (= 0)', 708, 240);
+    ctx.restore();
+  }
+
+  function drawOrderTape(t, phase) {
+    const startX = 112;
+    const y = 735;
+    const cellW = 92;
+    const gap = 14;
+
+    ctx.save();
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = PALETTE.accent;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('BFS order', startX, y - 22);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = t >= 3.6 ? PALETTE.must : PALETTE.muted;
+    ctx.fillText(t >= 3.6 ? '← reversed(order) sweep' : 'queue expansion →', startX + 7 * cellW + 6 * gap, y - 22);
+
+    ORDER.forEach((id, idx) => {
+      const cx = startX + idx * (cellW + gap);
+      const revealP = K.easeOut(K.seg(t, 0.4 + idx * 0.25, 0.8 + idx * 0.25));
+      const isActive = phase.orderIdx === idx;
+      const isDone = phase.orderIdx !== -1 && idx > phase.orderIdx;
+      const isDoneAll = phase.kind === 'done';
+
+      ctx.save();
+      ctx.globalAlpha = 0.2 + 0.8 * revealP;
+      K.roundRect(ctx, cx, y, cellW, 56, 12);
+      ctx.fillStyle = isActive
+        ? K.hexAlpha(PALETTE.accent, 0.24)
+        : (isDone || isDoneAll)
+          ? 'rgba(16,185,129,0.11)'
+          : 'rgba(15,23,42,0.72)';
+      ctx.fill();
+      ctx.strokeStyle = isActive ? PALETTE.accent : (isDone || isDoneAll ? 'rgba(52,211,153,0.45)' : 'rgba(255,255,255,0.15)');
+      ctx.lineWidth = isActive ? 3 : 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = isActive ? '#f8fafc' : '#cbd5e1';
+      ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`u=${id}`, cx + cellW / 2, y + 20);
+
+      const n = NODES[id];
+      const dpKnown = (phase.kind === 'done') || (phase.orderIdx !== -1 && (idx > phase.orderIdx || (idx === phase.orderIdx && (phase.kind === 'leaf' || phase.kind === 'apply'))));
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = dpKnown ? (n.dpFinal < 0 ? PALETTE.neg : PALETTE.accent) : 'rgba(148,163,184,0.55)';
+      ctx.fillText(dpKnown ? `dp=${n.dpFinal}` : 'dp=?', cx + cellW / 2, y + 43);
+      ctx.restore();
+    });
+
+    // Pointer indicator below active order cell
+    if (phase.orderIdx >= 0) {
+      const px = startX + phase.orderIdx * (cellW + gap) + cellW / 2;
+      ctx.fillStyle = PALETTE.accent;
+      ctx.beginPath();
+      ctx.moveTo(px, y + 61);
+      ctx.lineTo(px - 8, y + 73);
+      ctx.lineTo(px + 8, y + 73);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawFormulaCard(t, phase) {
+    const x = 90, y = 824, w = 816, h = 84;
+    ctx.save();
+    K.roundRect(ctx, x, y, w, h, 16);
+    ctx.fillStyle = PALETTE.card;
+    ctx.fill();
+    const borderCol = phase.u === 1 && phase.kind !== 'build' ? PALETTE.must : phase.u === 2 ? PALETTE.opt : PALETTE.accent;
+    ctx.strokeStyle = K.hexAlpha(borderCol, 0.55);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    let top = 'STATE TRACKER';
+    let main = 'Building tree adjacency list & BFS order...';
+    let col = '#e2e8f0';
+
+    if (phase.kind === 'leaf') {
+      const n = NODES[phase.u];
+      top = `LEAF NODE u = ${n.id}  •  no children`;
+      main = `dp[${n.id}] = score[${n.id}] = ${n.score}`;
+      col = n.score < 0 ? PALETTE.neg : PALETTE.accent;
+    } else if (phase.u === 2) {
+      top = 'INTERNAL NODE u = 2  •  op[2] = 0 (MAY CUT)';
+      if (phase.kind === 'scan') {
+        main = 'total = (-4) + 7 = 3    •    mn = min(-4, 7) = -4';
+        col = PALETTE.opt;
+      } else {
+        main = 'dp[2] = 2 + 3 − min(0, -4) = 2 + 3 + 4 = 9';
+        col = PALETTE.accent;
+      }
+    } else if (phase.u === 1) {
+      top = 'INTERNAL NODE u = 1  •  op[1] = 1 (MUST CUT)';
+      if (phase.kind === 'scan') {
+        main = 'total = 5 + 8 = 13    •    mn = min(5, 8) = 5';
+        col = PALETTE.must;
+      } else {
+        main = 'dp[1] = 3 + 13 − 5 = 11  (forced to zero child 3)';
+        col = PALETTE.prune;
+      }
+    } else if (phase.u === 0 && phase.kind !== 'build') {
+      top = 'ROOT NODE u = 0  •  op[0] = 0 (MAY CUT)';
+      if (phase.kind === 'scan') {
+        main = 'total = 11 + 9 = 20    •    mn = min(11, 9) = 9';
+        col = PALETTE.opt;
+      } else {
+        main = 'dp[0] = 4 + 20 − min(0, 9) = 24  (keep both!)';
+        col = PALETTE.accent;
+      }
+    }
+
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = PALETTE.muted;
+    ctx.fillText(top, x + w / 2, y + 25);
+
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = col;
+    ctx.fillText(main, x + w / 2, y + 57);
+    ctx.restore();
+  }
+
+  window.renderFrame = function (t) {
+    const phase = getPhase(t);
+    K.drawBg(ctx, PALETTE);
+
+    K.drawHeader(ctx, {
+      lc: '4112',
+      title: 'Maximize Score After Zeroing Subtrees',
+      tag: 'TREE DP',
+      lang: 'PYTHON3',
+      accent: PALETTE.accent,
+    });
+
+    K.drawCaption(ctx, phase.cap, phase.u === 1 && phase.kind === 'apply' ? PALETTE.prune : phase.u === 1 ? PALETTE.must : PALETTE.accent, 1);
+
+    drawLegend();
+
+    // Determine pruned edges/nodes progress
+    const cut5P = K.easeOut(K.seg(t, 12.6, 13.6));
+    const cut3P = K.easeOut(K.seg(t, 18.4, 19.4));
+
+    const dpVisible = [
+      t >= 23.6, // 0
+      t >= 18.4, // 1
+      t >= 12.6, // 2
+      t >= 8.4,  // 3
+      t >= 6.8,  // 4
+      t >= 5.2,  // 5
+      t >= 3.6,  // 6
+    ];
+
+    // Draw edges first
+    NODES.forEach((parent) => {
+      parent.children.forEach((cid) => {
+        const child = NODES[cid];
+        const edgeBuild = K.easeOut(K.seg(t, 0.25 + cid * 0.18, 0.75 + cid * 0.18));
+        const isCut5 = parent.id === 2 && cid === 5;
+        const isCut3 = parent.id === 1 && cid === 3;
+        const cutP = isCut5 ? cut5P : isCut3 ? cut3P : 0;
+        const isScanning = (phase.kind === 'scan' && phase.u === parent.id);
+
+        ctx.save();
+        ctx.beginPath();
+        const x1 = parent.x;
+        const y1 = parent.y + 42;
+        const x2 = K.lerp(x1, child.x, edgeBuild);
+        const y2 = K.lerp(y1, child.y - 42, edgeBuild);
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+
+        if (cutP > 0.05) {
+          ctx.setLineDash([10, 8]);
+          ctx.strokeStyle = K.hexAlpha(PALETTE.prune, 0.85);
+          ctx.lineWidth = 3.5;
+        } else if (isScanning) {
+          ctx.strokeStyle = parent.op === 1 ? PALETTE.must : PALETTE.opt;
+          ctx.lineWidth = 4.5;
+        } else if (dpVisible[cid]) {
+          ctx.strokeStyle = K.hexAlpha(PALETTE.accent, 0.65);
+          ctx.lineWidth = 3.5;
+        } else {
+          ctx.strokeStyle = 'rgba(148,163,184,0.38)';
+          ctx.lineWidth = 3;
+        }
+        ctx.stroke();
+        ctx.restore();
+
+        if (cutP > 0.05) {
+          const mx = (parent.x + child.x) / 2;
+          const my = (parent.y + 42 + child.y - 42) / 2;
+          drawCutMark(mx, my, K.easeBack(cutP), cutP);
+        }
+      });
+    });
+
+    // Draw nodes
+    NODES.forEach((n) => {
+      const enterP = K.easeBack(K.seg(t, 0.1 + n.id * 0.12, 0.6 + n.id * 0.12));
+      const isCut = (n.id === 5 && cut5P > 0.1) || (n.id === 3 && cut3P > 0.1);
+      const cutAmt = n.id === 5 ? cut5P : n.id === 3 ? cut3P : 0;
+      const isActive = phase.u === n.id && phase.kind !== 'build';
+      const hasDp = dpVisible[n.id];
+      const boxW = 148, boxH = 84;
+
+      ctx.save();
+      ctx.translate(n.x, n.y);
+      ctx.scale(enterP, enterP);
+      if (isActive) {
+        const pulse = 1 + 0.04 * Math.sin(t * 7);
+        ctx.scale(pulse, pulse);
+      }
+
+      // Soft aura for active node
+      if (isActive) {
+        K.roundRect(ctx, -boxW / 2 - 7, -boxH / 2 - 7, boxW + 14, boxH + 14, 24);
+        ctx.fillStyle = K.hexAlpha(n.op === 1 ? PALETTE.must : PALETTE.accent, 0.18);
+        ctx.fill();
+      }
+
+      // Card body
+      K.roundRect(ctx, -boxW / 2, -boxH / 2, boxW, boxH, 18);
+      ctx.fillStyle = isCut ? 'rgba(42,12,20,0.82)' : PALETTE.card;
+      ctx.fill();
+      ctx.strokeStyle = isCut
+        ? PALETTE.prune
+        : isActive
+          ? (n.op === 1 ? PALETTE.must : PALETTE.accent)
+          : hasDp
+            ? (n.dpFinal < 0 ? PALETTE.neg : 'rgba(52,211,153,0.68)')
+            : 'rgba(203,213,225,0.28)';
+      ctx.lineWidth = isActive ? 3.5 : 2;
+      ctx.stroke();
+
+      // Node id & op pill top row
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = PALETTE.muted;
+      ctx.fillText(`u=${n.id}`, -boxW / 2 + 12, -24);
+
+      if (!n.leaf) {
+        const tagCol = n.op === 1 ? PALETTE.must : PALETTE.opt;
+        K.roundRect(ctx, 2, -35, 62, 22, 11);
+        ctx.fillStyle = K.hexAlpha(tagCol, 0.22);
+        ctx.fill();
+        ctx.strokeStyle = tagCol;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = tagCol;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(`op=${n.op}`, 33, -24);
+      } else {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'rgba(148,163,184,0.75)';
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('LEAF', boxW / 2 - 12, -24);
+      }
+
+      // Score value center
+      ctx.textAlign = 'center';
+      ctx.font = '700 22px "Adwaita Sans", "Inter", sans-serif';
+      ctx.fillStyle = isCut ? K.hexAlpha('#fda4af', 0.65) : (n.score < 0 ? PALETTE.neg : '#f8fafc');
+      ctx.fillText(`s = ${n.score}`, 0, 4);
+
+      // DP bottom readout
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      if (isCut && cutAmt > 0.4) {
+        ctx.fillStyle = PALETTE.prune;
+        ctx.fillText(`= 0 (was ${n.dpFinal})`, 0, 29);
+      } else if (hasDp) {
+        ctx.fillStyle = n.dpFinal < 0 ? PALETTE.neg : PALETTE.accent;
+        ctx.fillText(`dp[${n.id}] = ${n.dpFinal}`, 0, 29);
+      } else {
+        ctx.fillStyle = 'rgba(148,163,184,0.5)';
+        ctx.fillText(`dp[${n.id}] = ?`, 0, 29);
+      }
+      ctx.restore();
+    });
+
+    drawOrderTape(t, phase);
+    drawFormulaCard(t, phase);
+
+    K.drawCodePanel(ctx, 960, 250, 896, 560, CODE, phase.line, PALETTE.accent, 'SOLUTION.PY  •  BOTTOM-UP BFS DP');
+
+    // Bottom tiny invariant note under code panel
+    ctx.save();
+    K.drawPill(ctx, 1408, 860, 660, 48, 'op=1: drop mn  |  op=0: drop min(0,mn)', PALETTE.accent);
+    ctx.restore();
+
+    const outroAlpha = K.easeOut(K.seg(t, DURATION - 3.6, DURATION - 2.9));
+    K.drawOutroBadge(ctx, outroAlpha, {
+      title: 'Max Score = 24',
+      subtitle: 'u=2 cut (-4), u=1 forced to cut (+5), u=0 kept both',
+      time: 'O(n)',
+      space: 'O(n)',
+      accent: PALETTE.accent,
+    });
+
+    K.drawProgress(ctx, t, DURATION, PALETTE.accent);
+  };
+
+  window.__SCENE_READY = true;
+  window.renderFrame(window.PREVIEW_TIME);
+})();
+</script>
+</body>
+</html>

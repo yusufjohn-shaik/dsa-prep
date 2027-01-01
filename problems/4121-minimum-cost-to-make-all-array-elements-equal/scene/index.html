@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 4121 — Minimum Cost to Make All Array Elements Equal</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #08101c; display: flex; align-items: center; justify-content: center; }
+    canvas { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+  </style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+(() => {
+  const K = window.Kit;
+  const ctx = K.setupCanvas();
+
+  const PALETTE = {
+    bg0: '#08101c',
+    bg1: '#102033',
+    glow: 'rgba(245,158,11,0.11)',
+    grid: 'rgba(148,163,184,0.045)',
+    accent: '#f59e0b',
+    keep: '#38bdf8',
+    paint: '#fb923c',
+    skip: '#64748b',
+    best: '#4ade80',
+    card: 'rgba(11,22,38,0.92)',
+    muted: '#94a3b8',
+  };
+
+  const CODE = [
+    'def minCost(self, nums: list[int]) -> int:',
+    '    n = len(nums)',
+    '    best = float("inf")',
+    '    i = 0',
+    '    while i < n:',
+    '        j = i',
+    '        while j+1 < n and nums[j+1] == nums[i]:',
+    '            j += 1',
+    '        if i <= n - 2 and j >= 1:',
+    '            cost = (i + n - 1 - j) * nums[i]',
+    '            best = min(best, cost)',
+    '        i = j + 1',
+    '    return best',
+  ];
+
+  // Verified trace for nums = [2, 5, 5, 8, 3, 3, 3, 1], n = 8
+  const NUMS = [2, 5, 5, 8, 3, 3, 3, 1];
+  const N = NUMS.length;
+  const RUNS = [
+    { i: 0, j: 0, val: 2, elig: false, reason: 'j=0 < 1', left: 0, right: 7, cost: null, bestAfter: '∞', isNewBest: false },
+    { i: 1, j: 2, val: 5, elig: true,  reason: 'OK',      left: 1, right: 5, cost: 30,   bestAfter: '30', isNewBest: true },
+    { i: 3, j: 3, val: 8, elig: true,  reason: 'OK',      left: 3, right: 4, cost: 56,   bestAfter: '30', isNewBest: false },
+    { i: 4, j: 6, val: 3, elig: true,  reason: 'OK',      left: 4, right: 1, cost: 15,   bestAfter: '15', isNewBest: true },
+    { i: 7, j: 7, val: 1, elig: false, reason: 'i=7 > 6', left: 7, right: 0, cost: null, bestAfter: '15', isNewBest: false },
+  ];
+
+  const DURATION = 28;
+  window.SCENE_DURATION = DURATION;
+  window.PREVIEW_TIME = 18.8; // Winning run [4..6] val=3 showing paint-fill blueprint & cost=5*3=15
+
+  window.SCENE_BEATS = [
+    { t: 0.4, label: 'Scan Equal Runs', sfx: 'tick' },
+    { t: 3.6, label: '[0..0] Skip j<1', sfx: 'error' },
+    { t: 7.4, label: '[1..2] Cost = 30', sfx: 'chime' },
+    { t: 12.2, label: '[3..3] Cost = 56', sfx: 'step' },
+    { t: 16.6, label: '[4..6] Cost = 15', sfx: 'chime' },
+    { t: 21.0, label: '[7..7] Skip i>n-2', sfx: 'error' },
+    { t: 24.4, label: 'Return best = 15', sfx: 'solved' },
+  ];
+
+  function getState(t) {
+    if (t < 2.6) {
+      return {
+        runIdx: -1, phase: 'intro', line: 3, bestText: '∞', showPaint: false, completed: 0,
+        cap: 'Scan contiguous equal runs [i..j] — convert outside cells',
+      };
+    }
+    const ranges = [
+      [2.6, 6.2, 0],
+      [6.2, 10.8, 1],
+      [10.8, 15.2, 2],
+      [15.2, 20.0, 3],
+      [20.0, 24.0, 4],
+    ];
+    for (const [a, b, idx] of ranges) {
+      if (t < b) {
+        const r = RUNS[idx];
+        const p = (t - a) / (b - a);
+        const prevBest = idx === 0 ? '∞' : RUNS[idx - 1].bestAfter;
+        if (p < 0.34) {
+          return {
+            runIdx: idx, phase: 'scan', line: r.j > r.i ? 7 : 6, bestText: prevBest,
+            showPaint: false, completed: idx,
+            cap: `Expand run from i=${r.i}: equal value ${r.val} stops at j=${r.j}`,
+            subP: p,
+          };
+        }
+        if (!r.elig) {
+          return {
+            runIdx: idx, phase: 'skip', line: 8, bestText: prevBest,
+            showPaint: false, completed: idx + 1,
+            cap: `Run [${r.i}..${r.j}] val=${r.val}: SKIP (${r.reason} fails guard)`,
+            subP: p,
+          };
+        }
+        if (p < 0.72) {
+          return {
+            runIdx: idx, phase: 'cost', line: 9, bestText: prevBest,
+            showPaint: true, completed: idx,
+            cap: `Outside = ${r.left} + ${r.right} = ${r.left + r.right} → cost = ${r.left + r.right} × ${r.val} = ${r.cost}`,
+            subP: p,
+          };
+        }
+        return {
+          runIdx: idx, phase: 'update', line: 10, bestText: r.bestAfter,
+          showPaint: true, completed: idx + 1,
+          cap: r.isNewBest
+            ? `New minimum! best = min(${prevBest}, ${r.cost}) = ${r.bestAfter}`
+            : `Keep best = ${r.bestAfter}  (${r.cost} ≥ ${r.bestAfter})`,
+          subP: p,
+        };
+      }
+    }
+    return {
+      runIdx: 3, phase: 'done', line: 12, bestText: '15', showPaint: true, completed: 5,
+      cap: 'Loop finished → return best = 15 (keep run [4..6] of 3s)',
+      subP: 1,
+    };
+  }
+
+  function drawBars(state, t) {
+    const startX = 112;
+    const baseY = 570;
+    const colW = 84;
+    const gap = 14;
+    const maxH = 236;
+    const unitH = maxH / 8; // values 1..8
+
+    const active = state.runIdx >= 0 ? RUNS[state.runIdx] : null;
+    const paintP = state.showPaint ? K.easeOut(K.clamp(((state.subP || 1) - 0.34) / 0.25)) : 0;
+
+    ctx.save();
+    // Subtle blueprint baseline & y-axis ticks
+    ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(startX - 18, baseY);
+    ctx.lineTo(startX + N * colW + (N - 1) * gap + 18, baseY);
+    ctx.stroke();
+
+    // Target height dashed line when painting outside cells
+    if (active && state.showPaint) {
+      const targetY = baseY - active.val * unitH;
+      ctx.save();
+      ctx.setLineDash([9, 7]);
+      ctx.strokeStyle = K.hexAlpha(active.isNewBest && state.phase !== 'cost' ? PALETTE.best : PALETTE.accent, 0.85);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(startX - 14, targetY);
+      ctx.lineTo(startX + N * colW + (N - 1) * gap + 14, targetY);
+      ctx.stroke();
+      ctx.restore();
+
+      // Target level tag on left margin
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = PALETTE.accent;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`h=${active.val}`, startX - 20, targetY);
+    }
+
+    // Draw each column
+    for (let k = 0; k < N; k++) {
+      const x = startX + k * (colW + gap);
+      const val = NUMS[k];
+      const h = val * unitH;
+      const enter = K.easeOut(K.seg(t, 0.1 + k * 0.07, 0.45 + k * 0.07));
+      const drawH = h * enter;
+      const inRun = active && k >= active.i && k <= active.j;
+      const isOutside = active && state.showPaint && !inRun;
+      const isSkippedRun = active && inRun && state.phase === 'skip';
+      const isBestRun = (state.phase === 'done' || (state.phase === 'update' && active.isNewBest)) && inRun;
+
+      // Original bar
+      K.roundRect(ctx, x, baseY - drawH, colW, drawH, 10);
+      if (isSkippedRun) {
+        ctx.fillStyle = 'rgba(100,116,139,0.28)';
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.5;
+      } else if (isBestRun) {
+        ctx.fillStyle = K.hexAlpha(PALETTE.best, 0.28);
+        ctx.strokeStyle = PALETTE.best;
+        ctx.lineWidth = 3.5;
+      } else if (inRun) {
+        ctx.fillStyle = K.hexAlpha(PALETTE.keep, 0.28);
+        ctx.strokeStyle = PALETTE.keep;
+        ctx.lineWidth = 3.5;
+      } else {
+        ctx.fillStyle = isOutside ? 'rgba(30,41,59,0.42)' : 'rgba(56,189,248,0.12)';
+        ctx.strokeStyle = isOutside ? 'rgba(148,163,184,0.22)' : 'rgba(148,163,184,0.38)';
+        ctx.lineWidth = 1.8;
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      // Paint-fill ghost overlay at height active.val on outside cells
+      if (isOutside && paintP > 0.02) {
+        const ghostH = active.val * unitH * paintP;
+        K.roundRect(ctx, x + 3, baseY - ghostH, colW - 6, ghostH, 8);
+        ctx.fillStyle = K.hexAlpha(PALETTE.paint, 0.34);
+        ctx.fill();
+        ctx.strokeStyle = PALETTE.paint;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Cost per painted cell
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillStyle = '#ffedd5';
+        ctx.fillText(`+${active.val}`, x + colW / 2, baseY - ghostH / 2);
+      }
+
+      // Skip diagonal X hatch
+      if (isSkippedRun) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(239,68,68,0.75)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(x + 12, baseY - drawH + 10);
+        ctx.lineTo(x + colW - 12, baseY - 10);
+        ctx.moveTo(x + colW - 12, baseY - drawH + 10);
+        ctx.lineTo(x + 12, baseY - 10);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Value label above bar
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.font = '700 22px "Adwaita Sans", "Inter", sans-serif';
+      ctx.fillStyle = isSkippedRun ? '#fca5a5' : (inRun ? '#f8fafc' : isOutside ? 'rgba(203,213,225,0.48)' : '#e2e8f0');
+      ctx.fillText(String(val), x + colW / 2, baseY - drawH - 8);
+
+      // Index beneath baseline
+      ctx.textBaseline = 'top';
+      ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = inRun ? PALETTE.accent : 'rgba(148,163,184,0.72)';
+      ctx.fillText(String(k), x + colW / 2, baseY + 12);
+    }
+
+    // Left / right outside span callouts underneath indices
+    if (active && state.showPaint) {
+      if (active.left > 0) {
+        const lx1 = startX;
+        const lx2 = startX + active.left * colW + (active.left - 1) * gap;
+        ctx.strokeStyle = PALETTE.paint;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(lx1 + 4, baseY + 42); ctx.lineTo(lx1 + 4, baseY + 50);
+        ctx.lineTo(lx2 - 4, baseY + 50); ctx.lineTo(lx2 - 4, baseY + 42);
+        ctx.stroke();
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillStyle = PALETTE.paint;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`left i=${active.left}`, (lx1 + lx2) / 2, baseY + 54);
+      }
+      if (active.right > 0) {
+        const rx1 = startX + (active.j + 1) * (colW + gap);
+        const rx2 = startX + N * colW + (N - 1) * gap;
+        ctx.strokeStyle = PALETTE.paint;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(rx1 + 4, baseY + 42); ctx.lineTo(rx1 + 4, baseY + 50);
+        ctx.lineTo(rx2 - 4, baseY + 50); ctx.lineTo(rx2 - 4, baseY + 42);
+        ctx.stroke();
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillStyle = PALETTE.paint;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`right=${active.right}`, (rx1 + rx2) / 2, baseY + 54);
+      }
+    }
+
+    // Active run [i..j] bracket above bars
+    if (active) {
+      const bx1 = startX + active.i * (colW + gap);
+      const bx2 = startX + active.j * (colW + gap) + colW;
+      const bracketY = 266;
+      const col = state.phase === 'skip' ? '#ef4444' : isAnyBest(state, active) ? PALETTE.best : PALETTE.keep;
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(bx1 + 6, bracketY + 12);
+      ctx.lineTo(bx1 + 6, bracketY);
+      ctx.lineTo(bx2 - 6, bracketY);
+      ctx.lineTo(bx2 - 6, bracketY + 12);
+      ctx.stroke();
+
+      const tag = state.phase === 'skip'
+        ? `SKIP (${active.reason})`
+        : active.i === active.j
+          ? `i=j=${active.i}`
+          : `i=${active.i}..j=${active.j}`;
+      const pillW = Math.max(120, tag.length * 11 + 28);
+      K.roundRect(ctx, (bx1 + bx2) / 2 - pillW / 2, bracketY - 34, pillW, 28, 14);
+      ctx.fillStyle = K.hexAlpha(col, 0.22);
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(tag, (bx1 + bx2) / 2, bracketY - 20);
+    }
+
+    ctx.restore();
+  }
+
+  function isAnyBest(state, active) {
+    return state.phase === 'done' || (state.phase === 'update' && active && active.isNewBest);
+  }
+
+  function drawRunLedger(state) {
+    const startX = 96;
+    const y = 684;
+    const w = 152;
+    const gap = 12;
+
+    ctx.save();
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = PALETTE.muted;
+    ctx.textAlign = 'left';
+    ctx.fillText('RUNS  •  guard: i ≤ 6 and j ≥ 1', startX, y - 24);
+
+    RUNS.forEach((r, idx) => {
+      const rx = startX + idx * (w + gap);
+      const isCur = state.runIdx === idx;
+      const done = idx < state.completed;
+      const isChampion = done && r.cost === 15 && state.bestText === '15';
+      const isTempBest = done && r.cost === 30 && state.bestText === '30';
+
+      K.roundRect(ctx, rx, y, w, 104, 14);
+      ctx.fillStyle = isChampion
+        ? K.hexAlpha(PALETTE.best, 0.18)
+        : isTempBest
+          ? K.hexAlpha(PALETTE.accent, 0.14)
+          : isCur
+            ? K.hexAlpha(PALETTE.keep, 0.16)
+            : PALETTE.card;
+      ctx.fill();
+      ctx.strokeStyle = isChampion
+        ? PALETTE.best
+        : isTempBest
+          ? PALETTE.accent
+          : isCur
+            ? (state.phase === 'skip' ? '#ef4444' : PALETTE.keep)
+            : 'rgba(148,163,184,0.22)';
+      ctx.lineWidth = (isCur || isChampion) ? 3 : 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(`[${r.i}..${r.j}] v=${r.val}`, rx + w / 2, y + 26);
+
+      if (!done && !isCur) {
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillStyle = 'rgba(148,163,184,0.45)';
+        ctx.fillText('pending', rx + w / 2, y + 62);
+      } else if (!r.elig) {
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillStyle = '#f87171';
+        ctx.fillText('SKIP', rx + w / 2, y + 54);
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillStyle = '#fca5a5';
+        ctx.fillText(r.reason, rx + w / 2, y + 80);
+      } else {
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillStyle = PALETTE.paint;
+        ctx.fillText(`${r.left + r.right} × ${r.val}`, rx + w / 2, y + 54);
+        ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillStyle = isChampion ? PALETTE.best : isTempBest ? PALETTE.accent : '#f1f5f9';
+        ctx.fillText(`= ${r.cost}`, rx + w / 2, y + 82);
+      }
+    });
+    ctx.restore();
+  }
+
+  window.renderFrame = function (t) {
+    const state = getState(t);
+    K.drawBg(ctx, PALETTE);
+
+    K.drawHeader(ctx, {
+      lc: '4121',
+      title: 'Minimum Cost to Make All Elements Equal',
+      tag: 'TWO POINTERS',
+      lang: 'PYTHON3',
+      accent: PALETTE.accent,
+    });
+
+    K.drawCaption(ctx, state.cap, state.phase === 'skip' ? '#f87171' : isAnyBest(state, state.runIdx >= 0 ? RUNS[state.runIdx] : null) ? PALETTE.best : PALETTE.accent, 1);
+
+    drawBars(state, t);
+    drawRunLedger(state);
+
+    // Bottom live formula bar
+    const active = state.runIdx >= 0 ? RUNS[state.runIdx] : null;
+    ctx.save();
+    K.roundRect(ctx, 96, 816, 808, 76, 18);
+    ctx.fillStyle = PALETTE.card;
+    ctx.fill();
+    ctx.strokeStyle = K.hexAlpha(state.bestText === '15' ? PALETTE.best : PALETTE.accent, 0.45);
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = '#e2e8f0';
+    const eqText = active && active.elig && state.showPaint
+      ? `(${active.i} + ${N - 1} − ${active.j}) × ${active.val} = ${active.cost}`
+      : active && !active.elig && state.phase === 'skip'
+        ? `guard failed: ${active.reason}`
+        : 'cost = (i + n − 1 − j) × nums[i]';
+    ctx.fillText(eqText, 128, 854);
+
+    K.drawPill(ctx, 766, 854, 224, 48, `best = ${state.bestText}`, state.bestText === '15' ? PALETTE.best : PALETTE.accent);
+    ctx.restore();
+
+    K.drawCodePanel(ctx, 960, 250, 896, 510, CODE, state.line, PALETTE.accent, 'SOLUTION.PY  •  RUN-LENGTH SCAN');
+
+    K.drawPill(ctx, 1408, 822, 660, 48, 'Guard skips edge singletons [0] & [n-1]', PALETTE.keep);
+
+    const outroAlpha = K.easeOut(K.seg(t, DURATION - 3.6, DURATION - 2.9));
+    K.drawOutroBadge(ctx, outroAlpha, {
+      title: 'Minimum Cost = 15',
+      subtitle: 'Keep run [4..6] of 3s: paint (4 + 1) × 3 = 15',
+      time: 'O(n)',
+      space: 'O(1)',
+      accent: PALETTE.accent,
+    });
+
+    K.drawProgress(ctx, t, DURATION, PALETTE.accent);
+  };
+
+  window.__SCENE_READY = true;
+  window.renderFrame(window.PREVIEW_TIME);
+})();
+</script>
+</body>
+</html>

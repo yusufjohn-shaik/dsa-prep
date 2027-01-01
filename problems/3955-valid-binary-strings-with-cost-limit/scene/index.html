@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 3955 — Valid Binary Strings With Cost Limit</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { width: 1920px; height: 1080px; overflow: hidden; background: #080c18; }
+    canvas { display: block; width: 1920px; height: 1080px; }
+  </style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+(function () {
+  const K = window.Kit;
+  const ctx = K.setupCanvas();
+
+  const PAL = {
+    bg0: '#080c18',
+    bg1: '#0f1830',
+    glow: 'rgba(56,189,248,0.11)',
+    grid: 'rgba(148,163,184,0.035)',
+    accent: '#38bdf8',
+    pass: '#10b981',
+    reject: '#f43f5e',
+    cost: '#f59e0b',
+    muted: '#94a3b8',
+    ink: '#f8fafc',
+  };
+
+  const CODE_LINES = [
+    'def generateValidStrings(self, n, k):',
+    '  ans = []',
+    '  for x in range(1 << n):',
+    "    s = format(x, f'0{n}b')",
+    "    if '11' in s:",
+    '      continue',
+    '    cost = 0',
+    '    for i in range(n):',
+    "      if s[i] == '1':",
+    '        cost += i',
+    '    if cost <= k:',
+    '      ans.append(s)',
+    '  return ans',
+  ];
+
+  // Exact trace for n = 3, k = 1
+  const N = 3, LIMIT = 1;
+  const ITEMS = [
+    { x: 0, s: '000', has11: false, pairIdx: -1, ones: [],  cost: 0, ok: true,  reason: 'keep' },
+    { x: 1, s: '001', has11: false, pairIdx: -1, ones: [2], cost: 2, ok: false, reason: 'over' },
+    { x: 2, s: '010', has11: false, pairIdx: -1, ones: [1], cost: 1, ok: true,  reason: 'keep' },
+    { x: 3, s: '011', has11: true,  pairIdx: 1,  ones: [1,2], cost: null, ok: false, reason: '11' },
+    { x: 4, s: '100', has11: false, pairIdx: -1, ones: [0], cost: 0, ok: true,  reason: 'keep' },
+    { x: 5, s: '101', has11: false, pairIdx: -1, ones: [0,2], cost: 2, ok: false, reason: 'over' },
+    { x: 6, s: '110', has11: true,  pairIdx: 0,  ones: [0,1], cost: null, ok: false, reason: '11' },
+    { x: 7, s: '111', has11: true,  pairIdx: 0,  ones: [0,1,2], cost: null, ok: false, reason: '11' },
+  ];
+
+  // Time windows for each candidate (seconds)
+  // Intro: 0..2.4, items: 8 slots spanning 2.4..25.6 (2.9s each), wrap: 25.6..26.4, outro: 26.4..30.0
+  const T_START = 2.4;
+  const SLOT = 2.9;
+
+  window.SCENE_DURATION = 30.0;
+  window.PREVIEW_TIME = 18.7; // x=5 ("101"): passes Gate 1, fails Gate 2 (cost 2 > 1)
+  window.SCENE_BEATS = [
+    { t: 0.4,  label: 'Scan 2^3 strings',  sfx: 'tick' },
+    { t: 3.9,  label: '000: cost 0 <= 1',  sfx: 'chime' },
+    { t: 6.8,  label: '001: cost 2 > 1',   sfx: 'error' },
+    { t: 9.7,  label: '010: cost 1 <= 1',  sfx: 'chime' },
+    { t: 12.6, label: "011: reject '11'",  sfx: 'error' },
+    { t: 15.5, label: '100: cost 0 <= 1',  sfx: 'chime' },
+    { t: 18.4, label: '101: cost 2 > 1',   sfx: 'error' },
+    { t: 21.3, label: "110: reject '11'",  sfx: 'error' },
+    { t: 26.4, label: 'ans: 3 strings',    sfx: 'solved' },
+  ];
+
+  function drawPanel(x, y, w, h, stroke, fill = 'rgba(13,20,38,0.86)', r = 16) {
+    K.roundRect(ctx, x, y, w, h, r);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  window.renderFrame = function (t) {
+    K.drawBg(ctx, PAL);
+    K.drawHeader(ctx, {
+      lc: 3955,
+      title: 'Valid Binary Strings With Cost Limit',
+      tag: 'Bitmask Enum',
+      lang: 'Python3',
+      accent: PAL.accent,
+    });
+
+    // Determine phase
+    const inIntro = t < T_START;
+    const rawIdx = Math.floor((t - T_START) / SLOT);
+    const activeIdx = inIntro ? -1 : Math.min(ITEMS.length - 1, Math.max(0, rawIdx));
+    const local = inIntro ? 0 : (t - T_START - activeIdx * SLOT);
+    const doneAll = t >= T_START + ITEMS.length * SLOT;
+    const cur = activeIdx >= 0 ? ITEMS[activeIdx] : ITEMS[0];
+
+    // Active line + caption
+    let activeLine = 0;
+    let caption = 'Example: n = 3, k = 1  •  Enumerate x in 0..7';
+    let capColor = PAL.accent;
+
+    if (!inIntro && !doneAll) {
+      if (local < 0.55) {
+        activeLine = 3;
+        caption = `x = ${cur.x}  →  s = "${cur.s}"  (3-bit binary)`;
+        capColor = PAL.accent;
+      } else if (local < 1.15) {
+        activeLine = cur.has11 ? 5 : 4;
+        if (cur.has11) {
+          caption = `"${cur.s}" contains "11"  →  continue (skip)`;
+          capColor = PAL.reject;
+        } else {
+          caption = `"${cur.s}" has no "11"  →  check index cost`;
+          capColor = PAL.pass;
+        }
+      } else if (cur.has11) {
+        activeLine = 5;
+        caption = `REJECT "${cur.s}"  (adjacent 1s forbidden)`;
+        capColor = PAL.reject;
+      } else if (local < 2.05) {
+        activeLine = 9;
+        const sumExpr = cur.ones.length ? cur.ones.join(' + ') : '0';
+        caption = `Sum indices of '1':  cost = ${sumExpr} = ${cur.cost}`;
+        capColor = PAL.cost;
+      } else {
+        activeLine = cur.ok ? 11 : 10;
+        if (cur.ok) {
+          caption = `cost ${cur.cost} <= ${LIMIT}  →  append "${cur.s}"`;
+          capColor = PAL.pass;
+        } else {
+          caption = `cost ${cur.cost} > ${LIMIT}  →  drop "${cur.s}"`;
+          capColor = PAL.reject;
+        }
+      }
+    } else if (doneAll) {
+      activeLine = 12;
+      caption = 'Return ans = ["000", "010", "100"]';
+      capColor = PAL.pass;
+    }
+
+    K.drawCaption(ctx, caption, capColor, 1);
+
+    // Top input pill strip inside left stage [74..920, y:218..266]
+    K.drawPill(ctx, 190, 244, 220, 44, `n=${N}, k=${LIMIT}`, PAL.accent);
+    const scannedCount = doneAll ? 8 : Math.max(0, activeIdx + 1);
+    K.drawPill(ctx, 455, 244, 230, 44, `x = ${scannedCount}/8`, '#cbd5e1');
+    const keptSoFar = ITEMS.filter((it, idx) => {
+      if (!it.ok) return false;
+      if (doneAll) return true;
+      if (idx < activeIdx) return true;
+      if (idx === activeIdx && local >= 2.15) return true;
+      return false;
+    }).length;
+    K.drawPill(ctx, 755, 244, 290, 44, `ans.len = ${keptSoFar}`, PAL.pass);
+
+    // Left rail: all 8 binary candidates [x: 78..330, y: 290..906]
+    drawPanel(78, 290, 252, 616, 'rgba(148,163,184,0.22)', 'rgba(10,16,32,0.88)', 16);
+    ctx.fillStyle = PAL.muted;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('1 << 3 = 8 STRINGS', 204, 316);
+
+    ITEMS.forEach((it, idx) => {
+      const ry = 342 + idx * 69;
+      const isCur = !inIntro && !doneAll && idx === activeIdx;
+      const resolved = doneAll || idx < activeIdx || (idx === activeIdx && (
+        (it.has11 && local >= 1.15) || (!it.has11 && local >= 2.05)
+      ));
+
+      let border = 'rgba(148,163,184,0.18)';
+      let bg = 'rgba(255,255,255,0.03)';
+      let badge = 'WAIT';
+      let badgeCol = '#64748b';
+      if (resolved) {
+        if (it.ok) {
+          border = PAL.pass; bg = K.hexAlpha(PAL.pass, 0.14);
+          badge = 'KEEP'; badgeCol = PAL.pass;
+        } else if (it.has11) {
+          border = PAL.reject; bg = K.hexAlpha(PAL.reject, 0.11);
+          badge = "'11'"; badgeCol = PAL.reject;
+        } else {
+          border = PAL.cost; bg = K.hexAlpha(PAL.cost, 0.12);
+          badge = `>${LIMIT}`; badgeCol = PAL.cost;
+        }
+      } else if (isCur) {
+        border = PAL.accent; bg = K.hexAlpha(PAL.accent, 0.18);
+        badge = 'SCAN'; badgeCol = PAL.accent;
+      }
+
+      K.roundRect(ctx, 94, ry, 220, 56, 12);
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.strokeStyle = border;
+      ctx.lineWidth = isCur ? 3 : 1.6;
+      ctx.stroke();
+
+      ctx.font = '700 18px "Adwaita Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(`${it.x}:`, 108, ry + 29);
+      ctx.fillStyle = isCur ? '#ffffff' : '#e2e8f0';
+      ctx.font = '700 22px "Adwaita Mono", monospace';
+      ctx.fillText(it.s, 140, ry + 29);
+
+      // Right mini status chip
+      K.roundRect(ctx, 224, ry + 13, 76, 30, 8);
+      ctx.fillStyle = K.hexAlpha(badgeCol, 0.22);
+      ctx.fill();
+      ctx.strokeStyle = badgeCol;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = badgeCol === '#64748b' ? '#cbd5e1' : '#f8fafc';
+      ctx.font = '700 15px "Adwaita Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(badge, 262, ry + 29);
+    });
+
+    // Active connector beam from rail row to inspection bay
+    if (!inIntro && !doneAll) {
+      const sy = 342 + activeIdx * 69 + 28;
+      K.drawArrow(ctx, 316, sy, 366, 392, capColor, 3, 12);
+    }
+
+    // Inspection Bay [x: 368..918, y: 290..736]
+    drawPanel(368, 290, 550, 446, K.hexAlpha(capColor, 0.55), 'rgba(11,18,36,0.92)', 18);
+    ctx.fillStyle = PAL.accent;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('INSPECTION BAY  •  DECODED BITS', 392, 318);
+
+    // 3 big bit tiles with index labels above
+    const tileW = 104, tileH = 92, gap = 28;
+    const tx0 = 368 + (550 - (3 * tileW + 2 * gap)) / 2;
+    const ty = 370;
+
+    // Pair '11' highlight bracket
+    const showGate1 = !inIntro && (doneAll || local >= 0.55);
+    if (showGate1 && !doneAll && cur.has11) {
+      const px = tx0 + cur.pairIdx * (tileW + gap) - 10;
+      const pw = tileW * 2 + gap + 20;
+      const pulse = 0.72 + 0.28 * Math.sin(t * 10);
+      K.roundRect(ctx, px, ty - 10, pw, tileH + 20, 16);
+      ctx.fillStyle = K.hexAlpha(PAL.reject, 0.16 * pulse);
+      ctx.fill();
+      ctx.strokeStyle = PAL.reject;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+    }
+
+    for (let i = 0; i < N; i++) {
+      const bx = tx0 + i * (tileW + gap);
+      const ch = cur.s[i];
+      const isOne = ch === '1';
+      const inBadPair = showGate1 && !doneAll && cur.has11 && (i === cur.pairIdx || i === cur.pairIdx + 1);
+      const counted = !inIntro && !doneAll && !cur.has11 && local >= 1.15 + i * 0.25 && isOne;
+
+      // Index weight label above
+      ctx.fillStyle = counted ? PAL.cost : PAL.muted;
+      ctx.font = '700 17px "Adwaita Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`i = ${i}`, bx + tileW / 2, ty - 24);
+
+      K.roundRect(ctx, bx, ty, tileW, tileH, 14);
+      ctx.fillStyle = inBadPair
+        ? K.hexAlpha(PAL.reject, 0.28)
+        : isOne
+          ? K.hexAlpha(counted ? PAL.cost : PAL.accent, 0.22)
+          : 'rgba(255,255,255,0.04)';
+      ctx.fill();
+      ctx.strokeStyle = inBadPair ? PAL.reject : isOne ? (counted ? PAL.cost : PAL.accent) : 'rgba(148,163,184,0.32)';
+      ctx.lineWidth = inBadPair || counted ? 3 : 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 44px "Adwaita Mono", monospace';
+      ctx.fillText(ch, bx + tileW / 2, ty + tileH / 2 + 2);
+
+      // +i contribution badge below tile
+      if (!inIntro && !doneAll && !cur.has11 && local >= 1.15 + i * 0.25) {
+        ctx.fillStyle = isOne ? PAL.cost : '#64748b';
+        ctx.font = '700 16px "Adwaita Mono", monospace';
+        ctx.fillText(isOne ? `+${i}` : '+0', bx + tileW / 2, ty + tileH + 22);
+      }
+    }
+
+    // GATE 1 bar: '11' in s?
+    const g1Y = 516;
+    const g1State = inIntro ? 'idle' : (doneAll ? 'idle' : (local < 0.55 ? 'idle' : (cur.has11 ? 'fail' : 'pass')));
+    const g1Col = g1State === 'pass' ? PAL.pass : g1State === 'fail' ? PAL.reject : '#64748b';
+    drawPanel(394, g1Y, 498, 66, g1Col, K.hexAlpha(g1Col, 0.12), 14);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 20px "Adwaita Mono", monospace';
+    ctx.fillText("GATE 1:  '11' in s ?", 418, g1Y + 34);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = g1Col === '#64748b' ? '#94a3b8' : g1Col;
+    const g1Txt = g1State === 'pass' ? 'NO  (OK)' : g1State === 'fail' ? 'YES  (SKIP)' : '---';
+    ctx.fillText(g1Txt, 868, g1Y + 34);
+
+    // GATE 2 bar: cost meter <= k
+    const g2Y = 602;
+    const skipG2 = !inIntro && !doneAll && cur.has11 && local >= 1.15;
+    let shownCost = 0;
+    if (!inIntro && !doneAll && !cur.has11) {
+      for (const idx of cur.ones) {
+        if (local >= 1.15 + idx * 0.25) shownCost += idx;
+      }
+    }
+    const g2Resolved = !inIntro && !doneAll && !cur.has11 && local >= 2.05;
+    const g2Col = skipG2 ? '#475569' : g2Resolved ? (cur.ok ? PAL.pass : PAL.reject) : (shownCost > LIMIT ? PAL.reject : PAL.cost);
+    drawPanel(394, g2Y, 498, 110, g2Col, K.hexAlpha(g2Col, 0.10), 14);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = skipG2 ? '#64748b' : '#f8fafc';
+    ctx.font = '700 20px "Adwaita Mono", monospace';
+    ctx.fillText('GATE 2:  cost <= k', 418, g2Y + 30);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = skipG2 ? '#64748b' : g2Col;
+    const g2Right = skipG2 ? 'SKIPPED' : (!inIntro && !doneAll ? `${shownCost} / limit ${LIMIT}` : `limit ${LIMIT}`);
+    ctx.fillText(g2Right, 868, g2Y + 30);
+
+    // Horizontal gauge track (0..3 scale)
+    const gx = 418, gw = 450, gy = g2Y + 58, gh = 26;
+    K.roundRect(ctx, gx, gy, gw, gh, 13);
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    ctx.fill();
+
+    const maxScale = 3;
+    const fillFrac = skipG2 ? 0 : Math.min(1, shownCost / maxScale);
+    if (fillFrac > 0.01) {
+      K.roundRect(ctx, gx, gy, gw * fillFrac, gh, 13);
+      ctx.fillStyle = g2Col;
+      ctx.fill();
+    }
+    // Threshold marker at k = 1
+    const limX = gx + (LIMIT / maxScale) * gw;
+    ctx.strokeStyle = '#f8fafc';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(limX, gy - 8);
+    ctx.lineTo(limX, gy + gh + 8);
+    ctx.stroke();
+
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#94a3b8';
+    for (let v = 0; v <= maxScale; v++) {
+      const vx = gx + (v / maxScale) * gw;
+      ctx.fillText(`${v}`, vx, gy + gh + 16);
+    }
+
+    // Output Shelf ans = [...] [x: 368..918, y: 760..906]
+    drawPanel(368, 760, 550, 146, K.hexAlpha(PAL.pass, 0.5), 'rgba(9,16,28,0.92)', 18);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PAL.pass;
+    ctx.font = '700 16px "Adwaita Mono", monospace';
+    ctx.fillText('OUTPUT SHELF  •  ans', 392, 788);
+
+    const winners = ['000', '010', '100'];
+    const winItemIdx = [0, 2, 4];
+    winners.forEach((ws, wi) => {
+      const sx = 394 + wi * 172;
+      const sy = 814;
+      const unlocked = doneAll || activeIdx > winItemIdx[wi] ||
+        (activeIdx === winItemIdx[wi] && local >= 2.15);
+      const pop = unlocked ? K.easeBack(doneAll ? 1 : (activeIdx > winItemIdx[wi] ? 1 : K.seg(local, 2.15, 2.55))) : 0;
+
+      K.roundRect(ctx, sx, sy, 152, 68, 14);
+      ctx.fillStyle = unlocked ? K.hexAlpha(PAL.pass, 0.18) : 'rgba(255,255,255,0.03)';
+      ctx.fill();
+      ctx.strokeStyle = unlocked ? PAL.pass : 'rgba(148,163,184,0.22)';
+      ctx.lineWidth = unlocked ? 2.5 : 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      if (unlocked) {
+        ctx.save();
+        ctx.translate(sx + 76, sy + 35);
+        ctx.scale(0.85 + 0.15 * pop, 0.85 + 0.15 * pop);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 28px "Adwaita Mono", monospace';
+        ctx.fillText(`"${ws}"`, 0, 1);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = '#475569';
+        ctx.font = '700 20px "Adwaita Mono", monospace';
+        ctx.fillText('slot ' + wi, sx + 76, sy + 35);
+      }
+    });
+
+    // Code panel on right [x: 960, y: 250, w: 896, h: 610]
+    K.drawCodePanel(ctx, 960, 250, 896, 610, CODE_LINES, activeLine, PAL.accent, 'YOUR SOLUTION  •  Python3');
+
+    K.drawProgress(ctx, t, window.SCENE_DURATION, PAL.accent);
+
+    // Outro badge
+    const outroA = K.seg(t, 26.4, 27.1);
+    K.drawOutroBadge(ctx, outroA, {
+      title: '["000", "010", "100"]',
+      subtitle: 'n = 3, k = 1  →  3 valid binary strings',
+      time: 'O(n · 2^n)',
+      space: 'O(n · 2^n)',
+      accent: PAL.accent,
+    });
+  };
+
+  window.__SCENE_READY = true;
+  window.renderFrame(window.PREVIEW_TIME);
+})();
+</script>
+</body>
+</html>

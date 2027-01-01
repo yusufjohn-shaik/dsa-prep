@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 319 — Bulb Switcher</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #0f0d0a;
+      display: grid; place-items: center;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100vw; height: 100vh;
+      max-width: 177.78vh; max-height: 56.25vw;
+      background: #0f0d0a;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="../../../scripts/scene_kit.js"></script>
+  <script>
+    (function () {
+      const K = window.Kit;
+      const ctx = K.setupCanvas();
+
+      const DURATION = 27.0;
+      window.SCENE_DURATION = DURATION;
+      window.PREVIEW_TIME = 18.8;
+      window.SCENE_BEATS = [
+        { t: 0.5,  label: '9 bulbs, all OFF',     sfx: 'tick'   },
+        { t: 2.8,  label: 'Round 1: toggle all',  sfx: 'step'   },
+        { t: 5.8,  label: 'Round 2: every 2nd',   sfx: 'step'   },
+        { t: 8.8,  label: 'Round 3: every 3rd',   sfx: 'step'   },
+        { t: 12.6, label: 'Rounds 4..9 finish',   sfx: 'chime'  },
+        { t: 17.2, label: 'Why squares stay ON',  sfx: 'step'   },
+        { t: 21.8, label: 'int(sqrt(9)) = 3',     sfx: 'solved' },
+      ];
+
+      const PAL = {
+        bg0: '#0f0d0a',
+        bg1: '#1a1610',
+        glow: 'rgba(251,191,36,0.12)',
+        grid: 'rgba(253,230,138,0.032)',
+        gold: '#fbbf24',
+        bright: '#fde047',
+        sky: '#38bdf8',
+        off: '#64748b',
+        card: 'rgba(26,22,16,0.94)',
+      };
+
+      // Exact solution lines from solution.cpp
+      const CODE_LINES = [
+        'class Solution {',
+        'public:',
+        '    int bulbSwitch(int n) {',
+        '        return sqrt(n);',
+        '    }',
+        '};',
+      ];
+
+      const N = 9;
+      // 9 bulbs centered at 497, spacing 90 -> 137..857 (radius 29 -> 108..886 inside 70..925)
+      const bulbCX = (k) => 137 + (k - 1) * 90; // k in 1..9
+      const RAIL_Y = 292;
+      const BULB_Y = 386;
+      const BULB_R = 28;
+
+      function pillW(label) {
+        return Math.ceil(label.length * 14.5 + 48);
+      }
+
+      function computeState(t) {
+        const toggles = new Array(N + 1).fill(0); // 1-indexed
+        const on = new Array(N + 1).fill(false);
+        const justHit = new Array(N + 1).fill(false);
+        let round = 0;
+        let phase = 'init'; // 'init' | 'sim' | 'pair' | 'sqrt'
+        let activeLine = 2;
+        let accent = PAL.gold;
+        let caption = 'Start with n = 9 bulbs — every bulb begins OFF';
+        let railLabel = 'n = 9 BULBS  •  ALL OFF';
+        let roundProgress = 0;
+
+        if (t < 2.2) {
+          phase = 'init';
+          activeLine = 2;
+          caption = 'n = 9 bulbs: round k toggles every k-th bulb (1..9)';
+        } else if (t < 15.8) {
+          phase = 'sim';
+          activeLine = 2;
+          // Rounds 1, 2, 3 get generous 2.8s each; rounds 4..9 take 0.85s each (total 13.5s)
+          const starts = [2.2, 5.1, 8.0, 10.7, 11.55, 12.4, 13.25, 14.1, 14.95];
+          const durs   = [2.9, 2.9, 2.7, 0.85, 0.85,  0.85, 0.85,  0.85, 0.85];
+          for (let r = 1; r <= 9; r++) {
+            const st = starts[r - 1];
+            const du = durs[r - 1];
+            if (t >= st) {
+              round = r;
+              const p = K.clamp((t - st) / du);
+              roundProgress = p;
+              const hitCount = p;
+              for (let k = r; k <= N; k += r) {
+                const triggerAt = (k - 1) / N * 0.72;
+                if (hitCount >= triggerAt || r < 9 && t >= st + du) {
+                  if (t >= st + triggerAt * du) {
+                    toggles[k]++;
+                    on[k] = !on[k];
+                    if (Math.abs(t - (st + triggerAt * du)) < 0.35) {
+                      justHit[k] = true;
+                    }
+                  }
+                }
+              }
+            }
+          }
+          accent = PAL.sky;
+          railLabel = `ROUND k = ${round}  •  EVERY ${round === 1 ? '1st' : round === 2 ? '2nd' : round === 3 ? '3rd' : round + 'th'}`;
+          caption = round <= 3
+            ? `Round ${round}: flip every multiple of ${round}`
+            : `Round ${round}: flip bulb${N >= round * 2 ? 's' : ''} divisible by ${round}`;
+        } else if (t < 21.0) {
+          phase = 'pair';
+          for (let r = 1; r <= 9; r++) {
+            for (let k = r; k <= N; k += r) {
+              toggles[k]++;
+              on[k] = !on[k];
+            }
+          }
+          activeLine = 3;
+          accent = PAL.gold;
+          railLabel = 'ONLY BULBS 1, 4, 9 STAY ON  (ODD TOGGLES)';
+          caption = 'Divisors pair up (d, k/d) — only perfect squares keep a lone middle!';
+        } else {
+          phase = 'sqrt';
+          for (let r = 1; r <= 9; r++) {
+            for (let k = r; k <= N; k += r) {
+              toggles[k]++;
+              on[k] = !on[k];
+            }
+          }
+          activeLine = 3;
+          accent = PAL.bright;
+          railLabel = 'SQUARES ≤ 9:  1²=1,  2²=4,  3²=9  →  3 ON';
+          caption = 'Count of perfect squares ≤ n is simply int(sqrt(9)) = 3!';
+        }
+
+        let onCount = 0;
+        for (let k = 1; k <= N; k++) if (on[k]) onCount++;
+
+        return { toggles, on, justHit, round, phase, activeLine, accent, caption, railLabel, onCount, roundProgress };
+      }
+
+      function drawBulbBank(s, t) {
+        // Top status pill
+        const pw = Math.min(760, pillW(s.railLabel));
+        K.drawPill(ctx, 497, 246, pw, 42, s.railLabel, s.accent);
+
+        // Overhead brass rail
+        ctx.save();
+        ctx.strokeStyle = '#78623a';
+        ctx.lineWidth = 8;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(96, RAIL_Y);
+        ctx.lineTo(898, RAIL_Y);
+        ctx.stroke();
+
+        // Active sweep spark along rail during simulation
+        if (s.phase === 'sim' && s.round > 0) {
+          const sx = K.lerp(110, 884, K.clamp(s.roundProgress / 0.78));
+          const g = ctx.createRadialGradient(sx, RAIL_Y, 2, sx, RAIL_Y, 44);
+          g.addColorStop(0, 'rgba(56,189,248,0.85)');
+          g.addColorStop(1, 'rgba(56,189,248,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(sx, RAIL_Y, 44, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        for (let k = 1; k <= N; k++) {
+          const cx = bulbCX(k);
+          const isSquare = k === 1 || k === 4 || k === 9;
+          const lit = s.on[k];
+          const hit = s.justHit[k];
+
+          // Pendant cord
+          ctx.strokeStyle = '#524634';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(cx, RAIL_Y + 4);
+          ctx.lineTo(cx, BULB_Y - BULB_R - 14);
+          ctx.stroke();
+
+          // Soft ambient light pool when ON
+          if (lit) {
+            const rad = (s.phase !== 'sim' && isSquare) ? 62 : 52;
+            const g = ctx.createRadialGradient(cx, BULB_Y, 6, cx, BULB_Y, rad);
+            g.addColorStop(0, 'rgba(253,224,71,0.46)');
+            g.addColorStop(0.55, 'rgba(251,191,36,0.16)');
+            g.addColorStop(1, 'rgba(251,191,36,0)');
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(cx, BULB_Y, rad, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Toggle hit ring
+          if (hit) {
+            ctx.save();
+            ctx.strokeStyle = PAL.sky;
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.arc(cx, BULB_Y, BULB_R + 10, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Screw cap
+          K.roundRect(ctx, cx - 12, BULB_Y - BULB_R - 14, 24, 16, 4);
+          ctx.fillStyle = '#8b7355';
+          ctx.fill();
+          ctx.strokeStyle = '#473a29';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          // Glass globe
+          ctx.beginPath();
+          ctx.arc(cx, BULB_Y, BULB_R, 0, Math.PI * 2);
+          ctx.fillStyle = lit ? 'rgba(254,240,138,0.92)' : 'rgba(30,41,59,0.58)';
+          ctx.fill();
+          ctx.strokeStyle = lit ? PAL.bright : (hit ? PAL.sky : 'rgba(148,163,184,0.42)');
+          ctx.lineWidth = lit ? 3 : 2;
+          ctx.stroke();
+
+          // Filament inside globe
+          ctx.beginPath();
+          ctx.moveTo(cx - 8, BULB_Y - 12);
+          ctx.lineTo(cx - 6, BULB_Y + 4);
+          ctx.lineTo(cx, BULB_Y - 4);
+          ctx.lineTo(cx + 6, BULB_Y + 4);
+          ctx.lineTo(cx + 8, BULB_Y - 12);
+          ctx.strokeStyle = lit ? '#b45309' : 'rgba(148,163,184,0.35)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          // Bulb number inside lower globe
+          ctx.fillStyle = lit ? '#451a03' : '#e2e8f0';
+          ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(k), cx, BULB_Y + 13);
+
+          // Highlight ring on perfect squares during reveal
+          if ((s.phase === 'pair' || s.phase === 'sqrt') && isSquare) {
+            const p = 1 + 0.04 * Math.sin(t * 5 + k);
+            ctx.save();
+            ctx.translate(cx, BULB_Y);
+            ctx.scale(p, p);
+            ctx.strokeStyle = PAL.bright;
+            ctx.lineWidth = 2.5;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.arc(0, 0, BULB_R + 9, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Toggle tally dots stacked underneath (up to 4)
+          const cnt = s.toggles[k];
+          for (let d = 0; d < cnt; d++) {
+            ctx.beginPath();
+            ctx.arc(cx, 446 + d * 17, 5.5, 0, Math.PI * 2);
+            ctx.fillStyle = (d % 2 === 0) ? PAL.gold : PAL.sky;
+            ctx.fill();
+          }
+
+          // Count text + ON/OFF micro badge
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.fillText(`${cnt}×`, cx, 526);
+
+          K.roundRect(ctx, cx - 28, 544, 56, 28, 14);
+          ctx.fillStyle = lit ? 'rgba(251,191,36,0.22)' : 'rgba(100,116,139,0.18)';
+          ctx.fill();
+          ctx.strokeStyle = lit ? PAL.gold : 'rgba(148,163,184,0.34)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.fillStyle = lit ? PAL.bright : '#94a3b8';
+          ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.fillText(lit ? 'ON' : 'OFF', cx, 559);
+        }
+      }
+
+      function drawBottomLens(s) {
+        if (s.phase === 'init' || s.phase === 'sim') {
+          // Compact Round Activity & ON Counter card
+          K.roundRect(ctx, 96, 610, 802, 282, 20);
+          ctx.fillStyle = PAL.card;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(251,191,36,0.24)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = PAL.gold;
+          ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('DIVISOR TOGGLE MAP  (each dot = 1 flip)', 124, 646);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = PAL.bright;
+          ctx.fillText(`CURRENTLY ON: ${s.onCount} / 9`, 870, 646);
+
+          // 9 mini bars showing which bulbs are toggled in active round
+          for (let k = 1; k <= N; k++) {
+            const bx = 124 + (k - 1) * 84;
+            const bw = 72;
+            const active = s.round > 0 && k % s.round === 0;
+            const bh = s.toggles[k] * 32;
+            K.roundRect(ctx, bx, 682, bw, 146, 10);
+            ctx.fillStyle = active ? 'rgba(56,189,248,0.14)' : 'rgba(255,255,255,0.03)';
+            ctx.fill();
+            ctx.strokeStyle = active ? PAL.sky : 'rgba(148,163,184,0.16)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            if (bh > 0) {
+              K.roundRect(ctx, bx + 10, 822 - bh, bw - 20, bh, 6);
+              ctx.fillStyle = s.on[k] ? PAL.gold : 'rgba(100,116,139,0.72)';
+              ctx.fill();
+            }
+
+            ctx.fillStyle = active ? PAL.sky : '#cbd5e1';
+            ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(`#${k}`, bx + bw / 2, 854);
+          }
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '600 17px "Adwaita Sans", "Inter", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('Odd toggle count (gold) = ON   •   Even toggle count (slate) = OFF', 497, 876);
+        } else if (s.phase === 'pair') {
+          // Two-card Divisor Pairing Microscope: Bulb 6 (even) vs Bulb 9 (odd)
+          const drawPairCard = (x, title, divs, isSq, resultTxt, accent) => {
+            const w = 384;
+            const h = 282;
+            K.roundRect(ctx, x, 610, w, h, 20);
+            ctx.fillStyle = PAL.card;
+            ctx.fill();
+            ctx.strokeStyle = accent;
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+
+            ctx.fillStyle = accent;
+            ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(title, x + w / 2, 646);
+
+            // Draw divisor nodes
+            const spacing = divs.length === 4 ? 82 : 114;
+            const startX = x + w / 2 - ((divs.length - 1) * spacing) / 2;
+            const ny = 770;
+
+            // Pairing arcs
+            if (!isSq) {
+              // (1,6) outer arc and (2,3) inner arc
+              const drawArc = (i1, i2, hArc, lbl) => {
+                const x1 = startX + i1 * spacing;
+                const x2 = startX + i2 * spacing;
+                const mx = (x1 + x2) / 2;
+                ctx.save();
+                ctx.strokeStyle = PAL.sky;
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                ctx.moveTo(x1, ny - 24);
+                ctx.quadraticCurveTo(mx, ny - hArc, x2, ny - 24);
+                ctx.stroke();
+                ctx.fillStyle = '#bae6fd';
+                ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+                ctx.fillText(lbl, mx, ny - hArc * 0.62 - 12);
+                ctx.restore();
+              };
+              drawArc(0, 3, 134, '1 × 6');
+              drawArc(1, 2, 82, '2 × 3');
+            } else {
+              // (1,9) outer arc + lone center self-loop on 3
+              const x1 = startX;
+              const x2 = startX + 2 * spacing;
+              const mx = (x1 + x2) / 2;
+              ctx.save();
+              ctx.strokeStyle = PAL.sky;
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.moveTo(x1, ny - 24);
+              ctx.quadraticCurveTo(mx, ny - 134, x2, ny - 24);
+              ctx.stroke();
+              ctx.fillStyle = '#bae6fd';
+              ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+              ctx.fillText('1 × 9', mx, ny - 92);
+
+              ctx.strokeStyle = PAL.bright;
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.arc(mx, ny - 34, 18, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.fillStyle = PAL.bright;
+              ctx.fillText('3 × 3', mx, ny - 60);
+              ctx.restore();
+            }
+
+            divs.forEach((d, idx) => {
+              const cx = startX + idx * spacing;
+              const mid = isSq && idx === 1;
+              ctx.beginPath();
+              ctx.arc(cx, ny, 24, 0, Math.PI * 2);
+              ctx.fillStyle = mid ? 'rgba(253,224,71,0.28)' : 'rgba(56,189,248,0.18)';
+              ctx.fill();
+              ctx.strokeStyle = mid ? PAL.bright : PAL.sky;
+              ctx.lineWidth = mid ? 3 : 2;
+              ctx.stroke();
+              ctx.fillStyle = '#f8fafc';
+              ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+              ctx.fillText(String(d), cx, ny + 1);
+            });
+
+            // Footer badge
+            K.drawPill(ctx, x + w / 2, 846, Math.min(346, pillW(resultTxt)), 42, resultTxt, accent);
+          };
+
+          drawPairCard(96,  'NON-SQUARE: BULB 6', [1, 2, 3, 6], false, '4 flips (EVEN) → OFF', PAL.sky);
+          drawPairCard(514, 'PERFECT SQUARE: BULB 9', [1, 3, 9], true,  '3 flips (ODD) → ON',  PAL.bright);
+        } else {
+          // Square Counter Strip proving floor(sqrt(9)) = 3
+          K.roundRect(ctx, 96, 610, 802, 282, 20);
+          ctx.fillStyle = PAL.card;
+          ctx.fill();
+          ctx.strokeStyle = PAL.bright;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          ctx.fillStyle = PAL.bright;
+          ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('COUNT PERFECT SQUARES  k² ≤ 9', 497, 650);
+
+          const items = [
+            { top: '1²', bot: '= 1', ok: true },
+            { top: '2²', bot: '= 4', ok: true },
+            { top: '3²', bot: '= 9', ok: true },
+            { top: '4²', bot: '= 16 > 9', ok: false },
+          ];
+          items.forEach((it, idx) => {
+            const cx = 200 + idx * 198;
+            K.roundRect(ctx, cx - 76, 690, 152, 108, 16);
+            ctx.fillStyle = it.ok ? 'rgba(251,191,36,0.18)' : 'rgba(100,116,139,0.12)';
+            ctx.fill();
+            ctx.strokeStyle = it.ok ? PAL.bright : 'rgba(148,163,184,0.32)';
+            ctx.lineWidth = it.ok ? 2.5 : 1.5;
+            ctx.stroke();
+            ctx.fillStyle = it.ok ? PAL.bright : '#94a3b8';
+            ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.fillText(it.top, cx, 728);
+            ctx.fillStyle = it.ok ? '#f8fafc' : '#94a3b8';
+            ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.fillText(it.bot, cx, 770);
+          });
+
+          const res = 'int(sqrt(9))  =  3 BULBS ON';
+          K.drawPill(ctx, 497, 846, Math.min(540, pillW(res)), 46, res, PAL.bright);
+        }
+      }
+
+      function drawProofCard(s) {
+        const x = 960;
+        const y = 556;
+        const w = 896;
+        const h = 330;
+        K.roundRect(ctx, x, y, w, h, 18);
+        ctx.fillStyle = 'rgba(20,17,12,0.94)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(251,191,36,0.28)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = PAL.gold;
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('WHY  return sqrt(n);  WORKS', x + 26, y + 34);
+
+        const steps = [
+          { n: '1', txt: 'Bulb k toggles once per divisor d of k', active: s.phase !== 'init' },
+          { n: '2', txt: 'Divisors pair as (d, k/d) → even count → OFF', active: s.phase === 'pair' || s.phase === 'sqrt' },
+          { n: '3', txt: 'Only k = d² has an unpaired root → odd → ON', active: s.phase === 'pair' || s.phase === 'sqrt' },
+          { n: '4', txt: 'Squares in 1..n are 1², 2², ..., ⌊√n⌋²', active: s.phase === 'sqrt' },
+        ];
+        steps.forEach((st, idx) => {
+          const sy = y + 88 + idx * 48;
+          ctx.beginPath();
+          ctx.arc(x + 42, sy, 15, 0, Math.PI * 2);
+          ctx.fillStyle = st.active ? 'rgba(251,191,36,0.24)' : 'rgba(148,163,184,0.12)';
+          ctx.fill();
+          ctx.strokeStyle = st.active ? PAL.gold : 'rgba(148,163,184,0.3)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = st.active ? PAL.bright : '#94a3b8';
+          ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(st.n, x + 42, sy + 1);
+
+          ctx.fillStyle = st.active ? '#f8fafc' : 'rgba(203,213,225,0.52)';
+          ctx.font = '600 20px "Adwaita Sans", "Inter", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.fillText(st.txt, x + 72, sy + 1);
+        });
+
+        K.roundRect(ctx, x + 26, y + 268, w - 52, 44, 12);
+        ctx.fillStyle = 'rgba(251,191,36,0.14)';
+        ctx.fill();
+        ctx.strokeStyle = s.phase === 'sqrt' ? PAL.bright : 'rgba(251,191,36,0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = '#fef3c7';
+        ctx.font = '700 21px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('n = 9   →   sqrt(9) = 3.0   →   int returns 3', x + w / 2, y + 291);
+      }
+
+      window.renderFrame = function (t) {
+        t = K.clamp(t, 0, DURATION);
+        const s = computeState(t);
+
+        K.drawBg(ctx, PAL);
+        K.drawHeader(ctx, {
+          lc: '319',
+          title: 'Bulb Switcher',
+          tag: 'Number Theory',
+          lang: 'C++',
+          accent: PAL.gold,
+        });
+        K.drawCaption(ctx, s.caption, s.accent, 1);
+
+        drawBulbBank(s, t);
+        drawBottomLens(s);
+
+        K.drawCodePanel(
+          ctx, 960, 250, 896, 276, CODE_LINES, s.activeLine, s.accent,
+          'SOLUTION.CPP — CLOSED-FORM SQRT'
+        );
+        drawProofCard(s);
+
+        K.drawProgress(ctx, t, DURATION, s.accent);
+
+        const outroAlpha = K.easeOut(K.seg(t, DURATION - 3.6, DURATION - 2.9));
+        K.drawOutroBadge(ctx, outroAlpha, {
+          title: 'bulbSwitch(9) = 3',
+          subtitle: 'Only perfect squares (1, 4, 9) have odd divisor counts',
+          time: 'O(1)',
+          space: 'O(1)',
+          accent: PAL.bright,
+        });
+      };
+
+      window.__SCENE_READY = true;
+      window.renderFrame(window.PREVIEW_TIME);
+    })();
+  </script>
+</body>
+</html>

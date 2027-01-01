@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 209 — Minimum Size Subarray Sum</title>
+<style>html,body{margin:0;background:#0d0a1c;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Deep midnight-indigo thermal-gauge palette
+const PAL = {
+  bg0: '#0d0a1c',
+  bg1: '#171130',
+  glow: 'rgba(167,139,250,0.10)',
+  grid: 'rgba(221,214,254,0.03)',
+};
+const VIOLET = '#a78bfa';   // primary accent
+const SKY = '#38bdf8';      // right pointer i / expand
+const ORANGE = '#fb923c';   // cursum >= target / shrink / left
+const EMERALD = '#34d399';  // best minlen record
+
+window.SCENE_DURATION = 34;
+window.PREVIEW_TIME = 25.0; // Window [4..5] = [4,3] sum=7 -> new best minlen=2!
+
+const CODE = [
+  'int minSubArrayLen(int target, vector<int>& nums) {',
+  '  int left=0, cursum=0, minlen=INT_MAX;',
+  '  int n=nums.size();',
+  '  for (int i=0; i<n; i++) {',
+  '    cursum+=nums[i];',
+  '    while (cursum>=target) {',
+  '      minlen=min(minlen,i-left+1);',
+  '      cursum-=nums[left];',
+  '      left++;',
+  '    }',
+  '  }',
+  '  if (minlen==INT_MAX) return 0;',
+  '  else return minlen;',
+  '}',
+];
+
+const TARGET = 7;
+const NUMS = [2, 3, 1, 2, 4, 3];
+const N = NUMS.length;
+
+// Exact atomic events verified against user's C++ sliding window solution
+const EVENTS = [
+  { t0: 2.2, t1: 4.1, l: 0, r: 0, sum0: 0, sum1: 2, min0: Infinity, min1: Infinity, best: null, mode: 'expand', line: 4, caption: 'i=0: add nums[0]=2 → sum=2 < 7 (keep expanding)', expr: 'cursum: 0 + 2 = 2  (< 7)' },
+  { t0: 4.1, t1: 6.0, l: 0, r: 1, sum0: 2, sum1: 5, min0: Infinity, min1: Infinity, best: null, mode: 'expand', line: 4, caption: 'i=1: add nums[1]=3 → sum=5 < 7 (keep expanding)', expr: 'cursum: 2 + 3 = 5  (< 7)' },
+  { t0: 6.0, t1: 7.9, l: 0, r: 2, sum0: 5, sum1: 6, min0: Infinity, min1: Infinity, best: null, mode: 'expand', line: 4, caption: 'i=2: add nums[2]=1 → sum=6 < 7 (almost there)', expr: 'cursum: 5 + 1 = 6  (< 7)' },
+  { t0: 7.9, t1: 9.8, l: 0, r: 3, sum0: 6, sum1: 8, min0: Infinity, min1: 4, best: [0, 3], mode: 'record', line: 6, caption: 'i=3: add 2 → sum=8 >= 7! Record minlen = 4', expr: 'minlen = min(∞, 3-0+1) = 4' },
+  { t0: 9.8, t1: 11.7, l: 1, r: 3, lPrev: 0, sum0: 8, sum1: 6, min0: 4, min1: 4, best: [0, 3], mode: 'shrink', line: 7, caption: 'Shrink left=0 (-2) → sum=6 < 7, stop while', expr: 'cursum: 8 - 2 = 6,  left -> 1' },
+  { t0: 11.7, t1: 13.7, l: 1, r: 4, sum0: 6, sum1: 10, min0: 4, min1: 4, best: [0, 3], mode: 'record', line: 6, caption: 'i=4: add 4 → sum=10 >= 7! len=4 ties minlen=4', expr: 'cursum: 6 + 4 = 10  (len = 4)' },
+  { t0: 13.7, t1: 15.5, l: 2, r: 4, lPrev: 1, sum0: 10, sum1: 7, min0: 4, min1: 4, best: [0, 3], mode: 'shrink', line: 7, caption: 'Shrink left=1 (-3) → sum=7 >= 7, keep shrinking!', expr: 'cursum: 10 - 3 = 7  (>= 7!)' },
+  { t0: 15.5, t1: 17.5, l: 2, r: 4, sum0: 7, sum1: 7, min0: 4, min1: 3, best: [2, 4], mode: 'record', line: 6, caption: 'Window [2..4] = [1,2,4] sum=7 → new minlen = 3!', expr: 'minlen = min(4, 4-2+1) = 3' },
+  { t0: 17.5, t1: 19.3, l: 3, r: 4, lPrev: 2, sum0: 7, sum1: 6, min0: 3, min1: 3, best: [2, 4], mode: 'shrink', line: 7, caption: 'Shrink left=2 (-1) → sum=6 < 7, stop while', expr: 'cursum: 7 - 1 = 6,  left -> 3' },
+  { t0: 19.3, t1: 21.3, l: 3, r: 5, sum0: 6, sum1: 9, min0: 3, min1: 3, best: [2, 4], mode: 'record', line: 6, caption: 'i=5: add 3 → sum=9 >= 7! len=3 ties minlen=3', expr: 'cursum: 6 + 3 = 9  (len = 3)' },
+  { t0: 21.3, t1: 23.1, l: 4, r: 5, lPrev: 3, sum0: 9, sum1: 7, min0: 3, min1: 3, best: [2, 4], mode: 'shrink', line: 7, caption: 'Shrink left=3 (-2) → sum=7 >= 7, shrink again!', expr: 'cursum: 9 - 2 = 7  (>= 7!)' },
+  { t0: 23.1, t1: 25.6, l: 4, r: 5, sum0: 7, sum1: 7, min0: 3, min1: 2, best: [4, 5], mode: 'record', line: 6, caption: 'Window [4..5] = [4,3] sum=7 → BEST minlen = 2!', expr: 'minlen = min(3, 5-4+1) = 2' },
+  { t0: 25.6, t1: 27.9, l: 5, r: 5, lPrev: 4, sum0: 7, sum1: 3, min0: 2, min1: 2, best: [4, 5], mode: 'shrink', line: 7, caption: 'Shrink left=4 (-4) → sum=3 < 7, exit loops', expr: 'cursum: 7 - 4 = 3,  left -> 5' },
+];
+
+const T_OUTRO_START = 30.4;
+
+window.SCENE_BEATS = [
+  { t: 0.3, label: 'Target sum = 7', sfx: 'step' },
+  { t: 4.1, label: 'Expand window', sfx: 'tick' },
+  { t: 8.1, label: 'Sum 8 -> len 4', sfx: 'chime' },
+  { t: 11.9, label: 'Sum 10: shrink x2', sfx: 'tick' },
+  { t: 15.7, label: 'New best: len 3', sfx: 'chime' },
+  { t: 19.5, label: 'Sum 9: shrink x2', sfx: 'tick' },
+  { t: 23.3, label: 'BEST: [4,3] len 2', sfx: 'chime' },
+  { t: 28.3, label: 'Return minlen = 2', sfx: 'solved' },
+];
+
+// Bar chart geometry inside x:[70..925]
+const BW = 94;
+const GAP = 24;
+const ROW_W = N * BW + (N - 1) * GAP; // 684
+const X0 = Math.round(70 + (855 - ROW_W) / 2); // 155.5 -> 156 (spans 156..840)
+const BASE_Y = 540;
+const barX = (i) => X0 + i * (BW + GAP);
+const barCX = (i) => barX(i) + BW / 2;
+const barH = (v) => 22 + v * 34; // 1->56, 2->90, 3->124, 4->158
+
+function drawStatusPills(cursum, minlen) {
+  const minTxt = minlen === Infinity ? '∞' : String(minlen);
+  const sumCol = cursum >= TARGET ? ORANGE : VIOLET;
+  const minCol = minlen < Infinity ? EMERALD : '#94a3b8';
+  // Pill widths strictly >= len*14.5 + 48
+  // "target = 7" (10*14.5+48 = 193) -> 244
+  // "cursum = 10" (11*14.5+48 = 207.5) -> 256
+  // "minlen = 2" (10*14.5+48 = 193) -> 244
+  K.drawPill(ctx, 212, 256, 244, 52, `target = ${TARGET}`, SKY);
+  K.drawPill(ctx, 497, 256, 256, 52, `cursum = ${Math.round(cursum)}`, sumCol);
+  K.drawPill(ctx, 782, 256, 244, 52, `minlen = ${minTxt}`, minCol);
+}
+
+function drawPressureGauge(cursum) {
+  const x = 116, y = 668, w = 762, h = 58;
+  const maxVal = 11;
+  ctx.save();
+  // Label row (high contrast status readout sits right-aligned above bar)
+  const over = cursum >= TARGET - 0.01;
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('PRESSURE GAUGE  (cursum vs target = 7)', x, y - 16);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = over ? '#fb923c' : '#c4b5fd';
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(over ? `${Math.round(cursum)} >= 7  →  SHRINK!` : `${Math.round(cursum)} / 7`, x + w, y - 16);
+
+  // Track
+  K.roundRect(ctx, x, y, w, h, 29);
+  ctx.fillStyle = 'rgba(15,10,32,0.9)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Fill bar
+  const frac = K.clamp(cursum / maxVal, 0, 1);
+  const fw = Math.max(frac > 0.01 ? 26 : 0, (w - 8) * frac);
+  if (fw > 0) {
+    K.roundRect(ctx, x + 4, y + 4, fw, h - 8, 25);
+    const grd = ctx.createLinearGradient(x, 0, x + fw, 0);
+    if (over) {
+      grd.addColorStop(0, '#f97316');
+      grd.addColorStop(1, '#facc15');
+    } else {
+      grd.addColorStop(0, '#6366f1');
+      grd.addColorStop(1, '#a78bfa');
+    }
+    ctx.fillStyle = grd;
+    ctx.fill();
+  }
+
+  // Target threshold line at 7/11
+  const tx = x + (TARGET / maxVal) * w;
+  ctx.strokeStyle = '#f8fafc';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([7, 5]);
+  ctx.beginPath();
+  ctx.moveTo(tx, y - 6);
+  ctx.lineTo(tx, y + h + 8);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('TARGET 7', tx, y + h + 26);
+
+  // Tick marks along bottom edge (0, 3, 7, 11)
+  ctx.restore();
+}
+
+function drawLoopCard(modeLabel, modeCol, exprText, subText) {
+  const x = 104, y = 780, w = 788, h = 116;
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 20);
+  ctx.fillStyle = 'rgba(13,9,28,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(modeCol, 0.45);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  const pw = Math.max(150, modeLabel.length * 14.5 + 48);
+  K.drawPill(ctx, x + 24 + pw / 2, y + h / 2, pw, 48, modeLabel, modeCol);
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(exprText, x + 48 + pw, y + 42);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 17px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(subText, x + 48 + pw, y + 78);
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  ctx.clearRect(0, 0, K.W, K.H);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 209,
+    title: 'Minimum Size Subarray Sum',
+    tag: 'SLIDING WINDOW',
+    lang: 'C++',
+    accent: VIOLET,
+    muted: '#cbd5e1',
+  });
+
+  let winL = 0, winR = -1;
+  let dispL = 0, dispR = 0;
+  let cursum = 0;
+  let minlen = Infinity;
+  let best = null;
+  let activeLine = 1;
+  let caption = 'Find shortest contiguous subarray with sum >= 7';
+  let captionCol = VIOLET;
+  let modeLabel = 'INIT';
+  let modeCol = VIOLET;
+  let exprText = 'left=0, cursum=0, minlen=∞';
+  let subText = 'Positive ints guarantee window sum grows as i rises';
+  let winColor = VIOLET;
+  let showWin = false;
+
+  if (t < EVENTS[0].t0) {
+    activeLine = t < 1.1 ? 1 : 3;
+  } else if (t < EVENTS[EVENTS.length - 1].t1) {
+    const ev = EVENTS.find((e) => t >= e.t0 && t < e.t1) || EVENTS[EVENTS.length - 1];
+    const p = K.easeInOut(K.seg(t, ev.t0, ev.t0 + 0.85));
+    const prevIdx = EVENTS.indexOf(ev) - 1;
+    const prev = prevIdx >= 0 ? EVENTS[prevIdx] : { l: 0, r: 0 };
+
+    winL = ev.mode === 'shrink' ? K.lerp(ev.lPrev, ev.l, p) : ev.l;
+    winR = ev.mode === 'expand' && prevIdx >= 0 ? K.lerp(prev.r, ev.r, p) : ev.r;
+    dispL = ev.l;
+    dispR = ev.r;
+    cursum = K.lerp(ev.sum0, ev.sum1, p);
+    minlen = p > 0.35 ? ev.min1 : ev.min0;
+    best = ev.best;
+    activeLine = ev.line;
+    caption = ev.caption;
+    exprText = ev.expr;
+    showWin = true;
+
+    if (ev.mode === 'expand') {
+      modeLabel = 'EXPAND';
+      modeCol = SKY;
+      winColor = SKY;
+      captionCol = SKY;
+      subText = `Window [${ev.l}..${ev.r}] length = ${ev.r - ev.l + 1} — below target`;
+    } else if (ev.mode === 'record') {
+      modeLabel = 'RECORD';
+      modeCol = EMERALD;
+      winColor = EMERALD;
+      captionCol = EMERALD;
+      subText = `cursum >= ${TARGET} — update minlen, then shrink left`;
+    } else {
+      modeLabel = 'SHRINK';
+      modeCol = ORANGE;
+      winColor = ORANGE;
+      captionCol = ORANGE;
+      subText = `Drop nums[${ev.lPrev}] = ${NUMS[ev.lPrev]} from left edge`;
+    }
+  } else {
+    winL = 4; winR = 5;
+    dispL = 4; dispR = 5;
+    cursum = 7;
+    minlen = 2;
+    best = [4, 5];
+    showWin = true;
+    winColor = EMERALD;
+    activeLine = 12;
+    caption = 'Shortest subarray >= 7 is [4, 3] → return minlen = 2!';
+    captionCol = EMERALD;
+    modeLabel = 'DONE';
+    modeCol = EMERALD;
+    exprText = 'minlen != INT_MAX → return 2';
+    subText = 'Best subarray found: nums[4..5] = [4, 3] (sum 7)';
+  }
+
+  K.drawCaption(ctx, caption, captionCol, 1);
+  drawStatusPills(cursum, minlen);
+
+  // Baseline rail
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(X0 - 20, BASE_Y);
+  ctx.lineTo(X0 + ROW_W + 20, BASE_Y);
+  ctx.stroke();
+  ctx.restore();
+
+  // Sliding caliper frame wrapping [winL..winR]
+  if (showWin) {
+    const wx1 = barX(0) + winL * (BW + GAP) - 10;
+    const wx2 = barX(0) + winR * (BW + GAP) + BW + 10;
+    const wy = 344;
+    const wh = BASE_Y - wy + 10;
+    ctx.save();
+    K.roundRect(ctx, wx1, wy, wx2 - wx1, wh, 20);
+    ctx.fillStyle = K.hexAlpha(winColor, 0.13);
+    ctx.fill();
+    ctx.strokeStyle = winColor;
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+
+    // Top length badge centered on caliper
+    const curLen = Math.max(1, dispR - dispL + 1);
+    const lTag = `len = ${curLen}`;
+    const lw = 118;
+    K.roundRect(ctx, (wx1 + wx2) / 2 - lw / 2, wy - 18, lw, 34, 17);
+    ctx.fillStyle = '#0d0a1c';
+    ctx.fill();
+    ctx.strokeStyle = winColor;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = winColor;
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lTag, (wx1 + wx2) / 2, wy);
+    ctx.restore();
+  }
+
+  // Best-so-far dashed green underline bracket
+  if (best) {
+    const bx1 = barX(best[0]) + 4;
+    const bx2 = barX(best[1]) + BW - 4;
+    const by = BASE_Y + 72;
+    ctx.save();
+    ctx.strokeStyle = EMERALD;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(bx1, by - 8);
+    ctx.lineTo(bx1, by);
+    ctx.lineTo(bx2, by);
+    ctx.lineTo(bx2, by - 8);
+    ctx.stroke();
+    ctx.fillStyle = EMERALD;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`BEST [${best[0]}..${best[1]}] (len ${best[1] - best[0] + 1})`, (bx1 + bx2) / 2, by + 20);
+    ctx.restore();
+  }
+
+  // Proportional bars
+  for (let i = 0; i < N; i++) {
+    const v = NUMS[i];
+    const h = barH(v);
+    const x = barX(i);
+    const y = BASE_Y - h;
+    const inWin = showWin && i >= Math.round(winL) - 0.1 && i <= Math.round(winR) + 0.1;
+    const inBest = best && i >= best[0] && i <= best[1];
+
+    ctx.save();
+    K.roundRect(ctx, x, y, BW, h, 14);
+    const grd = ctx.createLinearGradient(0, y, 0, BASE_Y);
+    if (inWin) {
+      grd.addColorStop(0, winColor);
+      grd.addColorStop(1, K.hexAlpha(winColor, 0.45));
+    } else if (inBest) {
+      grd.addColorStop(0, K.hexAlpha(EMERALD, 0.55));
+      grd.addColorStop(1, K.hexAlpha(EMERALD, 0.18));
+    } else {
+      grd.addColorStop(0, 'rgba(148,163,184,0.34)');
+      grd.addColorStop(1, 'rgba(71,85,105,0.22)');
+    }
+    ctx.fillStyle = grd;
+    ctx.fill();
+    ctx.strokeStyle = inWin ? '#ffffff' : inBest ? K.hexAlpha(EMERALD, 0.7) : 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = inWin ? 2.5 : 1.5;
+    ctx.stroke();
+
+    // Value centered inside bar
+    ctx.fillStyle = inWin ? '#0f172a' : '#f1f5f9';
+    ctx.font = '700 32px "Adwaita Sans", "Inter", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(v), barCX(i), y + h / 2 + 2);
+
+    // Index below baseline
+    ctx.fillStyle = 'rgba(221,214,254,0.62)';
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(String(i), barCX(i), BASE_Y + 22);
+    ctx.restore();
+  }
+
+  // Pointer labels `left` and `i` cleanly staggered if same slot
+  if (showWin) {
+    const same = dispL === dispR;
+    ctx.save();
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = ORANGE;
+    ctx.fillText(same ? 'left, i' : 'left', barCX(dispL), BASE_Y + 46);
+    if (!same) {
+      ctx.fillStyle = SKY;
+      ctx.fillText('i', barCX(dispR), BASE_Y + 46);
+    }
+    ctx.restore();
+  }
+
+  // Liquid sum gauge
+  drawPressureGauge(cursum);
+
+  // Bottom-left loop trace card
+  drawLoopCard(modeLabel, modeCol, exprText, subText);
+
+  // Right code panel x:960, y:250, w:896, h:530
+  K.drawCodePanel(ctx, 960, 250, 896, 530, CODE, activeLine, VIOLET, 'YOUR SOLUTION  •  C++');
+
+  // Insight footer under code panel
+  K.roundRect(ctx, 960, 804, 896, 92, 18);
+  ctx.fillStyle = 'rgba(15,11,34,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(VIOLET, 0.35);
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = VIOLET;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('WHY IT IS O(n) — AMORTIZED TWO POINTERS', 990, 834);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 18px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText('Each index enters once via i++ and exits at most once via left++.', 990, 868);
+
+  // Outro overlay (last 3.6s)
+  const outroA = K.easeOut(K.seg(t, T_OUTRO_START, T_OUTRO_START + 0.55));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'return 2  ([4, 3] → sum 7)',
+    subtitle: 'Variable sliding window shrinks greedily once sum >= target',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: VIOLET,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, VIOLET);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

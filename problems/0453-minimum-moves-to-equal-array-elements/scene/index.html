@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 453 — Minimum Moves to Equal Array Elements</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #071412;
+      display: grid; place-items: center;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100vw; height: 100vh;
+      max-width: 177.78vh; max-height: 56.25vw;
+      background: #071412;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="../../../scripts/scene_kit.js"></script>
+  <script>
+    (function () {
+      const K = window.Kit;
+      const ctx = K.setupCanvas();
+
+      const DURATION = 26.0;
+      window.SCENE_DURATION = DURATION;
+      window.PREVIEW_TIME = 16.2;
+      window.SCENE_BEATS = [
+        { t: 0.5,  label: 'Bars [2, 5, 3, 7]',  sfx: 'tick'   },
+        { t: 3.6,  label: '3 up = 1 down',      sfx: 'step'   },
+        { t: 7.6,  label: 'Set min = 2 line',   sfx: 'chime'  },
+        { t: 10.8, label: 'Base: 4 × 2 = 8',    sfx: 'step'   },
+        { t: 14.2, label: 'Drop excess blocks', sfx: 'step'   },
+        { t: 19.2, label: 'sum - len*min = 9',  sfx: 'chime'  },
+        { t: 22.6, label: '9 moves solved',     sfx: 'solved' },
+      ];
+
+      const PAL = {
+        bg0: '#071412',
+        bg1: '#0d221e',
+        glow: 'rgba(16,185,129,0.11)',
+        grid: 'rgba(167,243,208,0.035)',
+        emerald: '#10b981',
+        mint: '#5eead4',
+        orange: '#fb923c',
+        pine: '#1e4d45',
+        slate: '#94a3b8',
+        card: 'rgba(10,28,25,0.94)',
+      };
+
+      // Exact solution lines (verbatim from solution.py)
+      const CODE_LINES = [
+        'class Solution:',
+        '    def minMoves(self, nums: List[int]) -> int:',
+        '        return sum(nums)-len(nums)*min(nums)',
+      ];
+
+      const NUMS = [2, 5, 3, 7];
+      const N = 4;
+      const MIN_VAL = 2;
+      const SUM_VAL = 17;
+      const BASE_VAL = 8; // 4 * 2
+      const ANS = 9;      // 17 - 8
+
+      // Left visual stage strictly within x:[70..925], y:[215..920]
+      const BASELINE_Y = 690;
+      const COL_W = 104;
+      const COL_GAP = 40;
+      const COL_LEFT = 160; // centers: 212, 356, 500, 644; right edge = 696
+      const colX = (i) => COL_LEFT + i * (COL_W + COL_GAP);
+      const colCX = (i) => colX(i) + COL_W / 2;
+      const TILE_H = 44;
+      const TILE_GAP = 8;
+      const PITCH = TILE_H + TILE_GAP; // 52px; max height 7*52 = 364px -> top y = 326
+
+      // List of 9 excess blocks in draining order (top-down from bars 1, 2, 3)
+      const EXCESS = [
+        { col: 3, lvl: 6 }, { col: 3, lvl: 5 }, { col: 3, lvl: 4 }, { col: 3, lvl: 3 }, { col: 3, lvl: 2 },
+        { col: 1, lvl: 4 }, { col: 1, lvl: 3 }, { col: 1, lvl: 2 },
+        { col: 2, lvl: 2 },
+      ]; // total 9 blocks!
+
+      const TANK_X = 752;
+      const TANK_W = 128; // right edge = 880 <= 925
+
+      function computeState(t) {
+        let phase = 'intro';
+        let accent = PAL.emerald;
+        let activeLine = 1;
+        let caption = 'nums = [2, 5, 3, 7] — 17 unit blocks in 4 columns';
+        let showGhostUp = false;
+        let ghostP = 0;
+        let datumAlpha = 0;
+        let shadeBase = false;
+        let drainedCount = 0;
+        let flying = null; // { fromX, fromY, toX, toY, p }
+        let showEqPart = 0; // 0: none, 1: sum, 2: - base, 3: = ans
+
+        if (t < 2.8) {
+          phase = 'intro';
+          activeLine = 1;
+          caption = 'nums = [2, 5, 3, 7] — each move adds +1 to n-1 (3) bars';
+        } else if (t < 7.0) {
+          phase = 'reframe';
+          activeLine = 1;
+          accent = PAL.orange;
+          showGhostUp = true;
+          ghostP = K.easeInOut(K.seg(t, 3.2, 5.2));
+          caption = 'Relative trick: raising 3 bars (+1) ≡ lowering 1 bar (−1)!';
+        } else if (t < 10.2) {
+          phase = 'datum';
+          activeLine = 2;
+          accent = PAL.emerald;
+          datumAlpha = K.easeOut(K.seg(t, 7.2, 8.6));
+          caption = 'Every bar only needs to drop down to min(nums) = 2';
+          showEqPart = 1;
+        } else if (t < 13.0) {
+          phase = 'base';
+          activeLine = 2;
+          accent = PAL.mint;
+          datumAlpha = 1;
+          shadeBase = true;
+          showEqPart = 2;
+          caption = 'Foundation = len(nums) × min(nums) = 4 × 2 = 8 untouched';
+        } else if (t < 20.0) {
+          phase = 'drain';
+          activeLine = 2;
+          accent = PAL.orange;
+          datumAlpha = 1;
+          shadeBase = true;
+          showEqPart = 2;
+          const drainDur = 6.2;
+          const raw = ((t - 13.2) / drainDur) * ANS;
+          drainedCount = Math.max(0, Math.min(ANS, Math.floor(raw)));
+          const frac = raw - drainedCount;
+          if (raw >= 0 && drainedCount < ANS && frac > 0.04) {
+            const b = EXCESS[drainedCount];
+            const tankIdx = drainedCount;
+            const tx = TANK_X + TANK_W / 2;
+            const ty = BASELINE_Y - 12 - tankIdx * 36 - 14;
+            flying = {
+              fromX: colCX(b.col),
+              fromY: BASELINE_Y - b.lvl * PITCH - TILE_H / 2 - 4,
+              toX: tx,
+              toY: ty,
+              p: K.easeInOut(K.clamp(frac)),
+              col: b.col,
+              lvl: b.lvl,
+            };
+          }
+          if (t >= 18.8) showEqPart = 3;
+          caption = `Drop excess blocks above min=2 → ${drainedCount} / 9 moves counted`;
+        } else {
+          phase = 'done';
+          activeLine = 2;
+          accent = PAL.mint;
+          datumAlpha = 1;
+          shadeBase = true;
+          drainedCount = ANS;
+          showEqPart = 3;
+          caption = 'sum(nums) − len(nums) × min(nums) = 17 − 8 = 9 moves!';
+        }
+
+        // Build set of removed (col, lvl)
+        const removed = new Set();
+        for (let k = 0; k < drainedCount; k++) {
+          removed.add(`${EXCESS[k].col}:${EXCESS[k].lvl}`);
+        }
+        if (flying) {
+          removed.add(`${flying.col}:${flying.lvl}`);
+        }
+
+        return { phase, accent, activeLine, caption, showGhostUp, ghostP, datumAlpha, shadeBase, drainedCount, flying, removed, showEqPart };
+      }
+
+      function drawAxesAndDatum(s) {
+        // Vertical Y axis ticks 0..7
+        ctx.strokeStyle = 'rgba(167,243,208,0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(132, 310);
+        ctx.lineTo(132, BASELINE_Y);
+        ctx.lineTo(708, BASELINE_Y);
+        ctx.stroke();
+
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        for (let v = 0; v <= 7; v++) {
+          const y = BASELINE_Y - v * PITCH;
+          ctx.fillStyle = (v === MIN_VAL && s.datumAlpha > 0.2) ? PAL.emerald : 'rgba(148,163,184,0.72)';
+          ctx.fillText(String(v), 120, y);
+          ctx.strokeStyle = 'rgba(167,243,208,0.06)';
+          ctx.beginPath();
+          ctx.moveTo(132, y);
+          ctx.lineTo(708, y);
+          ctx.stroke();
+        }
+
+        // Emerald waterline datum at y = min(nums) = 2
+        if (s.datumAlpha > 0.01) {
+          const dy = BASELINE_Y - MIN_VAL * PITCH;
+          ctx.save();
+          ctx.globalAlpha = s.datumAlpha;
+          ctx.setLineDash([10, 8]);
+          ctx.strokeStyle = PAL.emerald;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(126, dy);
+          ctx.lineTo(726, dy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Label pill at top of column area
+          K.drawPill(ctx, 212, 256, 268, 42, 'min(nums) = 2', PAL.emerald);
+          ctx.restore();
+        }
+      }
+
+      function drawBars(s) {
+        for (let i = 0; i < N; i++) {
+          const x = colX(i);
+          const cx = colCX(i);
+          const val = NUMS[i];
+
+          // Ghost "+1" outline on bars 0, 1, 2 during reframe phase
+          if (s.showGhostUp && i < 3) {
+            const lift = s.ghostP * PITCH;
+            K.roundRect(ctx, x + 2, BASELINE_Y - val * PITCH - lift + 2, COL_W - 4, TILE_H, 10);
+            ctx.save();
+            ctx.setLineDash([6, 5]);
+            ctx.strokeStyle = K.hexAlpha(PAL.mint, 0.85 * s.ghostP);
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = K.hexAlpha(PAL.mint, s.ghostP);
+            ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('+1', cx, BASELINE_Y - val * PITCH - lift + TILE_H / 2 + 2);
+          }
+
+          // Reframe "-1" arrow on tallest bar (i=3)
+          if (s.showGhostUp && i === 3) {
+            K.drawArrow(ctx, cx, 290, cx, 324, PAL.orange, 4, 13);
+            K.drawPill(ctx, cx, 262, 232, 42, '≡  −1 here!', PAL.orange);
+          }
+
+          // Draw individual unit blocks
+          let curRemaining = 0;
+          for (let lvl = 0; lvl < val; lvl++) {
+            const isBase = lvl < MIN_VAL;
+            const by = BASELINE_Y - (lvl + 1) * PITCH + 4;
+            const key = `${i}:${lvl}`;
+            const isRemoved = s.removed.has(key);
+
+            if (isRemoved) {
+              // Faint ghost slot left behind
+              K.roundRect(ctx, x + 4, by, COL_W - 8, TILE_H, 10);
+              ctx.save();
+              ctx.setLineDash([4, 5]);
+              ctx.strokeStyle = 'rgba(251,146,60,0.28)';
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+              ctx.restore();
+              continue;
+            }
+            curRemaining++;
+
+            K.roundRect(ctx, x + 2, by, COL_W - 4, TILE_H, 10);
+            if (isBase && s.shadeBase) {
+              ctx.fillStyle = PAL.pine;
+              ctx.strokeStyle = PAL.emerald;
+              ctx.lineWidth = 2;
+            } else if (!isBase && s.datumAlpha > 0.25) {
+              ctx.fillStyle = 'rgba(251,146,60,0.88)';
+              ctx.strokeStyle = '#fed7aa';
+              ctx.lineWidth = 1.5;
+            } else {
+              ctx.fillStyle = 'rgba(45,212,191,0.34)';
+              ctx.strokeStyle = PAL.mint;
+              ctx.lineWidth = 1.5;
+            }
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = (!isBase && s.datumAlpha > 0.25) ? '#431407' : '#ecfdf5';
+            ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(isBase && s.shadeBase ? 'base' : '+1', cx, by + TILE_H / 2 + 1);
+          }
+
+          // Top excess label
+          const excessTotal = val - MIN_VAL;
+          if (s.datumAlpha > 0.3 && excessTotal > 0 && s.phase !== 'done') {
+            ctx.fillStyle = PAL.orange;
+            ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(`+${excessTotal}`, cx, BASELINE_Y - val * PITCH - 16);
+          } else if (s.phase === 'done') {
+            ctx.fillStyle = PAL.mint;
+            ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText('= 2', cx, BASELINE_Y - MIN_VAL * PITCH - 18);
+          } else if (!s.showGhostUp) {
+            ctx.fillStyle = '#e2e8f0';
+            ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(String(val), cx, BASELINE_Y - val * PITCH - 18);
+          }
+
+          // X axis index & value
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`[${i}] = ${val}`, cx, BASELINE_Y + 24);
+        }
+      }
+
+      function drawTank(s) {
+        // Vertical Moves Tally Tank at x: 752..880, y: 344..690
+        const ty = 344;
+        const th = BASELINE_Y - ty;
+
+        ctx.fillStyle = PAL.orange;
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('MOVES', TANK_X + TANK_W / 2, ty - 22);
+
+        K.roundRect(ctx, TANK_X, ty, TANK_W, th, 16);
+        ctx.fillStyle = 'rgba(10,22,20,0.92)';
+        ctx.fill();
+        ctx.strokeStyle = s.drainedCount === ANS ? PAL.mint : 'rgba(251,146,60,0.45)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        // Stacked orange move blocks inside tank (9 slots x 36px = 324px)
+        for (let k = 0; k < s.drainedCount; k++) {
+          const by = BASELINE_Y - 12 - (k + 1) * 36 + 6;
+          K.roundRect(ctx, TANK_X + 12, by, TANK_W - 24, 30, 8);
+          ctx.fillStyle = s.drainedCount === ANS ? PAL.mint : PAL.orange;
+          ctx.fill();
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.fillText(`#${k + 1}`, TANK_X + TANK_W / 2, by + 16);
+        }
+
+        // Count below tank
+        ctx.fillStyle = s.drainedCount === ANS ? PAL.mint : '#fed7aa';
+        ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(`${s.drainedCount} / 9`, TANK_X + TANK_W / 2, BASELINE_Y + 26);
+
+        // Flying tile arc
+        if (s.flying) {
+          const f = s.flying;
+          const x = K.lerp(f.fromX, f.toX, f.p);
+          const arcLift = Math.sin(f.p * Math.PI) * 90;
+          const y = K.lerp(f.fromY, f.toY, f.p) - arcLift;
+          K.roundRect(ctx, x - 40, y - 18, 80, 36, 10);
+          ctx.fillStyle = PAL.orange;
+          ctx.fill();
+          ctx.strokeStyle = '#fff7ed';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = '#431407';
+          ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.fillText('−1', x, y + 1);
+        }
+      }
+
+      function drawEquationStrip(s) {
+        const y = 762;
+        const h = 122;
+        const drawCard = (x, w, k, v, col, on) => {
+          K.roundRect(ctx, x, y, w, h, 18);
+          ctx.fillStyle = on ? K.hexAlpha(col, 0.14) : 'rgba(10,22,20,0.65)';
+          ctx.fill();
+          ctx.strokeStyle = on ? col : 'rgba(148,163,184,0.22)';
+          ctx.lineWidth = on ? 2.5 : 1.5;
+          ctx.stroke();
+          ctx.fillStyle = on ? col : 'rgba(148,163,184,0.45)';
+          ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(k, x + w / 2, y + 34);
+          ctx.fillStyle = on ? '#f8fafc' : 'rgba(148,163,184,0.38)';
+          ctx.font = '700 38px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.fillText(v, x + w / 2, y + 82);
+        };
+
+        drawCard(98, 214, 'sum(nums)', String(SUM_VAL), PAL.mint, s.showEqPart >= 1);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 34px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('−', 340, y + h / 2 + 2);
+
+        drawCard(368, 250, 'len × min', `4×2 = ${BASE_VAL}`, PAL.emerald, s.showEqPart >= 2);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText('=', 646, y + h / 2 + 2);
+
+        drawCard(674, 218, 'MOVES', s.showEqPart >= 3 ? String(ANS) : String(s.drainedCount), PAL.orange, s.showEqPart >= 3 || s.phase === 'drain');
+      }
+
+      function drawProofCard(s) {
+        const x = 960;
+        const y = 504;
+        const w = 896;
+        const h = 382;
+        K.roundRect(ctx, x, y, w, h, 18);
+        ctx.fillStyle = 'rgba(9,24,21,0.94)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(16,185,129,0.28)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = PAL.emerald;
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('DUAL PERSPECTIVE  •  WHY THE FORMULA HOLDS', x + 26, y + 34);
+
+        // Two equivalence badges
+        K.roundRect(ctx, x + 26, y + 66, 396, 86, 14);
+        ctx.fillStyle = 'rgba(94,234,212,0.10)';
+        ctx.fill();
+        ctx.strokeStyle = PAL.mint;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = PAL.mint;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('PROBLEM MOVE', x + 224, y + 92);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 22px "Adwaita Sans", "Inter", sans-serif';
+        ctx.fillText('+1 to (n − 1) elements', x + 224, y + 126);
+
+        ctx.fillStyle = PAL.orange;
+        ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('≡', x + 448, y + 109);
+
+        K.roundRect(ctx, x + 474, y + 66, 396, 86, 14);
+        ctx.fillStyle = 'rgba(251,146,60,0.12)';
+        ctx.fill();
+        ctx.strokeStyle = PAL.orange;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = PAL.orange;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('RELATIVE EQUIVALENT', x + 672, y + 92);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 22px "Adwaita Sans", "Inter", sans-serif';
+        ctx.fillText('−1 to 1 element down to min', x + 672, y + 126);
+
+        // Live arithmetic lines
+        const rows = [
+          { lhs: 'sum(nums)',       rhs: '2 + 5 + 3 + 7  =  17', active: s.showEqPart >= 1, col: PAL.mint },
+          { lhs: 'len * min(nums)', rhs: '4 × 2          =   8', active: s.showEqPart >= 2, col: PAL.emerald },
+          { lhs: 'excess sum',      rhs: '0 + 3 + 1 + 5  =   9', active: s.phase === 'drain' || s.phase === 'done', col: PAL.orange },
+        ];
+        rows.forEach((r, idx) => {
+          const ry = y + 196 + idx * 44;
+          K.roundRect(ctx, x + 26, ry - 16, w - 52, 34, 8);
+          ctx.fillStyle = r.active ? K.hexAlpha(r.col, 0.12) : 'rgba(255,255,255,0.03)';
+          ctx.fill();
+          ctx.textAlign = 'left';
+          ctx.fillStyle = r.active ? r.col : 'rgba(148,163,184,0.45)';
+          ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.fillText(r.lhs, x + 44, ry + 1);
+          ctx.textAlign = 'right';
+          ctx.fillStyle = r.active ? '#f8fafc' : 'rgba(148,163,184,0.45)';
+          ctx.fillText(r.rhs, x + w - 44, ry + 1);
+        });
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '600 17px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Forward check: 5 + 3 + 1 = 9 moves  →  [11, 11, 11, 11]', x + w / 2, y + 348);
+      }
+
+      window.renderFrame = function (t) {
+        t = K.clamp(t, 0, DURATION);
+        const s = computeState(t);
+
+        K.drawBg(ctx, PAL);
+        K.drawHeader(ctx, {
+          lc: '453',
+          title: 'Minimum Moves to Equal Array Elements',
+          tag: 'Math Invariant',
+          lang: 'Python3',
+          accent: PAL.emerald,
+        });
+        K.drawCaption(ctx, s.caption, s.accent, 1);
+
+        drawAxesAndDatum(s);
+        drawBars(s);
+        drawTank(s);
+        drawEquationStrip(s);
+
+        K.drawCodePanel(
+          ctx, 960, 250, 896, 224, CODE_LINES, s.activeLine, s.accent,
+          'SOLUTION.PY — ONE-LINE INVARIANT'
+        );
+        drawProofCard(s);
+
+        K.drawProgress(ctx, t, DURATION, s.accent);
+
+        const outroAlpha = K.easeOut(K.seg(t, DURATION - 3.6, DURATION - 2.9));
+        K.drawOutroBadge(ctx, outroAlpha, {
+          title: 'minMoves = 9',
+          subtitle: 'sum(nums) − len(nums) × min(nums) = 17 − 8',
+          time: 'O(n)',
+          space: 'O(1)',
+          accent: PAL.mint,
+        });
+      };
+
+      window.__SCENE_READY = true;
+      window.renderFrame(window.PREVIEW_TIME);
+    })();
+  </script>
+</body>
+</html>

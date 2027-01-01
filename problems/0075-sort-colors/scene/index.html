@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 75 — Sort Colors</title>
+<style>html,body{margin:0;background:#121110;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Warm obsidian paint-foundry palette
+const PAL = {
+  bg0: '#141210',
+  bg1: '#1d1815',
+  glow: 'rgba(245,158,11,0.09)',
+  grid: 'rgba(255,244,230,0.03)',
+};
+const RUBY = '#e11d48';     // 0
+const PEARL = '#e2e8f0';    // 1
+const COBALT = '#3b82f6';   // 2
+const AMBER = '#f59e0b';    // mid / unknown / accent
+const MINT = '#34d399';     // sorted done
+
+const COLOR_MAP = { 0: RUBY, 1: PEARL, 2: COBALT };
+const TEXT_MAP = { 0: '#fff1f2', 1: '#0f172a', 2: '#eff6ff' };
+const NAME_MAP = { 0: 'RED', 1: 'WHT', 2: 'BLU' };
+
+window.SCENE_DURATION = 31;
+window.PREVIEW_TIME = 19.8; // Step 4 mid-swap: 2 and 0 crossing parabolic arcs!
+
+const CODE = [
+  'void sortColors(vector<int>& nums) {',
+  '  int low = 0, mid = 0;',
+  '  int high = nums.size() - 1;',
+  '  while (mid <= high) {',
+  '    if (nums[mid] == 0) {',
+  '      swap(nums[low], nums[mid]);',
+  '      low++; mid++;',
+  '    } else if (nums[mid] == 1) {',
+  '      mid++;',
+  '    } else {',
+  '      swap(nums[mid], nums[high]);',
+  '      high--;',
+  '    }',
+  '  }',
+  '}',
+];
+
+const INIT = [2, 0, 1, 2, 0, 1];
+// Exact trace verified against user's C++ Dutch National Flag solution
+const STEPS = [
+  {
+    before: [2, 0, 1, 2, 0, 1],
+    after:  [1, 0, 1, 2, 0, 2],
+    l0: 0, m0: 0, h0: 5,
+    l1: 0, m1: 0, h1: 4,
+    branch: 2,
+    swapA: 0, swapB: 5,
+    lineCheck: 9, lineAct: 10, linePtr: 11,
+    caption: 'nums[0] = 2 → swap(mid=0, high=5), high--, mid stays!',
+  },
+  {
+    before: [1, 0, 1, 2, 0, 2],
+    after:  [1, 0, 1, 2, 0, 2],
+    l0: 0, m0: 0, h0: 4,
+    l1: 0, m1: 1, h1: 4,
+    branch: 1,
+    swapA: -1, swapB: -1,
+    lineCheck: 7, lineAct: 8, linePtr: 8,
+    caption: 'nums[0] = 1 → already in middle zone, just mid++',
+  },
+  {
+    before: [1, 0, 1, 2, 0, 2],
+    after:  [0, 1, 1, 2, 0, 2],
+    l0: 0, m0: 1, h0: 4,
+    l1: 1, m1: 2, h1: 4,
+    branch: 0,
+    swapA: 0, swapB: 1,
+    lineCheck: 4, lineAct: 5, linePtr: 6,
+    caption: 'nums[1] = 0 → swap(low=0, mid=1), low++, mid++',
+  },
+  {
+    before: [0, 1, 1, 2, 0, 2],
+    after:  [0, 1, 1, 2, 0, 2],
+    l0: 1, m0: 2, h0: 4,
+    l1: 1, m1: 3, h1: 4,
+    branch: 1,
+    swapA: -1, swapB: -1,
+    lineCheck: 7, lineAct: 8, linePtr: 8,
+    caption: 'nums[2] = 1 → belongs in white zone, just mid++',
+  },
+  {
+    before: [0, 1, 1, 2, 0, 2],
+    after:  [0, 1, 1, 0, 2, 2],
+    l0: 1, m0: 3, h0: 4,
+    l1: 1, m1: 3, h1: 3,
+    branch: 2,
+    swapA: 3, swapB: 4,
+    lineCheck: 9, lineAct: 10, linePtr: 11,
+    caption: 'nums[3] = 2 → swap(mid=3, high=4), high--, mid stays!',
+  },
+  {
+    before: [0, 1, 1, 0, 2, 2],
+    after:  [0, 0, 1, 1, 2, 2],
+    l0: 1, m0: 3, h0: 3,
+    l1: 2, m1: 4, h1: 3,
+    branch: 0,
+    swapA: 1, swapB: 3,
+    lineCheck: 4, lineAct: 5, linePtr: 6,
+    caption: 'nums[3] = 0 (was hidden!) → swap(low=1, mid=3), done!',
+  },
+];
+
+// Timing schedule (31.0s total)
+const T_INTRO_END = 2.6;
+const STEP_DUR = 3.9; // 6 * 3.9 = 23.4s -> ends at 26.0s
+const T_DONE_END = 27.4;
+const T_OUTRO_START = 27.4;
+
+window.SCENE_BEATS = [
+  { t: 0.3, label: 'Init 3 pointers', sfx: 'step' },
+  { t: 3.4, label: '2 -> swap high', sfx: 'tick' },
+  { t: 7.3, label: '1 -> mid++', sfx: 'tick' },
+  { t: 11.2, label: '0 -> swap low', sfx: 'chime' },
+  { t: 15.1, label: '1 -> mid++', sfx: 'tick' },
+  { t: 19.0, label: '2 -> mid stays!', sfx: 'error' },
+  { t: 22.9, label: '0 -> final swap', sfx: 'chime' },
+  { t: 26.2, label: 'mid > high: done', sfx: 'solved' },
+];
+
+// Tile geometry inside x:[70..925]
+const N = 6;
+const TW = 104;
+const TH = 122;
+const GAP = 24;
+const ROW_W = N * TW + (N - 1) * GAP; // 744
+const X0 = Math.round(70 + (855 - ROW_W) / 2); // 125.5 -> 126 (spans 126..870)
+const TILE_Y = 434;
+const slotX = (i) => X0 + i * (TW + GAP);
+const slotCX = (i) => slotX(i) + TW / 2;
+
+function drawTile(x, y, val, opts = {}) {
+  const { highlight = null, glow = false, alpha = 1, scale = 1, label = '' } = opts;
+  const col = COLOR_MAP[val];
+  const txt = TEXT_MAP[val];
+  const cx = x + TW / 2;
+  const cy = y + TH / 2;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+
+  if (glow && highlight) {
+    ctx.shadowColor = highlight;
+    ctx.shadowBlur = 24;
+  }
+
+  // Paint canister / rounded tile body
+  K.roundRect(ctx, -TW / 2, -TH / 2, TW, TH, 20);
+  ctx.fillStyle = val === 1 ? '#e2e8f0' : K.hexAlpha(col, 0.92);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Gloss top rim
+  K.roundRect(ctx, -TW / 2 + 8, -TH / 2 + 8, TW - 16, 22, 10);
+  ctx.fillStyle = val === 1 ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.18)';
+  ctx.fill();
+
+  // Stroke
+  K.roundRect(ctx, -TW / 2, -TH / 2, TW, TH, 20);
+  ctx.strokeStyle = highlight || (val === 1 ? '#cbd5e1' : 'rgba(255,255,255,0.28)');
+  ctx.lineWidth = highlight ? 4 : 2;
+  ctx.stroke();
+
+  // Big numeral
+  ctx.fillStyle = txt;
+  ctx.font = '700 48px "Adwaita Sans", "Inter", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(val), 0, 2);
+
+  // Subtle color name tag
+  ctx.fillStyle = val === 1 ? 'rgba(15,23,42,0.58)' : 'rgba(255,255,255,0.72)';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(label || NAME_MAP[val], 0, 42);
+  ctx.restore();
+}
+
+function drawLegendBar() {
+  const chips = [
+    { label: '0s [0..low-1]', color: RUBY, w: 192 },
+    { label: '1s [low..mid-1]', color: PEARL, w: 204 },
+    { label: '? [mid..high]', color: AMBER, w: 196 },
+    { label: '2s [high+1..n-1]', color: COBALT, w: 212 },
+  ];
+  // Total 804 + 3*14 = 846 inside [70..925] (855px)
+  const gap = 12;
+  const total = chips.reduce((s, c) => s + c.w, 0) + gap * 3;
+  let cx = 70 + (855 - total) / 2;
+  const cy = 240;
+  const h = 44;
+  chips.forEach((ch) => {
+    K.roundRect(ctx, cx, cy, ch.w, h, 22);
+    ctx.fillStyle = K.hexAlpha(ch.color, 0.14);
+    ctx.fill();
+    ctx.strokeStyle = ch.color;
+    ctx.lineWidth = 2;
+    if (ch.label.startsWith('?')) ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = ch.color === PEARL ? '#f8fafc' : '#f8fafc';
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ch.label, cx + ch.w / 2, cy + h / 2 + 1);
+    cx += ch.w + gap;
+  });
+}
+
+function drawRegionBar(iStart, iEnd, color, label, dashed = false, y = 636) {
+  if (iEnd < iStart) return;
+  const x1 = slotX(iStart) + 4;
+  const x2 = slotX(iEnd) + TW - 4;
+  const w = Math.max(20, x2 - x1);
+  ctx.save();
+  K.roundRect(ctx, x1, y, w, 12, 6);
+  ctx.fillStyle = K.hexAlpha(color, dashed ? 0.25 : 0.78);
+  ctx.fill();
+  if (dashed) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.fillStyle = color === PEARL ? '#e2e8f0' : color;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText(label, (x1 + x2) / 2, y + 18);
+  ctx.restore();
+}
+
+function drawTopPointer(idxPos, label, color, rowOffset = 0, extraLift = 0) {
+  const cx = slotCX(idxPos);
+  const tipY = TILE_Y - 12 - extraLift;
+  const badgeY = TILE_Y - 62 - extraLift - rowOffset * 44;
+  ctx.save();
+  // Connector line
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx, badgeY + 18);
+  ctx.lineTo(cx, tipY - 8);
+  ctx.stroke();
+
+  // Chevron triangle
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(cx, tipY);
+  ctx.lineTo(cx - 9, tipY - 12);
+  ctx.lineTo(cx + 9, tipY - 12);
+  ctx.closePath();
+  ctx.fill();
+
+  // Pill badge
+  const w = Math.max(76, label.length * 11 + 26);
+  K.roundRect(ctx, cx - w / 2, badgeY - 18, w, 36, 18);
+  ctx.fillStyle = '#181512';
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, cx, badgeY + 1);
+  ctx.restore();
+}
+
+function drawBottomPointer(idxPos, label, color) {
+  const cx = slotCX(idxPos);
+  const tipY = TILE_Y + TH + 34;
+  const badgeY = tipY + 42;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(cx, badgeY - 18);
+  ctx.lineTo(cx, tipY + 8);
+  ctx.stroke();
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(cx, tipY);
+  ctx.lineTo(cx - 9, tipY + 12);
+  ctx.lineTo(cx + 9, tipY + 12);
+  ctx.closePath();
+  ctx.fill();
+
+  const w = Math.max(82, label.length * 11 + 26);
+  K.roundRect(ctx, cx - w / 2, badgeY - 18, w, 36, 18);
+  ctx.fillStyle = '#181512';
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, cx, badgeY + 1);
+  ctx.restore();
+}
+
+function drawSwapArcs(a, b, colorA, colorB) {
+  const x1 = slotCX(a);
+  const x2 = slotCX(b);
+  const midX = (x1 + x2) / 2;
+  ctx.save();
+  ctx.setLineDash([8, 7]);
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = K.hexAlpha(colorA, 0.55);
+  ctx.beginPath();
+  ctx.moveTo(x1, TILE_Y + TH / 2);
+  ctx.quadraticCurveTo(midX, TILE_Y - 64, x2, TILE_Y + TH / 2);
+  ctx.stroke();
+  ctx.strokeStyle = K.hexAlpha(colorB, 0.55);
+  ctx.beginPath();
+  ctx.moveTo(x2, TILE_Y + TH / 2);
+  ctx.quadraticCurveTo(midX, TILE_Y + TH + 64, x1, TILE_Y + TH / 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+function drawStateCard(low, mid, high, stepLabel, noteText, noteColor) {
+  const x = 104, y = 730, w = 788, h = 160;
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 20);
+  ctx.fillStyle = 'rgba(18,15,13,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Header row inside card
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('DUTCH NATIONAL FLAG POINTERS', x + 28, y + 30);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = AMBER;
+  ctx.fillText(stepLabel, x + w - 28, y + 30);
+
+  // 3 wide pills strictly satisfying w >= len*14.5 + 48
+  // "low = 2" (7*14.5+48 = 149.5) -> w=206
+  K.drawPill(ctx, x + 135, y + 84, 212, 50, `low = ${low}`, RUBY);
+  K.drawPill(ctx, x + 394, y + 84, 212, 50, `mid = ${mid}`, AMBER);
+  K.drawPill(ctx, x + 653, y + 84, 212, 50, `high = ${high}`, COBALT);
+
+  // Bottom insight line
+  ctx.textAlign = 'center';
+  ctx.fillStyle = noteColor;
+  ctx.font = '700 18px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(noteText, x + w / 2, y + 134);
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  ctx.clearRect(0, 0, K.W, K.H);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 75,
+    title: 'Sort Colors',
+    tag: 'DUTCH NATIONAL FLAG',
+    lang: 'C++',
+    accent: AMBER,
+    muted: '#cbd5e1',
+  });
+
+  // Determine phase & state
+  let arr = INIT.slice();
+  let low = 0, mid = 0, high = 5;
+  let activeLine = 1;
+  let caption = 'Partition [2,0,1,2,0,1] into 0s, 1s, 2s in one pass';
+  let captionCol = AMBER;
+  let stepLabel = 'INIT';
+  let noteText = 'Invariant: [0..low-1]=0  |  [low..mid-1]=1  |  [high+1..5]=2';
+  let noteColor = '#cbd5e1';
+  let swapState = null; // { a, b, valA, valB, p }
+  let midStayBadge = false;
+  let sortedGlow = false;
+
+  if (t < T_INTRO_END) {
+    activeLine = t < 1.3 ? 1 : 2;
+    stepLabel = 'READY';
+  } else if (t < T_INTRO_END + STEPS.length * STEP_DUR) {
+    const rel = t - T_INTRO_END;
+    const idx = Math.min(STEPS.length - 1, Math.floor(rel / STEP_DUR));
+    const lt = rel - idx * STEP_DUR; // 0..3.9
+    const st = STEPS[idx];
+
+    stepLabel = `STEP ${idx + 1} / ${STEPS.length}`;
+    caption = st.caption;
+    captionCol = st.branch === 0 ? RUBY : st.branch === 1 ? PEARL : COBALT;
+    if (st.branch === 1) captionCol = AMBER;
+
+    if (lt < 0.85) {
+      // Check phase
+      arr = st.before.slice();
+      low = st.l0; mid = st.m0; high = st.h0;
+      activeLine = st.lineCheck;
+      noteText = st.branch === 2
+        ? `nums[${st.m0}] == 2 → swap with high=${st.h0}; mid must stay!`
+        : st.branch === 0
+          ? `nums[${st.m0}] == 0 → swap with low=${st.l0}, advance both`
+          : `nums[${st.m0}] == 1 → already centered, advance mid`;
+      noteColor = st.branch === 2 ? AMBER : st.branch === 0 ? '#fda4af' : '#e2e8f0';
+    } else if (lt < 2.45) {
+      // Action / swap animation phase
+      const p = K.easeInOut(K.seg(lt, 0.9, 2.25));
+      low = st.l0; mid = st.m0; high = st.h0;
+      activeLine = st.lineAct;
+      if (st.swapA >= 0) {
+        arr = st.before.slice();
+        swapState = {
+          a: st.swapA,
+          b: st.swapB,
+          valA: st.before[st.swapA],
+          valB: st.before[st.swapB],
+          p,
+        };
+        if (st.branch === 2) {
+          midStayBadge = true;
+          noteText = `Swapped ${st.before[st.swapB]} into mid=${st.m0} — still UNCHECKED!`;
+          noteColor = AMBER;
+        } else {
+          noteText = `Swapping low=${st.swapA} (${st.before[st.swapA]}) and mid=${st.swapB} (${st.before[st.swapB]})`;
+          noteColor = '#fda4af';
+        }
+      } else {
+        arr = st.after.slice();
+        mid = K.lerp(st.m0, st.m1, p);
+        noteText = 'Keeping 1 in place between red (0) and unknown (?)';
+        noteColor = '#e2e8f0';
+      }
+    } else {
+      // Pointer update & settle phase
+      const p = K.easeOut(K.seg(lt, 2.5, 3.3));
+      arr = st.after.slice();
+      low = K.lerp(st.l0, st.l1, p);
+      mid = K.lerp(st.m0, st.m1, p);
+      high = K.lerp(st.h0, st.h1, p);
+      activeLine = st.linePtr;
+      if (st.branch === 2) {
+        midStayBadge = true;
+        noteText = `high-- → ${st.h1}  |  mid stays at ${st.m1} to inspect ${st.after[st.m1]}`;
+        noteColor = AMBER;
+      } else if (st.branch === 0) {
+        noteText = `low++ → ${st.l1},  mid++ → ${st.m1}`;
+        noteColor = MINT;
+      } else {
+        noteText = `mid++ → ${st.m1}`;
+        noteColor = '#e2e8f0';
+      }
+    }
+
+    // Store crisp integer labels for display pills
+    var dispLow = lt < 2.45 ? st.l0 : st.l1;
+    var dispMid = lt < 2.45 ? st.m0 : st.m1;
+    var dispHigh = lt < 2.45 ? st.h0 : st.h1;
+    var regionL = dispLow, regionM = dispMid, regionH = dispHigh;
+  } else {
+    arr = [0, 0, 1, 1, 2, 2];
+    low = 2; mid = 4; high = 3;
+    var dispLow = 2, dispMid = 4, dispHigh = 3;
+    var regionL = 2, regionM = 4, regionH = 3;
+    activeLine = 3;
+    caption = 'mid (4) > high (3) — loop terminates! Sorted in-place.';
+    captionCol = MINT;
+    stepLabel = 'COMPLETE';
+    noteText = 'One pass done! Output: [0, 0, 1, 1, 2, 2]';
+    noteColor = MINT;
+    sortedGlow = true;
+  }
+
+  if (typeof dispLow === 'undefined') {
+    var dispLow = 0, dispMid = 0, dispHigh = 5;
+    var regionL = 0, regionM = 0, regionH = 5;
+  }
+
+  K.drawCaption(ctx, caption, captionCol, 1);
+
+  // Subtle stage rail framing
+  drawLegendBar();
+
+  // Subtle track behind tiles
+  K.roundRect(ctx, X0 - 18, TILE_Y - 14, ROW_W + 36, TH + 28, 26);
+  ctx.fillStyle = 'rgba(255,255,255,0.03)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Draw dashed swap arc guide when swapping
+  if (swapState) {
+    drawSwapArcs(swapState.a, swapState.b, COLOR_MAP[swapState.valA], COLOR_MAP[swapState.valB]);
+  }
+
+  // Draw static tiles (skipping moving tiles during swap)
+  for (let i = 0; i < N; i++) {
+    // Index labels below
+    ctx.fillStyle = 'rgba(203,213,225,0.58)';
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(i), slotCX(i), TILE_Y + TH + 24);
+
+    if (swapState && (i === swapState.a || i === swapState.b)) {
+      // Empty dashed socket
+      K.roundRect(ctx, slotX(i), TILE_Y, TW, TH, 20);
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(245,158,11,0.35)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      continue;
+    }
+
+    const isMid = Math.round(mid) === i && !sortedGlow;
+    const isLow = Math.round(low) === i && !sortedGlow;
+    const isHigh = Math.round(high) === i && !sortedGlow;
+    let hl = null;
+    if (sortedGlow) hl = MINT;
+    else if (isMid) hl = AMBER;
+    else if (isHigh) hl = COBALT;
+    else if (isLow) hl = RUBY;
+
+    drawTile(slotX(i), TILE_Y, arr[i], {
+      highlight: hl,
+      glow: isMid || sortedGlow,
+    });
+  }
+
+  // Draw animated swapping paint canisters along mirror parabolic arcs
+  if (swapState) {
+    const p = swapState.p;
+    const xa = slotX(swapState.a);
+    const xb = slotX(swapState.b);
+    const lift = Math.sin(p * Math.PI) * 52;
+    const axNow = K.lerp(xa, xb, p);
+    const bxNow = K.lerp(xb, xa, p);
+    const popScale = 1 + Math.sin(p * Math.PI) * 0.06;
+
+    drawTile(axNow, TILE_Y - lift, swapState.valA, { highlight: AMBER, glow: true, scale: popScale });
+    drawTile(bxNow, TILE_Y + lift * 0.65, swapState.valB, { highlight: COBALT, glow: true, scale: popScale });
+  }
+
+  // Dynamic zone ribbons below index row
+  const ribbonY = 674;
+  drawRegionBar(0, regionL - 1, RUBY, '0s', false, ribbonY);
+  drawRegionBar(regionL, regionM - 1, PEARL, '1s', false, ribbonY);
+  if (regionM <= regionH) {
+    drawRegionBar(regionM, regionH, AMBER, 'unknown ?', true, ribbonY);
+  }
+  drawRegionBar(regionH + 1, N - 1, COBALT, '2s', false, ribbonY);
+
+  // Pointers (lift above swap arc cleanly so zero overlap)
+  const sameLM = Math.abs(low - mid) < 0.35;
+  const topLift = swapState ? 34 : 0;
+  if (!sortedGlow) {
+    drawTopPointer(mid, midStayBadge ? 'mid (stays)' : 'mid', AMBER, 0, topLift);
+    drawTopPointer(low, 'low', RUBY, sameLM ? 1 : 0, topLift);
+    drawBottomPointer(high, 'high', COBALT);
+  } else {
+    K.drawPill(ctx, 497, 368, 290, 44, 'SORTED: 0  1  2', MINT);
+  }
+
+  // State card inside x:[104..892], y:[730..890]
+  drawStateCard(dispLow, dispMid, dispHigh, stepLabel, noteText, noteColor);
+
+  // Right code panel x:960, y:250, w:896, h:560
+  K.drawCodePanel(ctx, 960, 250, 896, 560, CODE, activeLine, AMBER, 'YOUR SOLUTION  •  C++');
+
+  // Compact bottom-right note card inside x:960..1856, y:830..890
+  K.roundRect(ctx, 960, 830, 896, 60, 16);
+  ctx.fillStyle = 'rgba(24,20,17,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(245,158,11,0.32)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#fde68a';
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Key rule: swap with high leaves mid UNMOVED — new value is unseen!', 1408, 860);
+
+  // Outro overlay (last 3.6s)
+  const outroA = K.easeOut(K.seg(t, T_OUTRO_START, T_OUTRO_START + 0.55));
+  K.drawOutroBadge(ctx, outroA, {
+    title: '[0, 0, 1, 1, 2, 2]',
+    subtitle: 'Single-pass Dutch National Flag three-way partition',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: AMBER,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, AMBER);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

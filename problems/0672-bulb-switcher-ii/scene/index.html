@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 672 — Bulb Switcher II</title>
+<style>html,body{margin:0;background:#111110;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const GOLD = '#facc15';
+const VIOLET = '#a78bfa';
+const CORAL = '#f87171';
+const MINT = '#34d399';
+const SKY = '#38bdf8';
+const MUTED = '#94a3b8';
+
+window.SCENE_DURATION = 30;
+window.PREVIEW_TIME = 20.8;
+
+window.SCENE_BEATS = [
+  { t: 0.3, label: '6 bulbs, 4 buttons', sfx: 'step' },
+  { t: 4.0, label: 'n = min(6, 3) = 3', sfx: 'chime' },
+  { t: 8.2, label: 'm=0 → 1 state', sfx: 'tick' },
+  { t: 11.6, label: 'm=1 → 4 states', sfx: 'step' },
+  { t: 16.5, label: 'm=2 → 7 states', sfx: 'chime' },
+  { t: 20.2, label: '011 unreachable!', sfx: 'error' },
+  { t: 23.0, label: 'm>=3 → all 8!', sfx: 'step' },
+  { t: 24.8, label: 'Return 7 for (6,2)', sfx: 'solved' },
+];
+
+const CODE = [
+  'class Solution:',
+  '    def flipLights(self, n: int, m: int) -> int:',
+  '        n = min(n, 3)',
+  '        if m == 0:',
+  '            return 1',
+  '        elif m == 1:',
+  '            return [2, 3, 4][n - 1]',
+  '        elif m == 2:',
+  '            return [2, 4, 7][n - 1]',
+  '        else:',
+  '            return [2, 4, 8][n - 1]',
+];
+
+// All 8 possible (b1, b2, b3) triples verified via Python GF(2) check
+const ALL_STATES = [
+  { bits: [1, 1, 1], code: '111', m0: 'init',  m1: null, m2: 'B1+B1', m3: 'B1+B2+B3' },
+  { bits: [0, 0, 0], code: '000', m0: null,    m1: 'B1', m2: 'B2+B3', m3: 'B1+B1+B1' },
+  { bits: [1, 0, 1], code: '101', m0: null,    m1: 'B2', m2: 'B1+B3', m3: 'B2+B1+B1' },
+  { bits: [0, 1, 0], code: '010', m0: null,    m1: 'B3', m2: 'B1+B2', m3: 'B3+B1+B1' },
+  { bits: [0, 1, 1], code: '011', m0: null,    m1: 'B4', m2: null,    m3: 'B4+B4+B4' },
+  { bits: [0, 0, 1], code: '001', m0: null,    m1: null, m2: 'B2+B4', m3: 'B1+B3+B4' },
+  { bits: [1, 0, 0], code: '100', m0: null,    m1: null, m2: 'B1+B4', m3: 'B2+B3+B4' },
+  { bits: [1, 1, 0], code: '110', m0: null,    m1: null, m2: 'B3+B4', m3: 'B1+B2+B4' },
+];
+
+const BUTTONS = [
+  { id: 'B1', label: 'B1: All',  affects: [1, 2, 3, 4, 5, 6] },
+  { id: 'B2', label: 'B2: Even', affects: [2, 4, 6] },
+  { id: 'B3', label: 'B3: Odd',  affects: [1, 3, 5] },
+  { id: 'B4', label: 'B4: 3k+1', affects: [1, 4] },
+];
+
+function applyButtons(btns) {
+  const s = [1, 1, 1, 1, 1, 1];
+  for (const b of btns) {
+    for (let i = 0; i < 6; i++) {
+      const idx = i + 1;
+      if (b === 1) s[i] ^= 1;
+      else if (b === 2 && idx % 2 === 0) s[i] ^= 1;
+      else if (b === 3 && idx % 2 === 1) s[i] ^= 1;
+      else if (b === 4 && (idx - 1) % 3 === 0) s[i] ^= 1;
+    }
+  }
+  return s;
+}
+
+function drawBulb(ctx, cx, cy, r, on, dim = false, derived = false) {
+  ctx.save();
+  if (on && !dim) {
+    const glow = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 2.1);
+    glow.addColorStop(0, derived ? 'rgba(167,139,250,0.42)' : 'rgba(250,204,21,0.48)');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 2.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Glass globe
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  if (on) {
+    ctx.fillStyle = dim ? 'rgba(250,204,21,0.35)' : (derived ? '#fde047' : '#fef08a');
+  } else {
+    ctx.fillStyle = dim ? 'rgba(30,41,59,0.55)' : '#1e293b';
+  }
+  ctx.fill();
+  ctx.strokeStyle = on ? (derived ? VIOLET : GOLD) : (dim ? 'rgba(100,116,139,0.35)' : '#64748b');
+  ctx.lineWidth = derived ? 2.5 : 2;
+  ctx.stroke();
+
+  // Filament arch
+  ctx.strokeStyle = on ? '#b45309' : '#475569';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.3, cy + r * 0.45);
+  ctx.lineTo(cx - r * 0.16, cy - r * 0.12);
+  ctx.lineTo(cx + r * 0.16, cy - r * 0.12);
+  ctx.lineTo(cx + r * 0.3, cy + r * 0.45);
+  ctx.stroke();
+
+  // Socket cap
+  K.roundRect(ctx, cx - r * 0.38, cy + r * 0.78, r * 0.76, r * 0.38, 4);
+  ctx.fillStyle = '#475569';
+  ctx.fill();
+  ctx.restore();
+}
+
+function getState(t) {
+  if (t < 3.5) {
+    const activeBtn = t < 1.2 ? [] : t < 2.3 ? [4] : [2, 4];
+    return {
+      line: 1, accent: GOLD, galleryMode: 'preview', mDisp: 2,
+      bulbs: applyButtons(activeBtn), activeBtns: activeBtn, showDerived: false,
+      cap: 'Example: n = 6 bulbs (all ON), m = 2 button presses',
+      count: null, highlightMissing: false,
+    };
+  }
+  if (t < 7.8) {
+    const activeBtn = t < 5.6 ? [4] : [1, 4];
+    return {
+      line: 2, accent: VIOLET, galleryMode: 'preview', mDisp: 2,
+      bulbs: applyButtons(activeBtn), activeBtns: activeBtn, showDerived: true,
+      cap: 'n = min(6, 3) = 3  because bulbs 4..6 follow bulbs 1..3!',
+      count: null, highlightMissing: false,
+    };
+  }
+  if (t < 11.2) {
+    return {
+      line: 4, accent: SKY, galleryMode: 'm0', mDisp: 0,
+      bulbs: [1, 1, 1, 1, 1, 1], activeBtns: [], showDerived: true,
+      cap: 'Case m = 0: no presses → only 1 state (111)',
+      count: 1, highlightMissing: false,
+    };
+  }
+  if (t < 16.0) {
+    const step = Math.min(3, Math.floor((t - 11.2) / 1.15));
+    const btn = step + 1;
+    return {
+      line: 6, accent: SKY, galleryMode: 'm1', mDisp: 1,
+      bulbs: applyButtons([btn]), activeBtns: [btn], showDerived: true,
+      cap: `Case m = 1: press B1..B4 → [2, 3, 4][2] = 4 states`,
+      count: 4, highlightMissing: false, m1Lit: step + 1,
+    };
+  }
+  if (t < 22.6) {
+    return {
+      line: 8, accent: t >= 19.6 ? CORAL : GOLD, galleryMode: 'm2', mDisp: 2,
+      bulbs: applyButtons([3, 4]), activeBtns: [3, 4], showDerived: true,
+      cap: t >= 19.6
+        ? 'm = 2 hits 7/8 patterns — 011 (B4 alone) is unreachable!'
+        : 'Target m = 2: return [2, 4, 7][3 − 1] = 7 reachable states',
+      count: 7, highlightMissing: t >= 19.2,
+    };
+  }
+  if (t < 24.4) {
+    return {
+      line: 10, accent: MINT, galleryMode: 'm3', mDisp: 3,
+      bulbs: applyButtons([4, 4, 4]), activeBtns: [4], showDerived: true,
+      cap: 'Case m >= 3: B4+B4+B4 unlocks 011 → all 8 states!',
+      count: 8, highlightMissing: false,
+    };
+  }
+  return {
+    line: 8, accent: MINT, galleryMode: 'm2', mDisp: 2,
+    bulbs: applyButtons([2, 4]), activeBtns: [2, 4], showDerived: true,
+    cap: 'For n = 6 (clamped to 3), m = 2  →  return 7',
+    count: 7, highlightMissing: true,
+  };
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, {
+    bg0: '#111110',
+    bg1: '#1d1a14',
+    glow: 'rgba(250,204,21,0.11)',
+    grid: 'rgba(250,204,21,0.032)',
+  });
+
+  K.drawHeader(ctx, {
+    lc: 672,
+    title: 'Bulb Switcher II',
+    tag: 'Periodicity',
+    lang: 'Python3',
+    accent: GOLD,
+    muted: '#c4b89b',
+  });
+
+  const st = getState(t);
+  K.drawCaption(ctx, st.cap, st.accent, K.seg(t, 0.0, 0.35));
+
+  // Left stage card (x: 74..920, y: 222..910)
+  K.roundRect(ctx, 74, 222, 846, 688, 22);
+  ctx.fillStyle = 'rgba(20,19,16,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(250,204,21,0.22)';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  // Input pills
+  K.drawPill(ctx, 184, 266, 150, 44, 'n = 6', GOLD);
+  K.drawPill(ctx, 488, 266, 250, 44, 'min(6,3) = 3', st.showDerived ? VIOLET : MUTED);
+  K.drawPill(ctx, 800, 266, 150, 44, `m = ${st.mDisp}`, st.galleryMode === 'm3' ? MINT : GOLD);
+
+  // Dashed divider separating independent bulbs 1..3 and derived bulbs 4..6
+  if (st.showDerived) {
+    ctx.save();
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = K.hexAlpha(VIOLET, 0.55);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(497, 304);
+    ctx.lineTo(497, 444);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = GOLD;
+    ctx.fillText('FIRST 3  (independent)', 305, 310);
+    ctx.fillStyle = VIOLET;
+    ctx.fillText('DERIVED  (determined)', 689, 310);
+    ctx.restore();
+  }
+
+  // Draw 6 tungsten bulbs
+  const derivedNote = ['', '', '', '1⊕2⊕3', '= b3', '= b2'];
+  for (let i = 0; i < 6; i++) {
+    const bx = 177 + i * 128; // 177..817 centered at 497
+    const by = 360;
+    const isDerived = st.showDerived && i >= 3;
+    drawBulb(ctx, bx, by, 28, st.bulbs[i] === 1, false, isDerived);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isDerived ? VIOLET : '#f8fafc';
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`b${i + 1}`, bx, 412);
+    if (st.showDerived && i >= 3) {
+      ctx.fillStyle = 'rgba(167,139,250,0.88)';
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(derivedNote[i], bx, 434);
+    }
+  }
+
+  // 4 Switch Buttons strip
+  BUTTONS.forEach((btn, idx) => {
+    const x = 119 + idx * 194; // 119..875
+    const active = st.activeBtns.includes(idx + 1);
+    K.roundRect(ctx, x, 456, 174, 46, 12);
+    ctx.fillStyle = active ? 'rgba(250,204,21,0.22)' : 'rgba(255,255,255,0.04)';
+    ctx.fill();
+    ctx.strokeStyle = active ? GOLD : 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = active ? 2.4 : 1.4;
+    ctx.stroke();
+    ctx.fillStyle = active ? GOLD : '#e2e8f0';
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(btn.label, x + 87, 480);
+  });
+
+  // Lower Section: 8-State Truth Gallery (2×4 grid for all (b1, b2, b3) patterns)
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  const hdrTxt = st.count === null
+    ? 'ALL 2³ = 8 POSSIBLE (b1, b2, b3) STATES'
+    : `m = ${st.galleryMode === 'm3' ? '3+' : st.mDisp}  •  ${st.count} OF 8 STATES REACHABLE`;
+  ctx.fillText(hdrTxt, 497, 536);
+
+  ALL_STATES.forEach((item, idx) => {
+    const col = idx % 4;
+    const row = Math.floor(idx / 4);
+    const cx = 103 + col * 202; // 4*182 + 3*20 = 788 -> 103..891
+    const cy = 562 + row * 134; // 562..810
+    const cw = 182;
+    const ch = 114;
+
+    let gen = null;
+    let reachable = false;
+    if (st.galleryMode === 'm0') { gen = item.m0; reachable = !!gen; }
+    else if (st.galleryMode === 'm1') {
+      gen = item.m1;
+      const litIdx = ['000', '101', '010', '011'].indexOf(item.code);
+      reachable = !!gen && litIdx >= 0 && litIdx < (st.m1Lit || 4);
+    } else if (st.galleryMode === 'm2') { gen = item.m2; reachable = !!gen; }
+    else if (st.galleryMode === 'm3') { gen = item.m3; reachable = true; }
+
+    const isMissingM2 = st.galleryMode === 'm2' && item.code === '011' && st.highlightMissing;
+    const isUnlocked011 = st.galleryMode === 'm3' && item.code === '011';
+
+    K.roundRect(ctx, cx, cy, cw, ch, 14);
+    ctx.fillStyle = isMissingM2
+      ? 'rgba(248,113,113,0.14)'
+      : isUnlocked011
+        ? 'rgba(52,211,153,0.16)'
+        : reachable
+          ? 'rgba(250,204,21,0.12)'
+          : 'rgba(255,255,255,0.03)';
+    ctx.fill();
+    ctx.strokeStyle = isMissingM2
+      ? CORAL
+      : isUnlocked011
+        ? MINT
+        : reachable
+          ? 'rgba(250,204,21,0.72)'
+          : 'rgba(255,255,255,0.10)';
+    ctx.lineWidth = (isMissingM2 || isUnlocked011) ? 2.6 : 1.5;
+    ctx.stroke();
+
+    // 3 mini bulbs inside card
+    for (let k = 0; k < 3; k++) {
+      drawBulb(ctx, cx + 47 + k * 44, cy + 34, 13, item.bits[k] === 1, !reachable && st.galleryMode !== 'preview', false);
+    }
+
+    // Binary pattern code
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isMissingM2 ? CORAL : reachable ? '#f8fafc' : MUTED;
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(item.code, cx + cw / 2, cy + 72);
+
+    // Generator formula or missing badge
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    if (isMissingM2) {
+      ctx.fillStyle = CORAL;
+      ctx.fillText('unreachable!', cx + cw / 2, cy + 96);
+    } else if (reachable && gen) {
+      ctx.fillStyle = isUnlocked011 ? MINT : GOLD;
+      ctx.fillText(gen, cx + cw / 2, cy + 96);
+    } else if (st.galleryMode === 'preview') {
+      ctx.fillStyle = 'rgba(148,163,184,0.45)';
+      ctx.fillText('pattern', cx + cw / 2, cy + 96);
+    } else {
+      ctx.fillStyle = 'rgba(148,163,184,0.4)';
+      ctx.fillText('—', cx + cw / 2, cy + 96);
+    }
+
+    // Crisp red X over 011 when highlighted as unreachable in m=2
+    if (isMissingM2) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(248,113,113,0.75)';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + 22, cy + 16);
+      ctx.lineTo(cx + cw - 22, cy + 56);
+      ctx.moveTo(cx + cw - 22, cy + 16);
+      ctx.lineTo(cx + 22, cy + 56);
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+
+  // Lookup formula footer strip inside stage (x: 103..891, y: 834..890)
+  K.roundRect(ctx, 103, 834, 788, 54, 14);
+  ctx.fillStyle = 'rgba(255,255,255,0.035)';
+  ctx.fill();
+  ctx.strokeStyle = st.galleryMode === 'm2' && st.count === 7 ? GOLD : 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+  if (st.galleryMode === 'm0') {
+    ctx.fillStyle = SKY; ctx.fillText('m == 0  →  return 1', 497, 862);
+  } else if (st.galleryMode === 'm1') {
+    ctx.fillStyle = SKY; ctx.fillText('m == 1  →  [2, 3, 4][n − 1]  =  [2, 3, 4][2]  =  4', 497, 862);
+  } else if (st.galleryMode === 'm2') {
+    ctx.fillStyle = GOLD; ctx.fillText('m == 2  →  [2, 4, 7][n − 1]  =  [2, 4, 7][2]  =  7', 497, 862);
+  } else if (st.galleryMode === 'm3') {
+    ctx.fillStyle = MINT; ctx.fillText('m >= 3  →  [2, 4, 8][n − 1]  =  [2, 4, 8][2]  =  8', 497, 862);
+  } else {
+    ctx.fillStyle = VIOLET; ctx.fillText('GF(2) proof:  b4 = b1⊕b2⊕b3,  b5 = b3,  b6 = b2', 497, 862);
+  }
+
+  // Right code panel (x: 960, y: 250, w: 896, h: 430)
+  K.drawCodePanel(ctx, 960, 250, 896, 430, CODE, st.line, GOLD, 'YOUR SOLUTION  •  solution.py');
+
+  // Compact Lookup Matrix Reference Table below code panel (x: 960..1856, y: 702..884)
+  K.roundRect(ctx, 960, 702, 896, 182, 18);
+  ctx.fillStyle = 'rgba(20,19,16,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const cols = ['n \\ m', 'm = 0', 'm = 1', 'm = 2', 'm ≥ 3'];
+  const rows = [
+    ['n = 1', '1', '2', '2', '2'],
+    ['n = 2', '1', '3', '4', '4'],
+    ['n ≥ 3', '1', '4', '7', '8'],
+  ];
+  const tx = 984;
+  const colW = 169;
+  const rowH = 38;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  cols.forEach((c, ci) => {
+    ctx.fillStyle = (ci === 3 && st.galleryMode === 'm2') ? GOLD : MUTED;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(c, tx + ci * colW + colW / 2, 732);
+  });
+  rows.forEach((r, ri) => {
+    const ry = 768 + ri * rowH;
+    r.forEach((val, ci) => {
+      const rx = tx + ci * colW;
+      const isHit = ri === 2 && (
+        (ci === 1 && st.galleryMode === 'm0') ||
+        (ci === 2 && st.galleryMode === 'm1') ||
+        (ci === 3 && st.galleryMode === 'm2') ||
+        (ci === 4 && st.galleryMode === 'm3')
+      );
+      if (isHit) {
+        K.roundRect(ctx, rx + 24, ry - 15, colW - 48, 30, 8);
+        const hc = ci === 4 ? MINT : (ci <= 2 ? SKY : GOLD);
+        ctx.fillStyle = K.hexAlpha(hc, 0.22);
+        ctx.fill();
+        ctx.strokeStyle = hc;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.fillStyle = isHit ? '#ffffff' : (ci === 0 ? '#cbd5e1' : 'rgba(203,213,225,0.75)');
+      ctx.font = `${isHit || ci === 0 ? '700' : '600'} 18px "Adwaita Mono", "Source Code Pro", monospace`;
+      ctx.fillText(val, rx + colW / 2, ry + 1);
+    });
+  });
+
+  // Outro overlay in last 3.6s
+  const outroA = K.easeOut(K.seg(t, 26.4, 27.0));
+  K.drawOutroBadge(ctx, outroA, {
+    title: '7 Distinct Configurations',
+    subtitle: 'n = 6 (clamped to 3), m = 2 → [2, 4, 7][2] = 7',
+    time: 'O(1)',
+    space: 'O(1)',
+    accent: GOLD,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, GOLD);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

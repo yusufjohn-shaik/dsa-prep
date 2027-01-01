@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 540 — Single Element in a Sorted Array</title>
+<style>html,body{margin:0;background:#070d1d;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const CYAN = '#38bdf8';
+const TEAL = '#2dd4bf';
+const ROSE = '#fb7185';
+const INDIGO = '#818cf8';
+const GOLD = '#facc15';
+const AMBER = '#f59e0b';
+const MUTED = '#94a3b8';
+
+window.SCENE_DURATION = 30;
+window.PREVIEW_TIME = 21.0;
+
+window.SCENE_BEATS = [
+  { t: 0.3, label: 'Init low=0, high=8', sfx: 'step' },
+  { t: 3.5, label: 'Index parity rule', sfx: 'tick' },
+  { t: 5.6, label: 'Iter 1: mid=4 even', sfx: 'step' },
+  { t: 7.4, label: '3 != 4 → high = 4', sfx: 'error' },
+  { t: 11.2, label: 'Iter 2: mid=2 even', sfx: 'step' },
+  { t: 13.0, label: '2 != 3 → high = 2', sfx: 'error' },
+  { t: 17.2, label: 'mid=1 odd → mid--=0', sfx: 'tick' },
+  { t: 20.2, label: '1 == 1 → low = 2', sfx: 'chime' },
+  { t: 23.4, label: 'Return nums[2] = 2', sfx: 'solved' },
+];
+
+const CODE = [
+  'int singleNonDuplicate(vector<int>& nums) {',
+  '  int low = 0, high = nums.size() - 1;',
+  '  while (low < high) {',
+  '    int mid = (low + high) / 2;',
+  '    if (mid % 2 != 0) {',
+  '      mid--;',
+  '    }',
+  '    if (nums[mid] == nums[mid + 1]) {',
+  '      low = mid + 2;',
+  '    } else {',
+  '      high = mid;',
+  '    }',
+  '  }',
+  '  return nums[low];',
+  '}',
+];
+
+const NUMS = [1, 1, 2, 3, 3, 4, 4, 8, 8];
+const TILE_W = 76;
+const GAP = 14;
+const START_X = 497 - (NUMS.length * TILE_W + (NUMS.length - 1) * GAP) / 2; // 99
+const tileCX = (i) => START_X + i * (TILE_W + GAP) + TILE_W / 2;
+const TILE_Y = 398;
+const TILE_H = 98;
+
+function getState(t) {
+  if (t < 3.2) {
+    return {
+      low: 0, high: 8, probeMid: null, mid: null, snapped: false,
+      compare: null, line: 1, accent: CYAN,
+      cap: 'Start binary search on [0..8]: low = 0, high = 8',
+      revealedPairs: [],
+    };
+  }
+  if (t < 5.2) {
+    return {
+      low: 0, high: 8, probeMid: null, mid: null, snapped: false,
+      compare: null, line: 2, accent: INDIGO,
+      cap: 'Before single: pairs sit at (even, odd). After: shifted!',
+      revealedPairs: [[0, 1, true], [3, 4, false], [5, 6, false], [7, 8, false]],
+    };
+  }
+  // Iter 1: low=0, high=8 -> mid=4 (even) -> 3 != 4 -> high=4
+  if (t < 6.8) {
+    return {
+      low: 0, high: 8, probeMid: 4, mid: 4, snapped: false,
+      compare: null, line: 3, accent: CYAN,
+      cap: 'Iter 1: mid = (0 + 8) / 2 = 4  (already even)',
+      revealedPairs: [],
+    };
+  }
+  if (t < 9.0) {
+    return {
+      low: 0, high: 8, probeMid: 4, mid: 4, snapped: false,
+      compare: { a: 4, b: 5, eq: false, branch: 'high = mid = 4' },
+      line: 10, accent: ROSE,
+      cap: 'nums[4]=3 != nums[5]=4 → single is left or at 4: high=4',
+      revealedPairs: [[4, 5, false]],
+    };
+  }
+  if (t < 10.8) {
+    return {
+      low: 0, high: 4, probeMid: null, mid: 4, snapped: false,
+      compare: { a: 4, b: 5, eq: false, branch: 'high = 4  (drop 5..8)' },
+      line: 10, accent: INDIGO,
+      cap: 'Search window shrinks to [0..4] — halves eliminated!',
+      revealedPairs: [],
+    };
+  }
+  // Iter 2: low=0, high=4 -> mid=2 (even) -> 2 != 3 -> high=2
+  if (t < 12.4) {
+    return {
+      low: 0, high: 4, probeMid: 2, mid: 2, snapped: false,
+      compare: null, line: 3, accent: CYAN,
+      cap: 'Iter 2: mid = (0 + 4) / 2 = 2  (already even)',
+      revealedPairs: [],
+    };
+  }
+  if (t < 14.6) {
+    return {
+      low: 0, high: 4, probeMid: 2, mid: 2, snapped: false,
+      compare: { a: 2, b: 3, eq: false, branch: 'high = mid = 2' },
+      line: 10, accent: ROSE,
+      cap: 'nums[2]=2 != nums[3]=3 → single is in [0..2]: high = 2',
+      revealedPairs: [[2, 3, false]],
+    };
+  }
+  if (t < 16.6) {
+    return {
+      low: 0, high: 2, probeMid: null, mid: 2, snapped: false,
+      compare: { a: 2, b: 3, eq: false, branch: 'high = 2  (drop 3..4)' },
+      line: 10, accent: INDIGO,
+      cap: 'Search window narrows to [0..2]',
+      revealedPairs: [],
+    };
+  }
+  // Iter 3: low=0, high=2 -> mid=1 (ODD!) -> mid-- -> mid=0 -> 1 == 1 -> low=2
+  if (t < 18.2) {
+    return {
+      low: 0, high: 2, probeMid: 1, mid: 1, snapped: false,
+      compare: null, line: 4, accent: AMBER,
+      cap: 'Iter 3: mid = (0 + 2) / 2 = 1  (odd index!)',
+      revealedPairs: [],
+    };
+  }
+  if (t < 19.8) {
+    return {
+      low: 0, high: 2, probeMid: 1, mid: 0, snapped: true,
+      compare: null, line: 5, accent: AMBER,
+      cap: 'mid % 2 != 0 → mid-- snaps probe onto even index 0',
+      revealedPairs: [],
+    };
+  }
+  if (t < 21.8) {
+    return {
+      low: 0, high: 2, probeMid: 1, mid: 0, snapped: true,
+      compare: { a: 0, b: 1, eq: true, branch: 'low = mid + 2 = 2' },
+      line: 8, accent: TEAL,
+      cap: 'nums[0]=1 == nums[1]=1 → pair intact! low = mid + 2 = 2',
+      revealedPairs: [[0, 1, true]],
+    };
+  }
+  if (t < 23.0) {
+    return {
+      low: 2, high: 2, probeMid: null, mid: 0, snapped: false,
+      compare: { a: 0, b: 1, eq: true, branch: 'low = 2 == high' },
+      line: 2, accent: GOLD,
+      cap: 'low == high == 2 → while (low < high) terminates!',
+      revealedPairs: [[0, 1, true]],
+    };
+  }
+  return {
+    low: 2, high: 2, probeMid: null, mid: null, snapped: false,
+    compare: null, line: 13, accent: GOLD,
+    cap: 'Single element found!  return nums[2] = 2',
+    revealedPairs: [[0, 1, true], [3, 4, false], [5, 6, false], [7, 8, false]],
+    solved: true,
+  };
+}
+
+function drawPointerBadge(ctx, cx, y, label, color, down = true) {
+  const pw = Math.max(76, label.length * 11 + 26);
+  K.roundRect(ctx, cx - pw / 2, y - 16, pw, 32, 16);
+  ctx.fillStyle = K.hexAlpha(color, 0.20);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, cx, y + 1);
+
+  if (down) {
+    K.drawArrow(ctx, cx, y + 18, cx, TILE_Y - 10, color, 2.2, 8);
+  }
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, {
+    bg0: '#070d1d',
+    bg1: '#0e1832',
+    glow: 'rgba(56,189,248,0.12)',
+    grid: 'rgba(56,189,248,0.035)',
+  });
+
+  K.drawHeader(ctx, {
+    lc: 540,
+    title: 'Single Element in a Sorted Array',
+    tag: 'Binary Search',
+    lang: 'C++',
+    accent: CYAN,
+  });
+
+  const st = getState(t);
+  K.drawCaption(ctx, st.cap, st.accent, K.seg(t, 0.0, 0.35));
+
+  // Left stage card (x: 74..920, y: 222..910)
+  K.roundRect(ctx, 74, 222, 846, 688, 22);
+  ctx.fillStyle = 'rgba(10,18,38,0.90)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56,189,248,0.22)';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  // Top telemetry pills inside left stage
+  K.drawPill(ctx, 200, 276, 178, 46, `low = ${st.low}`, INDIGO);
+  K.drawPill(ctx, 497, 276, 186, 46, `mid = ${st.mid !== null ? st.mid : '—'}`, st.snapped ? AMBER : CYAN);
+  K.drawPill(ctx, 794, 276, 186, 46, `high = ${st.high}`, INDIGO);
+
+  // Active search window bracket highlight behind tiles
+  const winLeft = tileCX(st.low) - TILE_W / 2 - 8;
+  const winRight = tileCX(st.high) + TILE_W / 2 + 8;
+  K.roundRect(ctx, winLeft, TILE_Y - 12, winRight - winLeft, TILE_H + 24, 16);
+  ctx.fillStyle = st.solved ? 'rgba(250,204,21,0.10)' : 'rgba(129,140,248,0.08)';
+  ctx.fill();
+  ctx.strokeStyle = st.solved ? GOLD : K.hexAlpha(INDIGO, 0.55);
+  ctx.lineWidth = 2.2;
+  ctx.setLineDash(st.solved ? [] : [8, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Low / High / Mid pointer chips above tiles
+  if (st.low === st.high) {
+    drawPointerBadge(ctx, tileCX(st.low), 354, 'low=high', GOLD, true);
+  } else {
+    const lowX = st.snapped ? tileCX(st.low) - 20 : tileCX(st.low);
+    const highX = tileCX(st.high);
+    drawPointerBadge(ctx, lowX, 326, 'low', INDIGO, true);
+    drawPointerBadge(ctx, highX, 326, 'high', INDIGO, true);
+  }
+
+  // Mid probe & curved snap arrow for odd->even
+  if (st.snapped) {
+    const x1 = tileCX(1);
+    const x0 = tileCX(0) + 18;
+    // Ghost dot at raw odd mid=1
+    ctx.save();
+    ctx.fillStyle = K.hexAlpha(AMBER, 0.25);
+    ctx.strokeStyle = AMBER;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.arc(x1, 366, 12, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = AMBER;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('1', x1, 367);
+    // Curved arrow from 1 left to 0 with "mid--" label cleanly below arc
+    ctx.strokeStyle = AMBER;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x1 - 10, 358);
+    ctx.quadraticCurveTo((x0 + x1) / 2, 324, x0 + 4, 362);
+    ctx.stroke();
+    K.drawArrow(ctx, x0 + 9, 356, x0 + 2, 368, AMBER, 3, 9);
+    ctx.fillStyle = AMBER;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('mid--', (x0 + x1) / 2, 375);
+    ctx.restore();
+  } else if (st.probeMid !== null && !st.compare) {
+    const px = tileCX(st.probeMid);
+    const isOdd = st.probeMid % 2 !== 0;
+    drawPointerBadge(ctx, px, 366, isOdd ? `mid=${st.probeMid} odd` : `mid=${st.probeMid}`, isOdd ? AMBER : CYAN, true);
+  }
+
+  // Draw the 9 sorted tiles
+  NUMS.forEach((v, i) => {
+    const cx = tileCX(i);
+    const inWin = i >= st.low && i <= st.high;
+    const isCmpA = st.compare && st.compare.a === i;
+    const isCmpB = st.compare && st.compare.b === i;
+    const isMid = st.mid === i && !st.solved;
+    const isSolved = st.solved && i === 2;
+
+    let bg = inWin ? 'rgba(30,41,59,0.92)' : 'rgba(15,23,42,0.45)';
+    let border = inWin ? 'rgba(148,163,184,0.45)' : 'rgba(148,163,184,0.16)';
+    let txtCol = inWin ? '#f8fafc' : 'rgba(148,163,184,0.35)';
+
+    if (isSolved) {
+      bg = 'rgba(250,204,21,0.22)'; border = GOLD; txtCol = GOLD;
+    } else if (isCmpA || isCmpB) {
+      const cc = st.compare.eq ? TEAL : ROSE;
+      bg = K.hexAlpha(cc, 0.22); border = cc; txtCol = '#ffffff';
+    } else if (isMid && st.probeMid !== null) {
+      const cc = st.mid % 2 !== 0 ? AMBER : CYAN;
+      bg = K.hexAlpha(cc, 0.22); border = cc; txtCol = '#ffffff';
+    }
+
+    ctx.save();
+    if (isSolved) {
+      const pulse = 1 + 0.04 * Math.sin(t * 6);
+      ctx.translate(cx, TILE_Y + TILE_H / 2);
+      ctx.scale(pulse, pulse);
+      ctx.translate(-cx, -(TILE_Y + TILE_H / 2));
+    }
+    K.roundRect(ctx, cx - TILE_W / 2, TILE_Y, TILE_W, TILE_H, 14);
+    ctx.fillStyle = bg;
+    ctx.fill();
+    ctx.strokeStyle = border;
+    ctx.lineWidth = (isCmpA || isCmpB || isSolved || isMid) ? 3 : 1.8;
+    ctx.stroke();
+
+    ctx.fillStyle = txtCol;
+    ctx.font = '700 38px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(v), cx, TILE_Y + TILE_H / 2 + 2);
+    ctx.restore();
+
+    // Index + E/O parity badge beneath tile
+    const isEven = i % 2 === 0;
+    const chipCol = !inWin ? 'rgba(148,163,184,0.28)' : isEven ? CYAN : '#a5b4fc';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = chipCol;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`${i} ${isEven ? 'E' : 'O'}`, cx, TILE_Y + TILE_H + 26);
+  });
+
+  // Pair connector arches below index chips
+  for (const [a, b, aligned] of st.revealedPairs) {
+    const xa = tileCX(a);
+    const xb = tileCX(b);
+    const yBase = TILE_Y + TILE_H + 46;
+    const col = aligned ? TEAL : ROSE;
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(xa, yBase);
+    ctx.lineTo(xa, yBase + 22);
+    ctx.lineTo(xb, yBase + 22);
+    ctx.lineTo(xb, yBase);
+    ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillText(aligned ? 'match' : (st.compare && st.compare.a === a ? '≠' : 'shift'), (xa + xb) / 2, yBase + 26);
+    ctx.restore();
+  }
+
+  // Mid-stage Comparator Spotlight Card (x: 104..890, y: 602..792)
+  K.roundRect(ctx, 104, 602, 786, 186, 18);
+  ctx.fillStyle = 'rgba(15,23,42,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = st.compare
+    ? K.hexAlpha(st.compare.eq ? TEAL : ROSE, 0.7)
+    : st.solved ? GOLD : 'rgba(148,163,184,0.22)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (st.compare) {
+    const cc = st.compare.eq ? TEAL : ROSE;
+    ctx.fillStyle = MUTED;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('PAIR CHECK  •  EVEN-ALIGNED PROBE', 497, 634);
+
+    // Left box: nums[mid]
+    K.roundRect(ctx, 178, 660, 210, 68, 14);
+    ctx.fillStyle = K.hexAlpha(cc, 0.14);
+    ctx.fill();
+    ctx.strokeStyle = cc;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 26px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`nums[${st.compare.a}] = ${NUMS[st.compare.a]}`, 283, 695);
+
+    // Operator symbol
+    ctx.fillStyle = cc;
+    ctx.font = '700 40px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(st.compare.eq ? '==' : '!=', 497, 695);
+
+    // Right box: nums[mid+1]
+    K.roundRect(ctx, 606, 660, 210, 68, 14);
+    ctx.fillStyle = K.hexAlpha(cc, 0.14);
+    ctx.fill();
+    ctx.strokeStyle = cc;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 26px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`nums[${st.compare.b}] = ${NUMS[st.compare.b]}`, 711, 695);
+
+    // Branch taken
+    ctx.fillStyle = cc;
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`→  ${st.compare.branch}`, 497, 759);
+  } else if (st.solved) {
+    ctx.fillStyle = GOLD;
+    ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('LOOP TERMINATED  (low == high)', 497, 646);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 44px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('return nums[2]  =  2', 497, 712);
+  } else {
+    ctx.fillStyle = CYAN;
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('BINARY SEARCH ON EVEN INDICES', 497, 650);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 22px "Adwaita Sans", "Inter", sans-serif';
+    ctx.fillText(
+      st.snapped
+        ? 'Odd mid=1 snapped left to even mid=0 before comparing pair'
+        : st.probeMid !== null
+          ? `Probing mid = ${st.probeMid} (${st.probeMid % 2 === 0 ? 'even → keep' : 'odd → will run mid--'})`
+          : 'Always snap mid to even so intact pairs align at (mid, mid+1)',
+      497,
+      714
+    );
+  }
+
+  // Parity Rule Footer inside stage (x: 104..890, y: 814..882)
+  K.roundRect(ctx, 104, 814, 786, 68, 16);
+  ctx.fillStyle = 'rgba(255,255,255,0.035)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = TEAL;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('Left of single: (E, O) match', 300, 848);
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+  ctx.beginPath();
+  ctx.moveTo(497, 828);
+  ctx.lineTo(497, 868);
+  ctx.stroke();
+  ctx.fillStyle = ROSE;
+  ctx.fillText('Right of single: (O, E) shifted', 694, 848);
+
+  // Right code panel (x: 960, y: 250, w: 896, h: 530)
+  K.drawCodePanel(ctx, 960, 250, 896, 530, CODE, st.line, CYAN, 'YOUR SOLUTION  •  solution.cpp');
+
+  // Compact step history pill strip below code panel (x: 960..1856, y: 804..884)
+  K.roundRect(ctx, 960, 804, 896, 80, 16);
+  ctx.fillStyle = 'rgba(10,18,38,0.90)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const steps = [
+    { lbl: '[0..8] mid=4', done: t >= 9.0, act: t >= 5.2 && t < 9.0 },
+    { lbl: '[0..4] mid=2', done: t >= 14.6, act: t >= 10.8 && t < 14.6 },
+    { lbl: '[0..2] 1→0', done: t >= 21.8, act: t >= 16.6 && t < 21.8 },
+    { lbl: 'ans = 2', done: t >= 23.0, act: t >= 23.0 },
+  ];
+  steps.forEach((sp, k) => {
+    const px = 984 + k * 214;
+    K.roundRect(ctx, px, 822, 198, 44, 12);
+    ctx.fillStyle = sp.done ? 'rgba(45,212,191,0.16)' : sp.act ? 'rgba(56,189,248,0.20)' : 'rgba(255,255,255,0.03)';
+    ctx.fill();
+    ctx.strokeStyle = sp.done ? TEAL : sp.act ? CYAN : 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = sp.done ? TEAL : sp.act ? '#f8fafc' : MUTED;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(sp.lbl, px + 99, 845);
+  });
+
+  // Outro overlay in last 3.6s
+  const outroA = K.easeOut(K.seg(t, 26.4, 27.0));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Single Element = 2',
+    subtitle: 'nums = [1, 1, 2, 3, 3, 4, 4, 8, 8]  (3 probes)',
+    time: 'O(log n)',
+    space: 'O(1)',
+    accent: CYAN,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, CYAN);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

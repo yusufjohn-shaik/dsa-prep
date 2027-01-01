@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 678 — Valid Parenthesis String</title>
+<style>html,body{margin:0;background:#071412;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const MINT = '#2dd4bf';
+const SKY = '#38bdf8';
+const AMBER = '#fbbf24';
+const ROSE = '#fb7185';
+const ORCHID = '#c084fc';
+const MUTED = '#94a3b8';
+
+window.SCENE_DURATION = 30;
+window.PREVIEW_TIME = 14.3;
+
+window.SCENE_BEATS = [
+  { t: 0.3, label: 'Init [0, 0]', sfx: 'step' },
+  { t: 3.3, label: "idx 0 '(' → [1,1]", sfx: 'tick' },
+  { t: 6.0, label: "idx 1 '*' → [0,2]", sfx: 'chime' },
+  { t: 9.2, label: "idx 2 ')' clamp 0", sfx: 'error' },
+  { t: 12.6, label: "idx 3 ')' high=0!", sfx: 'error' },
+  { t: 15.4, label: "idx 4 '(' → [1,1]", sfx: 'tick' },
+  { t: 18.0, label: "idx 5 '*' → [0,2]", sfx: 'chime' },
+  { t: 21.2, label: "idx 6 ')' clamp 0", sfx: 'tick' },
+  { t: 24.0, label: 'low == 0 → true', sfx: 'solved' },
+];
+
+const CODE = [
+  'bool checkValidString(string s) {',
+  '  int high = 0, low = 0;',
+  '  for (char ch : s) {',
+  "    if (ch == '(') {",
+  '      high++; low++;',
+  "    } else if (ch == ')') {",
+  '      high--; low--;',
+  '    } else {',
+  '      low--; high++;',
+  '    }',
+  '    if (high < 0) return false;',
+  '    low = max(0, low);',
+  '  }',
+  '  return low == 0;',
+  '}',
+];
+
+// Exact trace of s = "(*))(*)" verified against solution.cpp
+const S = '(*))(*)';
+const STEPS = [
+  { idx: -1, ch: 'init', rawLow: 0,  low: 0, high: 0, start: 0.0,  end: 3.0,  line: 1,  accent: MINT,   rule: 'start at [0, 0]',        cap: 'Track [low, high]: min and max possible open "(" counts' },
+  { idx: 0,  ch: '(',    rawLow: 1,  low: 1, high: 1, start: 3.0,  end: 5.6,  line: 4,  accent: SKY,    rule: 'high++, low++',          cap: "idx 0 '(': open count shifts up → [1, 1]" },
+  { idx: 1,  ch: '*',    rawLow: 0,  low: 0, high: 2, start: 5.6,  end: 8.4,  line: 8,  accent: ORCHID, rule: 'low--, high++',          cap: "idx 1 '*': wildcard widens range → [0, 2]" },
+  { idx: 2,  ch: ')',    rawLow: -1, low: 0, high: 1, start: 8.4,  end: 11.6, line: 11, accent: ROSE,   rule: 'high--, low-- → clamp 0', cap: "idx 2 ')': raw low = −1 clamped to 0 → [0, 1]" },
+  { idx: 3,  ch: ')',    rawLow: -1, low: 0, high: 0, start: 11.6, end: 15.0, line: 11, accent: AMBER,  rule: 'high=0 OK, low → 0',     cap: "idx 3 ')': high brushes 0 (safe!), low clamped → [0, 0]" },
+  { idx: 4,  ch: '(',    rawLow: 1,  low: 1, high: 1, start: 15.0, end: 17.6, line: 4,  accent: SKY,    rule: 'high++, low++',          cap: "idx 4 '(': band rises again → [1, 1]" },
+  { idx: 5,  ch: '*',    rawLow: 0,  low: 0, high: 2, start: 17.6, end: 20.4, line: 8,  accent: ORCHID, rule: 'low--, high++',          cap: "idx 5 '*': wildcard widens band → [0, 2]" },
+  { idx: 6,  ch: ')',    rawLow: -1, low: 0, high: 1, start: 20.4, end: 23.6, line: 11, accent: ROSE,   rule: 'high--, low-- → clamp 0', cap: "idx 6 ')': raw low = −1 clamped to 0 → [0, 1]" },
+];
+
+const CHAR_COLOR = { '(': SKY, ')': ROSE, '*': ORCHID };
+const stepX = (k) => 168 + k * 97; // k=0..7 -> 168..847
+const valY = (v) => 618 - v * 72;  // 3->402, 2->474, 1->546, 0->618, -1->690
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, {
+    bg0: '#071412',
+    bg1: '#0d221f',
+    glow: 'rgba(45,212,191,0.12)',
+    grid: 'rgba(45,212,191,0.032)',
+  });
+
+  K.drawHeader(ctx, {
+    lc: 678,
+    title: 'Valid Parenthesis String',
+    tag: 'Greedy Range',
+    lang: 'C++',
+    accent: MINT,
+  });
+
+  // Determine current step
+  let curIdx = 0;
+  for (let i = 0; i < STEPS.length; i++) {
+    if (t >= STEPS[i].start) curIdx = i;
+  }
+  const solved = t >= 23.6;
+  const st = STEPS[curIdx];
+  const captionText = solved ? 'Loop done!  low == 0 is TRUE → valid string!' : st.cap;
+  const captionAccent = solved ? MINT : st.accent;
+  K.drawCaption(ctx, captionText, captionAccent, K.seg(t, 0.0, 0.35));
+
+  // Left stage card (x: 74..920, y: 222..910)
+  K.roundRect(ctx, 74, 222, 846, 688, 22);
+  ctx.fillStyle = 'rgba(9,24,22,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(45,212,191,0.22)';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  // Top character tape s = "(*))(*)"
+  const tw = 80;
+  const gap = 20;
+  const tapeStart = 497 - (S.length * tw + (S.length - 1) * gap) / 2; // 157
+  for (let i = 0; i < S.length; i++) {
+    const ch = S[i];
+    const x = tapeStart + i * (tw + gap);
+    const y = 266;
+    const isCur = !solved && curIdx - 1 === i;
+    const isDone = solved || i < curIdx - 1;
+    const cc = CHAR_COLOR[ch];
+
+    // Index above tile
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isCur ? '#f8fafc' : MUTED;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(String(i), x + tw / 2, 248);
+
+    K.roundRect(ctx, x, y, tw, 64, 14);
+    ctx.fillStyle = isCur ? K.hexAlpha(cc, 0.28) : isDone ? K.hexAlpha(cc, 0.12) : 'rgba(255,255,255,0.03)';
+    ctx.fill();
+    ctx.strokeStyle = isCur ? cc : isDone ? K.hexAlpha(cc, 0.55) : 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = isCur ? 3 : 1.6;
+    ctx.stroke();
+
+    ctx.fillStyle = isCur ? '#ffffff' : isDone ? cc : 'rgba(203,213,225,0.45)';
+    ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(ch, x + tw / 2, y + 34);
+  }
+
+  // Danger zone hatch below y = 0 ("high < 0 → false")
+  const plotL = 136;
+  const plotR = 884;
+  ctx.save();
+  K.roundRect(ctx, plotL, valY(0), plotR - plotL, 102, 10);
+  ctx.fillStyle = 'rgba(251,113,133,0.10)';
+  ctx.fill();
+  ctx.clip();
+  ctx.strokeStyle = 'rgba(251,113,133,0.16)';
+  ctx.lineWidth = 2;
+  for (let hx = plotL - 40; hx < plotR + 80; hx += 22) {
+    ctx.beginPath();
+    ctx.moveTo(hx, valY(0));
+    ctx.lineTo(hx - 40, valY(0) + 102);
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.fillStyle = 'rgba(251,113,133,0.85)';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('high < 0  →  return false', plotL + 14, 706);
+
+  // Horizontal gridlines & y-axis labels
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'right';
+  for (const v of [3, 2, 1, 0, -1]) {
+    const gy = valY(v);
+    ctx.strokeStyle = v === 0 ? '#e2e8f0' : 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = v === 0 ? 2.5 : 1;
+    ctx.beginPath();
+    ctx.moveTo(plotL, gy);
+    ctx.lineTo(plotR, gy);
+    ctx.stroke();
+    ctx.fillStyle = v === -1 ? ROSE : v === 0 ? '#f8fafc' : MUTED;
+    ctx.fillText(String(v), plotL - 12, gy);
+  }
+
+  // Axis label at top-left of chart
+  ctx.textAlign = 'left';
+  ctx.fillStyle = MUTED;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText("OPEN '(' COUNT  [low .. high]", plotL, 370);
+
+  // Legend pills top-right of chart
+  ctx.textAlign = 'right';
+  ctx.fillStyle = AMBER;
+  ctx.fillText('● high', plotR - 92, 370);
+  ctx.fillStyle = SKY;
+  ctx.fillText('● low', plotR - 8, 370);
+
+  // X-axis step labels
+  ctx.textAlign = 'center';
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  for (let k = 0; k < STEPS.length; k++) {
+    const x = stepX(k);
+    ctx.fillStyle = k <= curIdx ? '#cbd5e1' : 'rgba(148,163,184,0.35)';
+    ctx.fillText(k === 0 ? 'init' : `'${STEPS[k].ch}'`, x, 738);
+  }
+
+  // Build visible plotted points with smooth transition into curIdx
+  const pts = [];
+  for (let k = 0; k <= curIdx; k++) {
+    const s = STEPS[k];
+    pts.push({ k, x: stepX(k), low: s.low, high: s.high, rawLow: s.rawLow });
+  }
+
+  // Draw shaded [low, high] range ribbon polygon
+  if (pts.length >= 2) {
+    ctx.save();
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(p.x, valY(p.high));
+      else ctx.lineTo(p.x, valY(p.high));
+    });
+    for (let i = pts.length - 1; i >= 0; i--) {
+      ctx.lineTo(pts[i].x, valY(pts[i].low));
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(45,212,191,0.22)';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Draw dashed bounce-back dips wherever rawLow == -1
+  for (const p of pts) {
+    if (p.rawLow < 0) {
+      const y0 = valY(0);
+      const yDip = valY(-1);
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = ROSE;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 16, y0);
+      ctx.lineTo(p.x, yDip);
+      ctx.lineTo(p.x + 16, y0);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Hollow red dot at phantom -1
+      ctx.beginPath();
+      ctx.arc(p.x, yDip, 6, 0, Math.PI * 2);
+      ctx.fillStyle = '#091816';
+      ctx.fill();
+      ctx.strokeStyle = ROSE;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // Arrow rebounding up to 0
+      K.drawArrow(ctx, p.x, yDip - 4, p.x, y0 + 12, ROSE, 2.2, 8);
+      if (p.k === curIdx || p.k === 3 || p.k === 4) {
+        ctx.fillStyle = ROSE;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('clamp 0', p.x, yDip + 19);
+      }
+      ctx.restore();
+    }
+  }
+
+  // Draw vertical interval stems at each step
+  for (const p of pts) {
+    ctx.strokeStyle = p.k === curIdx ? '#f8fafc' : 'rgba(45,212,191,0.6)';
+    ctx.lineWidth = p.k === curIdx ? 4 : 2.5;
+    ctx.beginPath();
+    ctx.moveTo(p.x, valY(p.low));
+    ctx.lineTo(p.x, valY(p.high));
+    ctx.stroke();
+  }
+
+  // Draw high (amber) and low (sky) curves
+  if (pts.length >= 2) {
+    ctx.save();
+    ctx.strokeStyle = AMBER;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, valY(p.high)) : ctx.lineTo(p.x, valY(p.high))));
+    ctx.stroke();
+
+    ctx.strokeStyle = SKY;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, valY(p.low)) : ctx.lineTo(p.x, valY(p.low))));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw dots & current interval label
+  for (const p of pts) {
+    const isCur = p.k === curIdx;
+    // high dot
+    ctx.beginPath();
+    ctx.arc(p.x, valY(p.high), isCur ? 10 : 7, 0, Math.PI * 2);
+    ctx.fillStyle = AMBER;
+    ctx.fill();
+    ctx.strokeStyle = '#071412';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // low dot
+    ctx.beginPath();
+    ctx.arc(p.x, valY(p.low), isCur ? 10 : 7, 0, Math.PI * 2);
+    ctx.fillStyle = SKY;
+    ctx.fill();
+    ctx.strokeStyle = '#071412';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    if (isCur) {
+      const ly = valY(p.high) - 24;
+      const lbl = `[${p.low}, ${p.high}]`;
+      ctx.fillStyle = solved ? MINT : '#f8fafc';
+      ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(lbl, p.x, ly);
+    }
+  }
+
+  // Final mint check ring at low = 0
+  if (solved) {
+    const fp = pts[pts.length - 1];
+    const pulse = 18 + 5 * Math.sin(t * 7);
+    ctx.save();
+    ctx.strokeStyle = MINT;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(fp.x, valY(0), pulse, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Bottom 3 Telemetry Cards (x: 104..890, y: 774..884)
+  const cards = [
+    { label: 'low  (min open)', value: String(st.low), color: SKY, w: 222 },
+    { label: 'high (max open)', value: String(st.high), color: AMBER, w: 222 },
+    { label: solved ? 'result' : 'step update', value: solved ? 'true' : st.rule, color: solved ? MINT : st.accent, w: 306 },
+  ];
+  let cxCursor = 104;
+  for (const cd of cards) {
+    K.roundRect(ctx, cxCursor, 774, cd.w, 108, 16);
+    ctx.fillStyle = K.hexAlpha(cd.color, 0.10);
+    ctx.fill();
+    ctx.strokeStyle = K.hexAlpha(cd.color, 0.6);
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = MUTED;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(cd.label, cxCursor + cd.w / 2, 804);
+
+    ctx.fillStyle = cd.color;
+    ctx.font = cd.w > 250 && !solved
+      ? '700 20px "Adwaita Mono", "Source Code Pro", monospace'
+      : '700 36px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(cd.value, cxCursor + cd.w / 2, 846);
+    cxCursor += cd.w + 18;
+  }
+
+  // Right code panel (x: 960, y: 250, w: 896, h: 528)
+  K.drawCodePanel(ctx, 960, 250, 896, 528, CODE, solved ? 13 : st.line, MINT, 'YOUR SOLUTION  •  solution.cpp');
+
+  // Compact Wildcard Legend card below code panel (x: 960..1856, y: 800..884)
+  K.roundRect(ctx, 960, 800, 896, 84, 16);
+  ctx.fillStyle = 'rgba(9,24,22,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const legend = [
+    { txt: "'(' : low++, high++", col: SKY, x: 1110 },
+    { txt: "')' : low--, high--", col: ROSE, x: 1408 },
+    { txt: "'*' : low--, high++", col: ORCHID, x: 1706 },
+  ];
+  legend.forEach((lg) => {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = lg.col;
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(lg.txt, lg.x, 843);
+  });
+
+  // Outro overlay in last 3.6s
+  const outroA = K.easeOut(K.seg(t, 26.4, 27.0));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Valid String → true',
+    subtitle: 's = "(*))(*)"  •  high never < 0, ends at low = 0',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: MINT,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, MINT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

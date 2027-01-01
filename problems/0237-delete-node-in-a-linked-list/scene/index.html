@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 237 — Delete Node in a Linked List</title>
+<style>html,body{margin:0;background:#0a1118;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Blueprint slate-steel memory-diagram palette
+const PAL = {
+  bg0: '#0a1118',
+  bg1: '#121d29',
+  glow: 'rgba(232,121,249,0.08)',
+  grid: 'rgba(186,230,253,0.032)',
+};
+const ORCHID = '#e879f9';   // primary accent / node pointer
+const CYAN = '#22d3ee';     // next pointers / bypass
+const LIME = '#4ade80';     // copied value / final intact chain
+const CORAL = '#f43f5e';    // locked head / orphaned node
+
+window.SCENE_DURATION = 22;
+window.PREVIEW_TIME = 13.5; // Bypass arc sweeping over orphaned 0x30!
+
+const CODE = [
+  '/**',
+  ' * struct ListNode {',
+  ' *   int val;',
+  ' *   ListNode *next;',
+  ' * };',
+  ' */',
+  'void deleteNode(ListNode* node) {',
+  '  node->val = node->next->val;',
+  '  node->next = node->next->next;',
+  '}',
+];
+
+const ADDRS = ['0x10', '0x20', '0x30', '0x40'];
+const INIT_VALS = [4, 5, 1, 9];
+
+// Geometry inside x:[70..925]
+const NW = 136;
+const NH = 126;
+const GAP = 40;
+const X0 = 96; // 4*136 + 3*40 = 664 -> ends at 760, arrow 760..812, NULL 812..896
+const NODE_Y = 418;
+const nodeX = (i) => X0 + i * (NW + GAP);
+const nodeCX = (i) => nodeX(i) + NW / 2;
+
+const T_OUTRO_START = 18.4;
+
+window.SCENE_BEATS = [
+  { t: 0.4, label: 'No head pointer!', sfx: 'error' },
+  { t: 4.6, label: 'Copy next->val (1)', sfx: 'tick' },
+  { t: 8.6, label: '0x20 now holds 1', sfx: 'chime' },
+  { t: 11.6, label: 'Bypass 0x30 -> 0x40', sfx: 'chime' },
+  { t: 15.6, label: '0x30 unreachable', sfx: 'solved' },
+];
+
+function drawConstraintBanner() {
+  const x = 104, y = 232, w = 788, h = 52;
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 26);
+  ctx.fillStyle = 'rgba(15,24,36,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(CORAL, 0.55);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = '#fecdd3';
+  ctx.fillText('GIVEN ONLY  ', x + 170, y + h / 2 + 1);
+  ctx.fillStyle = ORCHID;
+  ctx.fillText('node (0x20)', x + 298, y + h / 2 + 1);
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText('  —  NO ACCESS TO  ', x + 474, y + h / 2 + 1);
+  ctx.fillStyle = CORAL;
+  ctx.fillText('head (0x10)', x + 646, y + h / 2 + 1);
+  ctx.restore();
+}
+
+function drawMemNode(x, y, addr, val, nextText, opts = {}) {
+  const {
+    border = 'rgba(255,255,255,0.22)',
+    valColor = '#f8fafc',
+    nextColor = CYAN,
+    alpha = 1,
+    locked = false,
+    dashed = false,
+    badge = '',
+    badgeColor = ORCHID,
+    valFlash = 0,
+    nextFlash = 0,
+  } = opts;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+
+  // Card shell
+  K.roundRect(ctx, x, y, NW, NH, 16);
+  ctx.fillStyle = locked ? 'rgba(30,20,28,0.72)' : 'rgba(14,25,38,0.94)';
+  ctx.fill();
+  ctx.strokeStyle = border;
+  ctx.lineWidth = dashed ? 2.5 : 3;
+  if (dashed) ctx.setLineDash([7, 5]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Address header strip
+  K.roundRect(ctx, x + 2, y + 2, NW - 4, 30, 14);
+  ctx.fillStyle = 'rgba(255,255,255,0.06)';
+  ctx.fill();
+  ctx.fillStyle = locked ? CORAL : '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`addr ${addr}`, x + NW / 2, y + 18);
+
+  // Value section
+  if (valFlash > 0.01) {
+    K.roundRect(ctx, x + 8, y + 36, NW - 16, 48, 10);
+    ctx.fillStyle = K.hexAlpha(LIME, 0.25 * valFlash);
+    ctx.fill();
+  }
+  ctx.fillStyle = valColor;
+  ctx.font = '700 40px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(String(val), x + NW / 2, y + 60);
+
+  // Divider line
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(x + 10, y + 90);
+  ctx.lineTo(x + NW - 10, y + 90);
+  ctx.stroke();
+
+  // Next pointer field
+  if (nextFlash > 0.01) {
+    K.roundRect(ctx, x + 8, y + 94, NW - 16, 26, 8);
+    ctx.fillStyle = K.hexAlpha(CYAN, 0.28 * nextFlash);
+    ctx.fill();
+  }
+  ctx.fillStyle = nextColor;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(`next: ${nextText}`, x + NW / 2, y + 108);
+
+  // Optional label badge above node
+  if (badge) {
+    const bw = Math.max(96, badge.length * 10.5 + 22);
+    K.roundRect(ctx, x + NW / 2 - bw / 2, y - 34, bw, 28, 14);
+    ctx.fillStyle = '#0b141e';
+    ctx.fill();
+    ctx.strokeStyle = badgeColor;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = badgeColor;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(badge, x + NW / 2, y - 19);
+  }
+  ctx.restore();
+}
+
+function drawBypassArc(progress, alpha = 1) {
+  if (progress <= 0.01 || alpha <= 0.01) return;
+  const x1 = nodeX(1) + NW - 16;
+  const y1 = NODE_Y;
+  const x2 = nodeX(3) + 16;
+  const y2 = NODE_Y;
+  const cx = (x1 + x2) / 2;
+  const cy = 282;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = CYAN;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.shadowColor = CYAN;
+  ctx.shadowBlur = 14;
+
+  ctx.beginPath();
+  const steps = 40;
+  const maxStep = Math.floor(steps * progress);
+  for (let s = 0; s <= maxStep; s++) {
+    const u = s / steps;
+    const px = (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * cx + u * u * x2;
+    const py = (1 - u) * (1 - u) * y1 + 2 * (1 - u) * u * cy + u * u * y2;
+    if (s === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Arrowhead at tip
+  const u = progress;
+  const tipX = (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * cx + u * u * x2;
+  const tipY = (1 - u) * (1 - u) * y1 + 2 * (1 - u) * u * cy + u * u * y2;
+  const dx = 2 * (1 - u) * (cx - x1) + 2 * u * (x2 - cx);
+  const dy = 2 * (1 - u) * (cy - y1) + 2 * u * (y2 - cy);
+  const ang = Math.atan2(dy, dx);
+  ctx.fillStyle = CYAN;
+  ctx.beginPath();
+  ctx.moveTo(tipX, tipY);
+  ctx.lineTo(tipX - 15 * Math.cos(ang - 0.45), tipY - 15 * Math.sin(ang - 0.45));
+  ctx.lineTo(tipX - 15 * Math.cos(ang + 0.45), tipY - 15 * Math.sin(ang + 0.45));
+  ctx.closePath();
+  ctx.fill();
+
+  // Arc label pill
+  if (progress > 0.35) {
+    const lx = cx;
+    const ly = 334;
+    K.roundRect(ctx, lx - 108, ly - 17, 216, 34, 17);
+    ctx.fillStyle = '#091520';
+    ctx.fill();
+    ctx.strokeStyle = CYAN;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = CYAN;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('bypass → 0x40', lx, ly + 1);
+  }
+  ctx.restore();
+}
+
+function drawCopyOrb(p) {
+  const x1 = nodeCX(2);
+  const y1 = NODE_Y + 58;
+  const x2 = nodeCX(1);
+  const y2 = NODE_Y + 58;
+  const cx = K.lerp(x1, x2, p);
+  const cy = y1 - Math.sin(p * Math.PI) * 112;
+
+  ctx.save();
+  ctx.setLineDash([7, 5]);
+  ctx.strokeStyle = K.hexAlpha(LIME, 0.55);
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.quadraticCurveTo((x1 + x2) / 2, y1 - 210, x2, y2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  ctx.shadowColor = LIME;
+  ctx.shadowBlur = 22;
+  ctx.fillStyle = LIME;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = '#052e16';
+  ctx.font = '700 30px "Adwaita Sans", "Inter", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('1', cx, cy + 2);
+  ctx.restore();
+}
+
+function drawMutationTable(valChanged, nextChanged, chainText) {
+  const x = 104, y = 762, w = 788, h = 132;
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 20);
+  ctx.fillStyle = 'rgba(10,19,29,0.94)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = valChanged ? LIME : '#94a3b8';
+  ctx.fillText(valChanged ? '✓ 0x20.val  :  5 → 1' : '• 0x20.val  :  5', x + 32, y + 36);
+
+  ctx.fillStyle = nextChanged ? CYAN : '#94a3b8';
+  ctx.fillText(nextChanged ? '✓ 0x20.next :  0x30 → 0x40' : '• 0x20.next :  0x30', x + 390, y + 36);
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.beginPath();
+  ctx.moveTo(x + 24, y + 64);
+  ctx.lineTo(x + w - 24, y + 64);
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(chainText, x + w / 2, y + 98);
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  ctx.clearRect(0, 0, K.W, K.H);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 237,
+    title: 'Delete Node in a Linked List',
+    tag: 'LINKED LIST',
+    lang: 'C++',
+    accent: ORCHID,
+    muted: '#cbd5e1',
+  });
+
+  // Timeline:
+  // 0.0..4.5: Intro — locked head, can't touch 0x10->next
+  // 4.5..9.0: Line 1 copy orb (1 flies from 0x30 to 0x20)
+  // 9.0..11.4: Pause showing duplicate 1s: [4] -> [1] -> [1] -> [9]
+  // 11.4..15.2: Line 2 bypass arc 0x20 -> 0x40
+  // 15.2..18.4: 0x30 sinks into UNREACHABLE zone; final chain lit green
+  // 18.4..22.0: Outro badge
+
+  let vals = INIT_VALS.slice();
+  let nexts = ['0x20', '0x30', '0x40', 'NULL'];
+  let activeLine = 6;
+  let caption = 'Goal: remove value 5 (node 0x20) without knowing head';
+  let captionCol = ORCHID;
+  let copyP = -1;
+  let valFlash = 0;
+  let nextFlash = 0;
+  let bypassP = 0;
+  let drop0x30 = 0;
+  let valChanged = false;
+  let nextChanged = false;
+  let chainText = '4 (0x10) → 5 (0x20) → 1 (0x30) → 9 (0x40) → NULL';
+
+  if (t < 4.5) {
+    activeLine = 6;
+    caption = t < 2.2
+      ? 'Goal: remove value 5 (0x20) — but head (0x10) is hidden!'
+      : 'Cannot unlink 0x20 from 0x10 — imitate next node instead!';
+    captionCol = t < 2.2 ? CORAL : ORCHID;
+  } else if (t < 9.0) {
+    activeLine = 7;
+    copyP = K.easeInOut(K.seg(t, 5.0, 8.0));
+    if (t >= 7.8) {
+      vals[1] = 1;
+      valChanged = true;
+      valFlash = 1 - K.seg(t, 7.8, 9.0);
+    }
+    caption = 'Step 1: copy node->next->val (1) into node->val (0x20)';
+    captionCol = LIME;
+    chainText = valChanged
+      ? '4 (0x10) → 1 (0x20) → 1 (0x30) → 9 (0x40) → NULL'
+      : 'Copying 1 from 0x30 into 0x20...';
+  } else if (t < 11.4) {
+    vals[1] = 1;
+    valChanged = true;
+    activeLine = 7;
+    caption = 'Now 0x20 wears 1 — two 1s exist, so skip original 0x30!';
+    captionCol = ORCHID;
+    chainText = '4 (0x10) → 1 (0x20) → 1 (0x30) → 9 (0x40) → NULL';
+  } else if (t < 15.2) {
+    vals[1] = 1;
+    valChanged = true;
+    nextChanged = t >= 12.8;
+    if (nextChanged) nexts[1] = '0x40';
+    activeLine = 8;
+    bypassP = K.easeInOut(K.seg(t, 11.8, 14.3));
+    nextFlash = nextChanged ? 1 - K.seg(t, 12.8, 14.6) : 0;
+    caption = 'Step 2: bypass 0x30 — set node->next = node->next->next';
+    captionCol = CYAN;
+    chainText = nextChanged
+      ? '4 (0x10) → 1 (0x20) → 9 (0x40) → NULL  (0x30 skipped!)'
+      : 'Redirecting 0x20.next from 0x30 → 0x40...';
+  } else {
+    vals[1] = 1;
+    nexts[1] = '0x40';
+    valChanged = true;
+    nextChanged = true;
+    activeLine = 8;
+    bypassP = 1;
+    drop0x30 = K.easeInOut(K.seg(t, 15.2, 16.8));
+    caption = 'Done! 0x30 is unreachable — list is now 4 → 1 → 9 → NULL';
+    captionCol = LIME;
+    chainText = '4 (0x10) → 1 (0x20) → 9 (0x40) → NULL';
+  }
+
+  K.drawCaption(ctx, caption, captionCol, 1);
+  drawConstraintBanner();
+
+  // Dashed "no access" barrier between 0x10 and 0x20 during intro
+  if (t < 15.2) {
+    const bx = nodeX(1) - GAP / 2;
+    ctx.save();
+    ctx.strokeStyle = K.hexAlpha(CORAL, t < 4.5 ? 0.65 : 0.25);
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(bx, NODE_Y - 56);
+    ctx.lineTo(bx, NODE_Y + NH + 24);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Straight arrows between nodes (except 0x20->0x30 once bypassed)
+  // 0x10 -> 0x20
+  K.drawArrow(ctx, nodeX(0) + NW + 2, NODE_Y + NH / 2, nodeX(1) - 4, NODE_Y + NH / 2, nextChanged ? LIME : 'rgba(255,255,255,0.45)', 3, 12);
+  // 0x20 -> 0x30 fades as bypass completes
+  if (bypassP < 0.98) {
+    ctx.save();
+    ctx.globalAlpha = 1 - K.seg(bypassP, 0.2, 0.95);
+    K.drawArrow(ctx, nodeX(1) + NW + 2, NODE_Y + NH / 2, nodeX(2) - 4, NODE_Y + NH / 2, CYAN, 3, 12);
+    ctx.restore();
+  }
+  // 0x30 -> 0x40 fades as 0x30 drops
+  if (drop0x30 < 0.95) {
+    ctx.save();
+    ctx.globalAlpha = 1 - drop0x30;
+    K.drawArrow(ctx, nodeX(2) + NW + 2, NODE_Y + NH / 2 + drop0x30 * 160, nodeX(3) - 4, NODE_Y + NH / 2, CYAN, 3, 12);
+    ctx.restore();
+  }
+  // 0x40 -> NULL
+  K.drawArrow(ctx, nodeX(3) + NW + 2, NODE_Y + NH / 2, 814, NODE_Y + NH / 2, nextChanged ? LIME : 'rgba(255,255,255,0.55)', 3, 12);
+  K.roundRect(ctx, 816, NODE_Y + NH / 2 - 22, 80, 44, 12);
+  ctx.fillStyle = 'rgba(15,23,42,0.9)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('NULL', 856, NODE_Y + NH / 2 + 1);
+
+  // Orphaned zone box (appears when 0x30 drops)
+  if (drop0x30 > 0.05) {
+    ctx.save();
+    ctx.globalAlpha = drop0x30;
+    K.roundRect(ctx, nodeX(2) - 18, 536, NW + 36, 198, 20);
+    ctx.fillStyle = K.hexAlpha(CORAL, 0.08);
+    ctx.fill();
+    ctx.strokeStyle = K.hexAlpha(CORAL, 0.5);
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = CORAL;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('ORPHANED', nodeCX(2), 719);
+    ctx.restore();
+  }
+
+  // Draw the 4 memory cells
+  // 0x10 (head — locked)
+  drawMemNode(nodeX(0), NODE_Y, ADDRS[0], vals[0], nexts[0], {
+    border: nextChanged ? LIME : K.hexAlpha(CORAL, 0.65),
+    locked: !nextChanged,
+    badge: 'head (locked)',
+    badgeColor: CORAL,
+    alpha: nextChanged ? 1 : 0.78,
+  });
+
+  // 0x20 (given `node`!)
+  drawMemNode(nodeX(1), NODE_Y, ADDRS[1], vals[1], nexts[1], {
+    border: nextChanged ? LIME : ORCHID,
+    valColor: valChanged ? LIME : '#f8fafc',
+    nextColor: nextChanged ? CYAN : '#bae6fd',
+    badge: 'node ★',
+    badgeColor: ORCHID,
+    valFlash,
+    nextFlash,
+  });
+
+  // 0x30 (victim's successor, later orphaned)
+  const y30 = NODE_Y + drop0x30 * 160;
+  drawMemNode(nodeX(2), y30, ADDRS[2], vals[2], nexts[2], {
+    border: drop0x30 > 0.1 ? CORAL : (copyP >= 0 && copyP < 1 ? LIME : 'rgba(255,255,255,0.28)'),
+    alpha: K.lerp(1, 0.45, drop0x30),
+    dashed: drop0x30 > 0.1,
+    badge: drop0x30 > 0.1 ? 'unreachable' : (t < 15.2 ? 'node->next' : ''),
+    badgeColor: drop0x30 > 0.1 ? CORAL : '#94a3b8',
+  });
+
+  // 0x40
+  drawMemNode(nodeX(3), NODE_Y, ADDRS[3], vals[3], nexts[3], {
+    border: nextChanged ? LIME : 'rgba(255,255,255,0.28)',
+    badge: bypassP > 0.1 && drop0x30 < 0.2 ? 'next->next' : '',
+    badgeColor: CYAN,
+  });
+
+  // Copy orb animation during Line 1
+  if (copyP >= 0 && copyP < 1) {
+    drawCopyOrb(copyP);
+  }
+
+  // Bypass arc sweeping OVER orphaned 0x30 during Line 2 and beyond
+  if (bypassP > 0.01) {
+    drawBypassArc(bypassP, 1);
+  }
+
+  // Mutation table + live chain readout
+  drawMutationTable(valChanged, nextChanged, chainText);
+
+  // Right code panel x:960, y:290, w:896, h:430
+  K.drawCodePanel(ctx, 960, 290, 896, 430, CODE, activeLine, ORCHID, 'YOUR SOLUTION  •  C++');
+
+  // Insight fact sheet under code panel
+  K.roundRect(ctx, 960, 756, 896, 138, 18);
+  ctx.fillStyle = 'rgba(12,21,31,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(ORCHID, 0.35);
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = ORCHID;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('WHY 0x20 IS NOT ACTUALLY FREED', 992, 792);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 18px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText('0x10 still points to 0x20 — we overwrite 0x20 with 0x30\'s value', 992, 828);
+  ctx.fillText('and unlink 0x30 in just 2 pointer ops. Guaranteed not tail node!', 992, 858);
+
+  // Outro overlay (last 3.6s)
+  const outroA = K.easeOut(K.seg(t, T_OUTRO_START, T_OUTRO_START + 0.55));
+  K.drawOutroBadge(ctx, outroA, {
+    title: '4 → 1 → 9 → NULL',
+    subtitle: 'Overwrite val from next, then bypass next in 2 lines',
+    time: 'O(1)',
+    space: 'O(1)',
+    accent: ORCHID,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ORCHID);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

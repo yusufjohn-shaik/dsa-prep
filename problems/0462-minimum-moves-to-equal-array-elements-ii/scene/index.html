@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 462 — Minimum Moves to Equal Array Elements II</title>
+<style>html,body{margin:0;background:#140c09;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const AMBER = '#f59e0b';
+const GOLD = '#fde68a';
+const CORAL = '#fb7185';
+const MINT = '#34d399';
+const SKY = '#7dd3fc';
+const SLATE = '#cbd5e1';
+const MUTED = '#94a3b8';
+
+window.SCENE_DURATION = 28;
+window.PREVIEW_TIME = 18.9;
+
+window.SCENE_BEATS = [
+  { t: 0.3, label: 'Load nums array', sfx: 'step' },
+  { t: 3.6, label: 'Sort ascending', sfx: 'step' },
+  { t: 7.2, label: 'Lock median mid=2', sfx: 'chime' },
+  { t: 11.8, label: 'i=1: +1 (r=1)', sfx: 'tick' },
+  { t: 13.6, label: 'i=1: +1 (r=2)', sfx: 'tick' },
+  { t: 15.3, label: 'i=2: +0 (r=2)', sfx: 'tick' },
+  { t: 16.9, label: 'i=4: +2 (r=4)', sfx: 'tick' },
+  { t: 18.9, label: 'i=12: +10 (r=14)', sfx: 'chime' },
+  { t: 21.8, label: 'Return r = 14', sfx: 'solved' },
+];
+
+const CODE = [
+  'class Solution:',
+  '    def minMoves2(self, nums: List[int]) -> int:',
+  '        l=len(nums)',
+  '        nums.sort()',
+  '        mid=nums[l//2]',
+  '        r=0',
+  '        for i in nums:',
+  '            r+=abs(i-mid)',
+  '        return r',
+];
+
+// Each item tracks its unsorted index -> sorted slot, value, delta to median 2
+const ITEMS = [
+  { val: 1,  origIdx: 0, sortedIdx: 0, tStart: 11.5, tMove: 12.2, tEnd: 13.3, prevR: 0, newR: 1  },
+  { val: 12, origIdx: 1, sortedIdx: 4, tStart: 18.4, tMove: 19.6, tEnd: 21.4, prevR: 4, newR: 14 },
+  { val: 2,  origIdx: 2, sortedIdx: 2, tStart: 15.1, tMove: 15.5, tEnd: 16.6, prevR: 2, newR: 2  },
+  { val: 4,  origIdx: 3, sortedIdx: 3, tStart: 16.6, tMove: 17.2, tEnd: 18.4, prevR: 2, newR: 4  },
+  { val: 1,  origIdx: 4, sortedIdx: 1, tStart: 13.3, tMove: 14.0, tEnd: 15.1, prevR: 1, newR: 2  },
+];
+
+const MID = 2;
+const BASE_Y = 696;
+const UNIT = 29; // value 12 -> 348px tall (top at y = 348)
+const COL_W = 88;
+const slotX = (k) => 200 + k * 149; // 200, 349, 498, 647, 796
+const valY = (v) => BASE_Y - v * UNIT;
+
+function getState(t) {
+  if (t < 3.2) return { line: 2, cap: 'Unsorted nums = [1, 12, 2, 4, 1],  l = len(nums) = 5', accent: AMBER };
+  if (t < 6.8) return { line: 3, cap: 'nums.sort() → [1, 1, 2, 4, 12]', accent: SKY };
+  if (t < 10.0) return { line: 4, cap: 'mid = nums[5 // 2] = nums[2] = 2  (median minimizes Σ|x−m|)', accent: GOLD };
+  if (t < 11.5) return { line: 5, cap: 'Initialize total moves r = 0', accent: AMBER };
+  if (t < 13.3) return { line: 7, cap: 'i = 1:  |1 − 2| = 1  →  r = 0 + 1 = 1', accent: SKY };
+  if (t < 15.1) return { line: 7, cap: 'i = 1:  |1 − 2| = 1  →  r = 1 + 1 = 2', accent: SKY };
+  if (t < 16.6) return { line: 7, cap: 'i = 2:  |2 − 2| = 0  →  r stays 2', accent: MINT };
+  if (t < 18.4) return { line: 7, cap: 'i = 4:  |4 − 2| = 2  →  r = 2 + 2 = 4', accent: CORAL };
+  if (t < 21.4) return { line: 7, cap: 'i = 12:  |12 − 2| = 10  →  r = 4 + 10 = 14', accent: CORAL };
+  return { line: 8, cap: 'All columns leveled at mid = 2!  return r = 14', accent: MINT };
+}
+
+function drawVarBox(ctx, x, y, w, h, label, value, color) {
+  K.roundRect(ctx, x, y, w, h, 14);
+  ctx.fillStyle = 'rgba(255,255,255,0.04)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(color, 0.55);
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = MUTED;
+  ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(label, x + w / 2, y + 28);
+
+  ctx.fillStyle = color;
+  ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(value, x + w / 2, y + 66);
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, {
+    bg0: '#160e0b',
+    bg1: '#241510',
+    glow: 'rgba(245,158,11,0.12)',
+    grid: 'rgba(251,191,36,0.032)',
+  });
+
+  K.drawHeader(ctx, {
+    lc: 462,
+    title: 'Minimum Moves to Equal Array Elements II',
+    tag: 'Median',
+    lang: 'Python3',
+    accent: AMBER,
+    muted: '#c8b6a6',
+  });
+
+  const st = getState(t);
+  K.drawCaption(ctx, st.cap, st.accent, K.seg(t, 0.0, 0.35));
+
+  // Left stage card (x: 74..920, y: 222..910)
+  K.roundRect(ctx, 74, 222, 846, 688, 22);
+  ctx.fillStyle = 'rgba(24,14,10,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(245,158,11,0.22)';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  // Compute running r and active item
+  let liveR = 0;
+  let activeItem = null;
+  let activeDelta = null;
+  const sortedItems = [...ITEMS].sort((a, b) => a.sortedIdx - b.sortedIdx);
+  for (const it of sortedItems) {
+    if (t >= it.tEnd) {
+      liveR = it.newR;
+    } else if (t >= it.tStart) {
+      activeItem = it;
+      activeDelta = Math.abs(it.val - MID);
+      const mp = K.easeInOut(K.seg(t, it.tMove, it.tEnd - 0.15));
+      liveR = Math.round(K.lerp(it.prevR, it.newR, mp));
+    }
+  }
+  if (t >= 21.4) liveR = 14;
+
+  // Top telemetry pills inside left stage
+  const lAlpha = K.easeOut(K.seg(t, 0.2, 0.8));
+  ctx.save();
+  ctx.globalAlpha = lAlpha;
+  K.drawPill(ctx, 182, 276, 152, 48, 'l = 5', AMBER);
+  ctx.restore();
+
+  const midAlpha = K.easeOut(K.seg(t, 6.8, 7.5));
+  ctx.save();
+  ctx.globalAlpha = midAlpha;
+  K.drawPill(ctx, 484, 276, 198, 48, 'mid = 2', GOLD);
+  ctx.restore();
+
+  const rAlpha = K.easeOut(K.seg(t, 9.8, 10.6));
+  ctx.save();
+  ctx.globalAlpha = rAlpha;
+  K.drawPill(ctx, 790, 276, 186, 48, `r = ${liveR}`, liveR === 14 ? MINT : CORAL);
+  ctx.restore();
+
+  // Subtle horizontal elevation grid inside equalizer
+  ctx.save();
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (const tick of [0, 2, 4, 8, 12]) {
+    const ty = valY(tick);
+    ctx.strokeStyle = tick === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.065)';
+    ctx.lineWidth = tick === 0 ? 2 : 1;
+    ctx.beginPath();
+    ctx.moveTo(126, ty);
+    ctx.lineTo(874, ty);
+    ctx.stroke();
+    ctx.fillStyle = tick === MID && midAlpha > 0.2 ? GOLD : 'rgba(203,213,225,0.52)';
+    ctx.fillText(String(tick), 116, ty);
+  }
+  ctx.restore();
+
+  // Subtle mean=4 ghost reference line while locking median and at end
+  const meanLineAlpha = t >= 7.8 && t < 11.4
+    ? 0.55 * K.seg(t, 7.8, 8.4)
+    : t >= 21.4 ? 0.42 * K.seg(t, 21.4, 22.0) : 0;
+  if (meanLineAlpha > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = meanLineAlpha;
+    const my = valY(4);
+    ctx.setLineDash([7, 7]);
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(132, my);
+    ctx.lineTo(868, my);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('mean = 4 (16 moves)', 140, my - 14);
+    ctx.restore();
+  }
+
+  // Sort interpolation (slides columns horizontally)
+  const sortP = K.easeInOut(K.seg(t, 3.6, 6.2));
+  const introP = K.easeOut(K.seg(t, 0.0, 0.9));
+
+  // Draw the 5 hydraulic columns
+  for (const it of ITEMS) {
+    const cx = K.lerp(slotX(it.origIdx), slotX(it.sortedIdx), sortP);
+    const moveP = K.easeInOut(K.seg(t, it.tMove, it.tEnd - 0.15));
+    const curVal = K.lerp(it.val, MID, moveP);
+    const barH = Math.max(4, curVal * UNIT * introP);
+    const topY = BASE_Y - barH;
+    const isActive = activeItem === it;
+    const isDone = t >= it.tEnd;
+    const isMidCol = t >= 6.8 && it.sortedIdx === 2;
+
+    let fillTop = '#d97706';
+    let fillBot = '#78350f';
+    let strokeCol = 'rgba(251,191,36,0.55)';
+    if (isMidCol && !isActive && !isDone) {
+      fillTop = '#facc15'; fillBot = '#a16207'; strokeCol = GOLD;
+    } else if (isDone) {
+      fillTop = '#10b981'; fillBot = '#065f46'; strokeCol = MINT;
+    } else if (isActive) {
+      if (it.val < MID) {
+        fillTop = '#38bdf8'; fillBot = '#0369a1'; strokeCol = SKY;
+      } else if (it.val > MID) {
+        fillTop = '#fb7185'; fillBot = '#9f1239'; strokeCol = CORAL;
+      } else {
+        fillTop = '#34d399'; fillBot = '#065f46'; strokeCol = MINT;
+      }
+    }
+
+    // Ghost outline of original value while active or done (shows travel distance!)
+    if ((isActive || isDone) && it.val !== MID) {
+      const origTop = valY(it.val);
+      const origH = it.val * UNIT;
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      K.roundRect(ctx, cx - COL_W / 2, origTop, COL_W, origH, 10);
+      ctx.fillStyle = it.val > MID ? 'rgba(251,113,133,0.08)' : 'rgba(125,211,252,0.08)';
+      ctx.fill();
+      ctx.strokeStyle = isActive
+        ? (it.val > MID ? 'rgba(251,113,133,0.75)' : 'rgba(125,211,252,0.75)')
+        : 'rgba(203,213,225,0.22)';
+      ctx.lineWidth = isActive ? 2.2 : 1.3;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Main column body
+    const g = ctx.createLinearGradient(cx, topY, cx, BASE_Y);
+    g.addColorStop(0, fillTop);
+    g.addColorStop(1, fillBot);
+    ctx.save();
+    K.roundRect(ctx, cx - COL_W / 2, topY, COL_W, barH, 10);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = strokeCol;
+    ctx.lineWidth = isActive || isMidCol ? 3 : 1.8;
+    ctx.stroke();
+    ctx.restore();
+
+    // Horizontal brass cap highlight
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillRect(cx - COL_W / 2 + 8, topY + 4, COL_W - 16, 4);
+
+    // Numeric value label above bar
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.fillStyle = isDone ? MINT : isActive ? '#ffffff' : '#fef3c7';
+    ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+    const labelVal = isDone ? String(MID) : String(Math.round(curVal));
+    ctx.fillText(labelVal, cx, topY - 10);
+
+    // Index label below baseline
+    const idxLabel = sortP > 0.5 ? `[${it.sortedIdx}]` : `[${it.origIdx}]`;
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isMidCol && t < 10.5 ? GOLD : isActive ? '#f8fafc' : MUTED;
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(idxLabel, cx, BASE_Y + 30);
+
+    // Per-column cost badge once started
+    if (t >= it.tStart) {
+      const d = Math.abs(it.val - MID);
+      const colCol = d === 0 ? MINT : it.val > MID ? CORAL : SKY;
+      ctx.fillStyle = colCol;
+      ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`+${d}`, cx, BASE_Y + 62);
+
+      // Subtle original-value subtext if moved
+      if (d > 0) {
+        ctx.fillStyle = 'rgba(203,213,225,0.58)';
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(`${it.val}→2`, cx, BASE_Y + 86);
+      } else {
+        ctx.fillStyle = 'rgba(52,211,153,0.75)';
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('at mid', cx, BASE_Y + 86);
+      }
+    }
+
+    // Active delta bracket connecting original height -> mid rail
+    if (isActive) {
+      const yOrig = valY(it.val);
+      const yMid = valY(MID);
+      const d = Math.abs(it.val - MID);
+      if (d > 0) {
+        const bx = cx - COL_W / 2 - 20;
+        const colCol = it.val > MID ? CORAL : SKY;
+        ctx.save();
+        ctx.strokeStyle = colCol;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(bx + 8, yOrig);
+        ctx.lineTo(bx, yOrig);
+        ctx.lineTo(bx, yMid);
+        ctx.lineTo(bx + 8, yMid);
+        ctx.stroke();
+        // Callout arrow pointing to mid rail
+        K.drawArrow(ctx, cx, it.val > MID ? yOrig + 18 : yOrig - 18, cx, it.val > MID ? yMid - 8 : yMid + 8, colCol, 3, 10);
+        // Delta pill next to bracket (safe inside stage!)
+        const pillLabel = `|${it.val}−2|=${d}`;
+        const pw = Math.max(148, pillLabel.length * 14.5 + 32);
+        const px = it.sortedIdx >= 3 ? cx - COL_W / 2 - pw / 2 - 34 : cx + COL_W / 2 + pw / 2 + 16;
+        const py = it.val > MID ? (yOrig + yMid) / 2 - 14 : yOrig - 76;
+        K.roundRect(ctx, px - pw / 2, py - 21, pw, 42, 21);
+        ctx.fillStyle = 'rgba(20,12,9,0.94)';
+        ctx.fill();
+        ctx.strokeStyle = colCol;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pillLabel, px, py + 1);
+        ctx.restore();
+      } else {
+        // Highlight ring for zero move
+        ctx.save();
+        ctx.strokeStyle = MINT;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, yMid, 24, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = MINT;
+        ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('|2−2|=0', cx, yMid - 64);
+        ctx.restore();
+      }
+    }
+  }
+
+  // Golden horizontal median target rail (sweeps left to right at mid = 2)
+  if (midAlpha > 0.01) {
+    const railEnd = K.lerp(126, 874, K.easeOut(K.seg(t, 6.8, 7.8)));
+    const my = valY(MID);
+    ctx.save();
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([12, 8]);
+    ctx.beginPath();
+    ctx.moveTo(126, my);
+    ctx.lineTo(railEnd, my);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // Bottom accumulated move bar + median vs mean insight
+  K.roundRect(ctx, 110, 818, 774, 62, 16);
+  ctx.fillStyle = 'rgba(255,255,255,0.035)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Progress bar for r out of 14
+  const barX = 136;
+  const barW = 360;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = SLATE;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(`TOTAL MOVES  r = ${liveR} / 14`, barX, 839);
+
+  K.roundRect(ctx, barX, 855, barW, 13, 6.5);
+  ctx.fillStyle = 'rgba(255,255,255,0.09)';
+  ctx.fill();
+  if (liveR > 0) {
+    K.roundRect(ctx, barX, 855, Math.max(13, barW * (liveR / 14)), 13, 6.5);
+    ctx.fillStyle = liveR === 14 ? MINT : AMBER;
+    ctx.fill();
+  }
+
+  // Right-side insight chip inside bottom bar
+  ctx.textAlign = 'right';
+  if (t >= 21.4) {
+    ctx.fillStyle = MINT;
+    ctx.font = '700 18px "Adwaita Sans", "Inter", sans-serif';
+    ctx.fillText('median 2 → 14  <  mean 4 → 16', 862, 850);
+  } else if (t >= 6.8) {
+    ctx.fillStyle = GOLD;
+    ctx.font = '600 17px "Adwaita Sans", "Inter", sans-serif';
+    ctx.fillText('median beats mean on outliers', 862, 850);
+  } else {
+    ctx.fillStyle = MUTED;
+    ctx.font = '600 17px "Adwaita Sans", "Inter", sans-serif';
+    ctx.fillText('goal: equalize all elements', 862, 850);
+  }
+
+  // Right code panel (x: 960, y: 250, w: 896, h: 420)
+  K.drawCodePanel(ctx, 960, 250, 896, 420, CODE, st.line, AMBER, 'YOUR SOLUTION  •  solution.py');
+
+  // Compact Live State Watch panel below code panel (x: 960..1856, y: 696..880)
+  K.roundRect(ctx, 960, 696, 896, 184, 18);
+  ctx.fillStyle = 'rgba(24,14,10,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = AMBER;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('LIVE VARIABLES', 984, 722);
+
+  const midTxt = t >= 6.8 ? '2' : '—';
+  const iTxt = activeItem ? String(activeItem.val) : (t >= 21.4 ? 'done' : '—');
+  const dTxt = activeDelta !== null ? String(activeDelta) : '—';
+  drawVarBox(ctx, 984, 744, 198, 112, 'l', '5', AMBER);
+  drawVarBox(ctx, 1200, 744, 198, 112, 'mid', midTxt, GOLD);
+  drawVarBox(ctx, 1416, 744, 198, 112, 'i / |i-mid|', activeItem ? `${iTxt} / ${dTxt}` : iTxt, activeItem ? (activeItem.val > MID ? CORAL : activeItem.val < MID ? SKY : MINT) : MUTED);
+  drawVarBox(ctx, 1632, 744, 198, 112, 'r', String(liveR), liveR === 14 ? MINT : AMBER);
+
+  // Outro overlay in last 3.6s
+  const outroA = K.easeOut(K.seg(t, 24.4, 25.0));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Minimum Moves = 14',
+    subtitle: 'nums = [1, 12, 2, 4, 1] → sorted median = 2',
+    time: 'O(n log n)',
+    space: 'O(n)',
+    accent: AMBER,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, AMBER);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

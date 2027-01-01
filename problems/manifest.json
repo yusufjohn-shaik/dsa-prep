@@ -520,7 +520,7 @@
     "leetcode_url": "https://leetcode.com/problems/sort-colors/",
     "folder": "problems/0075-sort-colors",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -538,7 +538,7 @@
     "leetcode_url": "https://leetcode.com/problems/remove-duplicates-from-sorted-array-ii/",
     "folder": "problems/0080-remove-duplicates-from-sorted-array-ii",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -1115,7 +1115,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-size-subarray-sum/",
     "folder": "problems/0209-minimum-size-subarray-sum",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -1187,7 +1187,7 @@
     "leetcode_url": "https://leetcode.com/problems/delete-node-in-a-linked-list/",
     "folder": "problems/0237-delete-node-in-a-linked-list",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -1205,7 +1205,7 @@
     "leetcode_url": "https://leetcode.com/problems/product-of-array-except-self/",
     "folder": "problems/0238-product-of-array-except-self",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -1313,7 +1313,7 @@
     "leetcode_url": "https://leetcode.com/problems/find-the-duplicate-number/",
     "folder": "problems/0287-find-the-duplicate-number",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -1367,7 +1367,7 @@
     "leetcode_url": "https://leetcode.com/problems/bulb-switcher/",
     "folder": "problems/0319-bulb-switcher",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -1601,7 +1601,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-moves-to-equal-array-elements/",
     "folder": "problems/0453-minimum-moves-to-equal-array-elements",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -1619,7 +1619,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-moves-to-equal-array-elements-ii/",
     "folder": "problems/0462-minimum-moves-to-equal-array-elements-ii",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -1673,7 +1673,7 @@
     "leetcode_url": "https://leetcode.com/problems/single-element-in-a-sorted-array/",
     "folder": "problems/0540-single-element-in-a-sorted-array",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -1799,7 +1799,7 @@
     "leetcode_url": "https://leetcode.com/problems/bulb-switcher-ii/",
     "folder": "problems/0672-bulb-switcher-ii",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -1817,7 +1817,7 @@
     "leetcode_url": "https://leetcode.com/problems/valid-parenthesis-string/",
     "folder": "problems/0678-valid-parenthesis-string",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {

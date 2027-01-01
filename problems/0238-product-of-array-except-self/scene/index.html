@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 238 — Product of Array Except Self</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #07111e;
+      display: grid; place-items: center;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      width: 100vw; height: 100vh;
+      max-width: 177.78vh; max-height: 56.25vw;
+      background: #07111e;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="../../../scripts/scene_kit.js"></script>
+  <script>
+    (function () {
+      const K = window.Kit;
+      const ctx = K.setupCanvas();
+
+      const DURATION = 28.0;
+      window.SCENE_DURATION = DURATION;
+      window.PREVIEW_TIME = 18.6;
+      window.SCENE_BEATS = [
+        { t: 0.6,  label: 'Init output = 1s',    sfx: 'tick'   },
+        { t: 3.6,  label: 'Pass 1: left sweep',  sfx: 'step'   },
+        { t: 6.6,  label: 'i=1: out[1] *= 2',    sfx: 'tick'   },
+        { t: 9.4,  label: 'i=2: out[2] *= 6',    sfx: 'tick'   },
+        { t: 12.2, label: 'i=3: out[3] *= 24',   sfx: 'chime'  },
+        { t: 15.2, label: 'Pass 2: right sweep', sfx: 'step'   },
+        { t: 18.6, label: 'i=2: 6 × 5 = 30',     sfx: 'tick'   },
+        { t: 22.6, label: 'All outputs ready',   sfx: 'solved' },
+      ];
+
+      const PAL = {
+        bg0: '#07111e',
+        bg1: '#0d1b2e',
+        glow: 'rgba(34,211,238,0.11)',
+        grid: 'rgba(148,163,184,0.04)',
+        cyan: '#22d3ee',
+        amber: '#f59e0b',
+        emerald: '#34d399',
+        slate: '#94a3b8',
+        card: 'rgba(12,24,42,0.92)',
+      };
+
+      // Exact solution lines (<= 50 chars, 14 lines)
+      const CODE_LINES = [
+        'vector<int> productExceptSelf(vector<int>& nums) {',
+        '    vector<int> output(nums.size(), 1);',
+        '    int left = 1;',
+        '    for (int i = 0; i < nums.size(); i++) {',
+        '        output[i] *= left;',
+        '        left *= nums[i];',
+        '    }',
+        '    int right = 1;',
+        '    for (int i = nums.size() - 1; i >= 0; i--) {',
+        '        output[i] *= right;',
+        '        right *= nums[i];',
+        '    }',
+        '    return output;',
+        '}',
+      ];
+
+      const NUMS = [2, 3, 4, 5];
+      const N = NUMS.length;
+      const LEFT_STEPS = [
+        { i: 0, prevOut: 1, factor: 1, nextOut: 1, nextAcc: 2,   trail: '1',       nextTrail: '1·2' },
+        { i: 1, prevOut: 1, factor: 2, nextOut: 2, nextAcc: 6,   trail: '1·2',     nextTrail: '1·2·3' },
+        { i: 2, prevOut: 1, factor: 6, nextOut: 6, nextAcc: 24,  trail: '1·2·3',   nextTrail: '1·2·3·4' },
+        { i: 3, prevOut: 1, factor: 24, nextOut: 24, nextAcc: 120, trail: '1·2·3·4', nextTrail: '2·3·4·5' },
+      ];
+      const RIGHT_STEPS = [
+        { i: 3, prevOut: 24, factor: 1,  nextOut: 24, nextAcc: 5,   trail: '1',       nextTrail: '1·5' },
+        { i: 2, prevOut: 6,  factor: 5,  nextOut: 30, nextAcc: 20,  trail: '1·5',     nextTrail: '1·5·4' },
+        { i: 1, prevOut: 2,  factor: 20, nextOut: 40, nextAcc: 60,  trail: '1·5·4',   nextTrail: '1·5·4·3' },
+        { i: 0, prevOut: 1,  factor: 60, nextOut: 60, nextAcc: 120, trail: '1·5·4·3', nextTrail: '5·4·3·2' },
+      ];
+
+      // Left stage geometry strictly within x:[70..925], y:[215..920]
+      const SLOT_W = 148;
+      const SLOT_GAP = 34;
+      const ROW_LEFT = 150; // 150 + 4*148 + 3*34 = 844
+      const slotX = (i) => ROW_LEFT + i * (SLOT_W + SLOT_GAP);
+      const slotCX = (i) => slotX(i) + SLOT_W / 2;
+
+      const NUMS_Y = 352;
+      const NUMS_H = 110;
+      const OUT_Y = 576;
+      const OUT_H = 116;
+
+      function pillW(label) {
+        return Math.ceil(label.length * 14.5 + 48);
+      }
+
+      function computeState(t) {
+        const out = [1, 1, 1, 1];
+        const lFactor = [null, null, null, null];
+        const rFactor = [null, null, null, null];
+        let left = 1;
+        let leftTrail = '1';
+        let right = 1;
+        let rightTrail = '1';
+        let pass = 'init';
+        let activeIdx = -1;
+        let sub = 'none'; // 'mulOut' | 'mulAcc'
+        let subP = 0;
+        let activeLine = 1;
+        let activeAccent = PAL.cyan;
+        let caption = 'Start with output = [1, 1, 1, 1] — no division allowed';
+        let formulaTop = 'output = [1, 1, 1, 1]';
+        let formulaBot = 'Two sweeps gather left & right products around i';
+        let sweepCountL = 0;
+        let sweepCountR = 0;
+        let pulseVal = null;
+        let absorbVal = null;
+        let allDone = false;
+
+        if (t < 2.2) {
+          pass = 'init';
+          activeLine = 1;
+          caption = 'Allocate output = [1, 1, 1, 1] for nums = [2, 3, 4, 5]';
+        } else if (t < 3.4) {
+          pass = 'left-init';
+          activeLine = 2;
+          caption = 'Pass 1: left = 1 scans left → right across nums';
+          formulaTop = 'int left = 1;';
+          formulaBot = 'left holds product of every element strictly before i';
+        } else if (t < 14.2) {
+          pass = 'left';
+          activeAccent = PAL.cyan;
+          const stepDur = 2.7;
+          const k = Math.min(3, Math.floor((t - 3.4) / stepDur));
+          const local = (t - 3.4) - k * stepDur;
+          for (let j = 0; j < k; j++) {
+            const st = LEFT_STEPS[j];
+            out[st.i] = st.nextOut;
+            lFactor[st.i] = st.factor;
+            left = st.nextAcc;
+            leftTrail = st.nextTrail;
+          }
+          const st = LEFT_STEPS[k];
+          activeIdx = st.i;
+          sweepCountL = st.i;
+          if (local < 1.35) {
+            sub = 'mulOut';
+            subP = K.easeInOut(K.seg(local, 0.05, 1.05));
+            activeLine = 4;
+            pulseVal = `× ${st.factor}`;
+            if (local >= 0.72) {
+              out[st.i] = st.nextOut;
+              lFactor[st.i] = st.factor;
+            }
+            caption = `Pass 1 (i=${st.i}): output[${st.i}] = ${st.prevOut} × ${st.factor} = ${st.nextOut}`;
+            formulaTop = `output[${st.i}] *= left  →  ${st.prevOut} × ${st.factor} = ${st.nextOut}`;
+            formulaBot = `nums[${st.i}] = ${NUMS[st.i]} is skipped (except self!)`;
+          } else {
+            sub = 'mulAcc';
+            subP = K.easeInOut(K.seg(local, 1.4, 2.35));
+            activeLine = 5;
+            out[st.i] = st.nextOut;
+            lFactor[st.i] = st.factor;
+            absorbVal = `× ${NUMS[st.i]}`;
+            sweepCountL = local >= 2.0 ? st.i + 1 : st.i;
+            if (local >= 2.0) {
+              left = st.nextAcc;
+              leftTrail = st.nextTrail;
+            }
+            caption = `Absorb nums[${st.i}]=${NUMS[st.i]} → left = ${st.factor} × ${NUMS[st.i]} = ${st.nextAcc}`;
+            formulaTop = `left *= nums[${st.i}]  →  ${st.factor} × ${NUMS[st.i]} = ${st.nextAcc}`;
+            formulaBot = `Ready to carry left=${st.nextAcc} to the next index`;
+          }
+        } else if (t < 15.6) {
+          pass = 'right-init';
+          for (const st of LEFT_STEPS) {
+            out[st.i] = st.nextOut;
+            lFactor[st.i] = st.factor;
+          }
+          left = 120; leftTrail = '2·3·4·5';
+          sweepCountL = 4;
+          activeAccent = PAL.amber;
+          activeLine = 7;
+          caption = 'Prefixes done! Pass 2: right = 1 sweeps right → left';
+          formulaTop = 'output = [1, 2, 6, 24]   |   int right = 1;';
+          formulaBot = 'Now multiply each slot by the product strictly right of i';
+        } else if (t < 24.4) {
+          pass = 'right';
+          for (const st of LEFT_STEPS) {
+            out[st.i] = st.nextOut;
+            lFactor[st.i] = st.factor;
+          }
+          left = 120; leftTrail = '2·3·4·5';
+          activeAccent = PAL.amber;
+          const stepDur = 2.2;
+          const k = Math.min(3, Math.floor((t - 15.6) / stepDur));
+          const local = (t - 15.6) - k * stepDur;
+          for (let j = 0; j < k; j++) {
+            const st = RIGHT_STEPS[j];
+            out[st.i] = st.nextOut;
+            rFactor[st.i] = st.factor;
+            right = st.nextAcc;
+            rightTrail = st.nextTrail;
+          }
+          const st = RIGHT_STEPS[k];
+          activeIdx = st.i;
+          sweepCountR = 3 - st.i;
+          if (local < 1.15) {
+            sub = 'mulOut';
+            subP = K.easeInOut(K.seg(local, 0.05, 0.90));
+            activeLine = 9;
+            pulseVal = `× ${st.factor}`;
+            if (local >= 0.6) {
+              out[st.i] = st.nextOut;
+              rFactor[st.i] = st.factor;
+            }
+            caption = `Pass 2 (i=${st.i}): output[${st.i}] = ${st.prevOut} × ${st.factor} = ${st.nextOut}`;
+            formulaTop = `output[${st.i}] *= right  →  ${st.prevOut} × ${st.factor} = ${st.nextOut}`;
+            formulaBot = `left=${lFactor[st.i]}  ×  right=${st.factor}  =  ${st.nextOut}`;
+          } else {
+            sub = 'mulAcc';
+            subP = K.easeInOut(K.seg(local, 1.2, 1.95));
+            activeLine = 10;
+            out[st.i] = st.nextOut;
+            rFactor[st.i] = st.factor;
+            absorbVal = `× ${NUMS[st.i]}`;
+            sweepCountR = local >= 1.68 ? 4 - st.i : 3 - st.i;
+            if (local >= 1.68) {
+              right = st.nextAcc;
+              rightTrail = st.nextTrail;
+            }
+            caption = `Absorb nums[${st.i}]=${NUMS[st.i]} → right = ${st.factor} × ${NUMS[st.i]} = ${st.nextAcc}`;
+            formulaTop = `right *= nums[${st.i}]  →  ${st.factor} × ${NUMS[st.i]} = ${st.nextAcc}`;
+            formulaBot = `Accumulated suffix product for indices < ${st.i}`;
+          }
+        } else {
+          pass = 'done';
+          allDone = true;
+          for (const st of LEFT_STEPS) lFactor[st.i] = st.factor;
+          for (const st of RIGHT_STEPS) { out[st.i] = st.nextOut; rFactor[st.i] = st.factor; }
+          left = 120; leftTrail = '2·3·4·5';
+          right = 120; rightTrail = '5·4·3·2';
+          activeAccent = PAL.emerald;
+          activeLine = 12;
+          caption = 'Return [60, 40, 30, 24] — exact products with zero division!';
+          formulaTop = 'return [60, 40, 30, 24];';
+          formulaBot = '60=3·4·5   40=2·4·5   30=2·3·5   24=2·3·4';
+        }
+
+        return {
+          out, lFactor, rFactor, left, leftTrail, right, rightTrail,
+          pass, activeIdx, sub, subP, activeLine, activeAccent, caption,
+          formulaTop, formulaBot, sweepCountL, sweepCountR, pulseVal, absorbVal, allDone,
+        };
+      }
+
+      function drawSweepRibbon(s, t) {
+        const ribbonY = 232;
+        const ribbonH = 54;
+        // Track background
+        K.roundRect(ctx, ROW_LEFT - 10, ribbonY, 714, ribbonH, 27);
+        ctx.fillStyle = 'rgba(15,23,42,0.8)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        if (s.pass === 'left' || s.pass === 'left-init') {
+          const rightEdge = s.activeIdx >= 0
+            ? (s.activeIdx === 0 && s.sub === 'mulOut' ? ROW_LEFT + 4 : slotX(Math.min(3, s.activeIdx)) + (s.sub === 'mulAcc' ? SLOT_W * s.subP : -SLOT_GAP * 0.5))
+            : ROW_LEFT + 4;
+          const bw = Math.max(0, Math.min(706, rightEdge - (ROW_LEFT - 6)));
+          if (bw > 6) {
+            K.roundRect(ctx, ROW_LEFT - 6, ribbonY + 4, bw, ribbonH - 8, 23);
+            const grad = ctx.createLinearGradient(ROW_LEFT, 0, ROW_LEFT + bw, 0);
+            grad.addColorStop(0, 'rgba(34,211,238,0.12)');
+            grad.addColorStop(1, 'rgba(34,211,238,0.42)');
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.strokeStyle = PAL.cyan;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+          const lbl = `← LEFT BEAM: left = ${s.left} →`;
+          const pw = pillW(lbl);
+          K.drawPill(ctx, 497, ribbonY + ribbonH / 2, Math.min(pw, 660), 42, `LEFT SWEEP  •  left = ${s.left}`, PAL.cyan);
+        } else if (s.pass === 'right' || s.pass === 'right-init') {
+          const leftEdge = s.activeIdx >= 0
+            ? (s.activeIdx === 3 && s.sub === 'mulOut' ? ROW_LEFT + 690 : slotX(Math.max(0, s.activeIdx)) + (s.sub === 'mulAcc' ? SLOT_W * (1 - s.subP) : SLOT_W + SLOT_GAP * 0.5))
+            : ROW_LEFT + 690;
+          const bw = Math.max(0, (ROW_LEFT + 700) - leftEdge);
+          if (bw > 6) {
+            K.roundRect(ctx, leftEdge, ribbonY + 4, bw, ribbonH - 8, 23);
+            const grad = ctx.createLinearGradient(leftEdge, 0, ROW_LEFT + 700, 0);
+            grad.addColorStop(0, 'rgba(245,158,11,0.42)');
+            grad.addColorStop(1, 'rgba(245,158,11,0.12)');
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.strokeStyle = PAL.amber;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+          }
+          K.drawPill(ctx, 497, ribbonY + ribbonH / 2, Math.max(460, pillW(`RIGHT SWEEP  •  right = ${s.right}`)), 42, `RIGHT SWEEP  •  right = ${s.right}`, PAL.amber);
+        } else if (s.pass === 'done') {
+          K.roundRect(ctx, ROW_LEFT - 6, ribbonY + 4, 706, ribbonH - 8, 23);
+          ctx.fillStyle = 'rgba(52,211,153,0.16)';
+          ctx.fill();
+          ctx.strokeStyle = PAL.emerald;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          const txt = 'DONE: left × right FOR EVERY INDEX';
+          K.drawPill(ctx, 497, ribbonY + ribbonH / 2, Math.min(pillW(txt), 680), 42, txt, PAL.emerald);
+        } else {
+          const txt = 'READY: 2 OPPOSITE SWEEPS (L→R, R→L)';
+          ctx.fillStyle = PAL.slate;
+          ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(txt, 497, ribbonY + ribbonH / 2 + 1);
+        }
+      }
+
+      function drawNumsRow(s) {
+        // Section tag
+        ctx.fillStyle = PAL.slate;
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('nums[]', 78, NUMS_Y + NUMS_H / 2);
+
+        for (let i = 0; i < N; i++) {
+          const x = slotX(i);
+          const cx = slotCX(i);
+          const isActive = i === s.activeIdx;
+          const inLeft = (s.pass === 'left') && i < s.activeIdx;
+          const inRight = (s.pass === 'right') && i > s.activeIdx;
+
+          // Index label above
+          ctx.fillStyle = isActive ? s.activeAccent : 'rgba(148,163,184,0.85)';
+          ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`i = ${i}`, cx, NUMS_Y - 22);
+
+          // Card fill & border
+          K.roundRect(ctx, x, NUMS_Y, SLOT_W, NUMS_H, 16);
+          if (inLeft) {
+            ctx.fillStyle = 'rgba(34,211,238,0.16)';
+            ctx.strokeStyle = PAL.cyan;
+            ctx.lineWidth = 2.5;
+          } else if (inRight) {
+            ctx.fillStyle = 'rgba(245,158,11,0.16)';
+            ctx.strokeStyle = PAL.amber;
+            ctx.lineWidth = 2.5;
+          } else if (isActive && s.sub === 'mulOut') {
+            ctx.fillStyle = 'rgba(30,41,59,0.52)';
+            ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+            ctx.lineWidth = 2;
+          } else if (isActive && s.sub === 'mulAcc') {
+            ctx.fillStyle = K.hexAlpha(s.activeAccent, 0.24);
+            ctx.strokeStyle = s.activeAccent;
+            ctx.lineWidth = 3.5;
+          } else {
+            ctx.fillStyle = PAL.card;
+            ctx.strokeStyle = s.allDone ? 'rgba(52,211,153,0.45)' : 'rgba(148,163,184,0.28)';
+            ctx.lineWidth = 2;
+          }
+          ctx.fill();
+          ctx.stroke();
+
+          // Diagonal hatch when excluded during mulOut
+          if (isActive && s.sub === 'mulOut') {
+            ctx.save();
+            ctx.beginPath();
+            K.roundRect(ctx, x + 2, NUMS_Y + 2, SLOT_W - 4, NUMS_H - 4, 14);
+            ctx.clip();
+            ctx.strokeStyle = 'rgba(248,113,113,0.28)';
+            ctx.lineWidth = 3;
+            for (let d = -NUMS_H; d < SLOT_W + NUMS_H; d += 22) {
+              ctx.beginPath();
+              ctx.moveTo(x + d, NUMS_Y + NUMS_H);
+              ctx.lineTo(x + d + 40, NUMS_Y);
+              ctx.stroke();
+            }
+            ctx.restore();
+          }
+
+          // Value text
+          ctx.fillStyle = (isActive && s.sub === 'mulOut') ? 'rgba(248,250,252,0.42)' : '#f8fafc';
+          ctx.font = '700 48px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(NUMS[i]), cx, NUMS_Y + NUMS_H / 2 + 2);
+
+          // Tiny role label inside bottom edge
+          if (inLeft) {
+            ctx.fillStyle = PAL.cyan;
+            ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.fillText('IN left', cx, NUMS_Y + NUMS_H - 15);
+          } else if (inRight) {
+            ctx.fillStyle = PAL.amber;
+            ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.fillText('IN right', cx, NUMS_Y + NUMS_H - 15);
+          } else if (isActive && s.sub === 'mulOut') {
+            ctx.fillStyle = '#fca5a5';
+            ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.fillText('EXCLUDED', cx, NUMS_Y + NUMS_H - 15);
+          } else if (isActive && s.sub === 'mulAcc') {
+            ctx.fillStyle = s.activeAccent;
+            ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.fillText(s.pass === 'left' ? '→ left' : '→ right', cx, NUMS_Y + NUMS_H - 15);
+          }
+        }
+      }
+
+      function drawConduits(s) {
+        // Subtle vertical rails from nums[i] -> output[i]
+        for (let i = 0; i < N; i++) {
+          const cx = slotCX(i);
+          ctx.save();
+          ctx.setLineDash([5, 7]);
+          ctx.strokeStyle = i === s.activeIdx ? K.hexAlpha(s.activeAccent, 0.72) : 'rgba(148,163,184,0.16)';
+          ctx.lineWidth = i === s.activeIdx ? 2.5 : 1.5;
+          ctx.beginPath();
+          ctx.moveTo(cx, NUMS_Y + NUMS_H + 8);
+          ctx.lineTo(cx, OUT_Y - 12);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Animated pulse when multiplying output[i]
+        if (s.activeIdx >= 0 && s.sub === 'mulOut' && s.pulseVal) {
+          const cx = slotCX(s.activeIdx);
+          const col = s.pass === 'left' ? PAL.cyan : PAL.amber;
+          const py = K.lerp(NUMS_Y + NUMS_H + 22, OUT_Y - 24, s.subP);
+          K.drawArrow(ctx, cx, NUMS_Y + NUMS_H + 6, cx, OUT_Y - 8, col, 3.5, 13);
+          const w = Math.max(92, s.pulseVal.length * 14.5 + 36);
+          K.roundRect(ctx, cx - w / 2, py - 21, w, 42, 21);
+          ctx.fillStyle = '#091526';
+          ctx.fill();
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(s.pulseVal, cx, py + 1);
+        }
+
+        // Animated absorb arrow curving upward to register/beam
+        if (s.activeIdx >= 0 && s.sub === 'mulAcc' && s.absorbVal) {
+          const cx = slotCX(s.activeIdx);
+          const col = s.pass === 'left' ? PAL.cyan : PAL.amber;
+          const targetX = s.pass === 'left' ? Math.min(820, cx + 68) : Math.max(175, cx - 68);
+          const targetY = 290;
+          ctx.save();
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 3.5;
+          ctx.beginPath();
+          ctx.moveTo(cx, NUMS_Y - 4);
+          ctx.quadraticCurveTo(cx, 312, targetX, targetY);
+          ctx.stroke();
+          ctx.restore();
+          const dotX = K.lerp(cx, targetX, s.subP);
+          const dotY = K.lerp(NUMS_Y - 6, targetY, s.subP);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(dotX, dotY, 10, 0, Math.PI * 2);
+          ctx.fillStyle = col;
+          ctx.fill();
+          ctx.restore();
+
+          const midX = Math.max(140, Math.min(850, (cx + targetX) / 2));
+          K.drawPill(ctx, midX, 518, Math.max(150, pillW(`acc ${s.absorbVal}`)), 40, `acc ${s.absorbVal}`, col);
+        }
+      }
+
+      function drawOutputRow(s) {
+        ctx.fillStyle = PAL.slate;
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('out[]', 78, OUT_Y + OUT_H / 2);
+
+        for (let i = 0; i < N; i++) {
+          const x = slotX(i);
+          const cx = slotCX(i);
+          const isActive = i === s.activeIdx && s.sub === 'mulOut';
+          const isComplete = s.rFactor[i] !== null;
+
+          K.roundRect(ctx, x, OUT_Y, SLOT_W, OUT_H, 16);
+          if (isComplete && s.allDone) {
+            ctx.fillStyle = 'rgba(52,211,153,0.18)';
+            ctx.strokeStyle = PAL.emerald;
+            ctx.lineWidth = 3;
+          } else if (isActive) {
+            ctx.fillStyle = K.hexAlpha(s.activeAccent, 0.22);
+            ctx.strokeStyle = s.activeAccent;
+            ctx.lineWidth = 3.5;
+          } else if (isComplete) {
+            ctx.fillStyle = 'rgba(52,211,153,0.10)';
+            ctx.strokeStyle = 'rgba(52,211,153,0.68)';
+            ctx.lineWidth = 2.5;
+          } else if (s.lFactor[i] !== null) {
+            ctx.fillStyle = 'rgba(34,211,238,0.08)';
+            ctx.strokeStyle = 'rgba(34,211,238,0.52)';
+            ctx.lineWidth = 2;
+          } else {
+            ctx.fillStyle = PAL.card;
+            ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+            ctx.lineWidth = 2;
+          }
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isComplete ? '#ecfdf5' : '#f8fafc';
+          ctx.font = '700 48px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(s.out[i]), cx, OUT_Y + OUT_H / 2 - 4);
+
+          // Decomposition tag below box: L × R
+          const lTxt = s.lFactor[i] !== null ? `L=${s.lFactor[i]}` : 'L=?';
+          const rTxt = s.rFactor[i] !== null ? `R=${s.rFactor[i]}` : 'R=?';
+          ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.fillStyle = s.lFactor[i] !== null ? PAL.cyan : 'rgba(148,163,184,0.45)';
+          ctx.fillText(lTxt, cx - 34, OUT_Y + OUT_H + 26);
+          ctx.fillStyle = 'rgba(148,163,184,0.48)';
+          ctx.fillText('×', cx, OUT_Y + OUT_H + 26);
+          ctx.fillStyle = s.rFactor[i] !== null ? PAL.amber : 'rgba(148,163,184,0.45)';
+          ctx.fillText(rTxt, cx + 34, OUT_Y + OUT_H + 26);
+        }
+      }
+
+      function drawRegisters(s) {
+        // Left register card (x: 105..475, y: 780..898)
+        const drawReg = (x, label, val, trail, col, active) => {
+          K.roundRect(ctx, x, 780, 370, 114, 18);
+          ctx.fillStyle = active ? K.hexAlpha(col, 0.14) : 'rgba(9,18,32,0.88)';
+          ctx.fill();
+          ctx.strokeStyle = active ? col : 'rgba(148,163,184,0.24)';
+          ctx.lineWidth = active ? 2.5 : 1.5;
+          ctx.stroke();
+
+          ctx.fillStyle = col;
+          ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, x + 22, 812);
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 40px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'right';
+          ctx.fillText(String(val), x + 346, 822);
+
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '600 17px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText(`product: ${trail}`, x + 22, 864);
+        };
+
+        drawReg(105, 'LEFT REGISTER (L→R)', s.left, s.leftTrail, PAL.cyan, s.pass === 'left' || s.pass === 'left-init');
+        drawReg(518, 'RIGHT REGISTER (R→L)', s.right, s.rightTrail, PAL.amber, s.pass === 'right' || s.pass === 'right-init');
+      }
+
+      function drawFormulaCard(s) {
+        const x = 960;
+        const y = 768;
+        const w = 896;
+        const h = 126;
+        K.roundRect(ctx, x, y, w, h, 18);
+        ctx.fillStyle = 'rgba(9,18,32,0.92)';
+        ctx.fill();
+        ctx.strokeStyle = K.hexAlpha(s.activeAccent, 0.55);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = s.activeAccent;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('LIVE INVARIANT  •  NO DIVISION', x + 24, y + 28);
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 25px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(s.formulaTop, x + 24, y + 66);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '500 19px "Adwaita Sans", "Inter", sans-serif';
+        ctx.fillText(s.formulaBot, x + 24, y + 100);
+      }
+
+      window.renderFrame = function (t) {
+        t = K.clamp(t, 0, DURATION);
+        const s = computeState(t);
+
+        K.drawBg(ctx, PAL);
+        K.drawHeader(ctx, {
+          lc: '238',
+          title: 'Product of Array Except Self',
+          tag: 'Prefix / Suffix',
+          lang: 'C++',
+          accent: PAL.cyan,
+        });
+        K.drawCaption(ctx, s.caption, s.activeAccent, 1);
+
+        drawSweepRibbon(s, t);
+        drawNumsRow(s);
+        drawConduits(s);
+        drawOutputRow(s);
+        drawRegisters(s);
+
+        K.drawCodePanel(
+          ctx, 960, 250, 896, 492, CODE_LINES, s.activeLine, s.activeAccent,
+          'SOLUTION.CPP — TWO-PASS PREFIX / SUFFIX'
+        );
+        drawFormulaCard(s);
+
+        K.drawProgress(ctx, t, DURATION, s.activeAccent);
+
+        const outroAlpha = K.easeOut(K.seg(t, DURATION - 3.6, DURATION - 2.9));
+        K.drawOutroBadge(ctx, outroAlpha, {
+          title: 'output = [60, 40, 30, 24]',
+          subtitle: 'Prefix sweep × Suffix sweep avoids division completely',
+          time: 'O(n)',
+          space: 'O(1) extra',
+          accent: PAL.emerald,
+        });
+      };
+
+      window.__SCENE_READY = true;
+      window.renderFrame(window.PREVIEW_TIME);
+    })();
+  </script>
+</body>
+</html>

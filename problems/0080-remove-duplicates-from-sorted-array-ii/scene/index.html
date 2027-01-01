@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 80 — Remove Duplicates from Sorted Array II</title>
+<style>html,body{margin:0;background:#071412;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Deep forest-slate studio-tape palette
+const PAL = {
+  bg0: '#071412',
+  bg1: '#0d221d',
+  glow: 'rgba(45,212,191,0.09)',
+  grid: 'rgba(204,251,241,0.03)',
+};
+const TEAL = '#2dd4bf';     // slow / kept zone / accent
+const AMBER = '#fbbf24';    // slow - 2 guard
+const CYAN = '#38bdf8';     // fast reader
+const ROSE = '#fb7185';     // skipped duplicate
+const EMERALD = '#34d399';  // write success
+
+window.SCENE_DURATION = 30;
+window.PREVIEW_TIME = 17.2; // fast=5 (val 2) == slow-2=2 (written 2!) -> crucial insight!
+
+const CODE = [
+  'int removeDuplicates(vector<int>& nums) {',
+  '  if (nums.size() <= 2) return nums.size();',
+  '  int slow = 2;',
+  '  int fast = 2;',
+  '  for (fast; fast < nums.size(); fast++) {',
+  '    if (nums[fast] != nums[slow - 2]) {',
+  '      nums[slow] = nums[fast];',
+  '      slow++;',
+  '    }',
+  '  }',
+  '  return slow;',
+  '}',
+];
+
+const INIT = [1, 1, 1, 2, 2, 2, 3];
+// Exact trace verified against user's C++ slow/fast solution
+const STEPS = [
+  {
+    before: [1, 1, 1, 2, 2, 2, 3],
+    after:  [1, 1, 1, 2, 2, 2, 3],
+    fast: 2, slow0: 2, slow1: 2, guard: 0,
+    fastVal: 1, guardVal: 1, keep: false,
+    caption: 'fast=2: nums[2]=1 equals nums[slow-2]=1 → skip 3rd 1',
+    note: 'Already have two 1s in kept prefix [0..1] — do NOT write',
+  },
+  {
+    before: [1, 1, 1, 2, 2, 2, 3],
+    after:  [1, 1, 2, 2, 2, 2, 3],
+    fast: 3, slow0: 2, slow1: 3, guard: 0,
+    fastVal: 2, guardVal: 1, keep: true,
+    caption: 'fast=3: 2 != nums[0](1) → write nums[2]=2, slow++',
+    note: 'First 2 overwrites the skipped 1 at index slow=2!',
+  },
+  {
+    before: [1, 1, 2, 2, 2, 2, 3],
+    after:  [1, 1, 2, 2, 2, 2, 3],
+    fast: 4, slow0: 3, slow1: 4, guard: 1,
+    fastVal: 2, guardVal: 1, keep: true,
+    caption: 'fast=4: 2 != nums[1](1) → write nums[3]=2, slow++',
+    note: 'Second 2 allowed — only two slots behind slow is still 1',
+  },
+  {
+    before: [1, 1, 2, 2, 2, 2, 3],
+    after:  [1, 1, 2, 2, 2, 2, 3],
+    fast: 5, slow0: 4, slow1: 4, guard: 2,
+    fastVal: 2, guardVal: 2, keep: false,
+    caption: 'fast=5: 2 == nums[slow-2](2) → skip 3rd 2!',
+    note: 'Guard reads written nums[2]=2 (NOT old fast-2=1)!',
+  },
+  {
+    before: [1, 1, 2, 2, 2, 2, 3],
+    after:  [1, 1, 2, 2, 3, 2, 3],
+    fast: 6, slow0: 4, slow1: 5, guard: 2,
+    fastVal: 3, guardVal: 2, keep: true,
+    caption: 'fast=6: 3 != nums[2](2) → write nums[4]=3, slow++',
+    note: 'Compacted prefix ready: return slow = 5',
+  },
+];
+
+const T_INTRO_END = 3.0;
+const STEP_DUR = 4.0; // 5 * 4.0 = 20.0s -> ends at 23.0s
+const T_SEAL_END = 26.4;
+const T_OUTRO_START = 26.4;
+
+window.SCENE_BEATS = [
+  { t: 0.3, label: 'Keep first 2 items', sfx: 'step' },
+  { t: 3.4, label: 'fast=2: skip 1', sfx: 'error' },
+  { t: 7.4, label: 'fast=3: write 2', sfx: 'chime' },
+  { t: 11.4, label: 'fast=4: write 2', sfx: 'chime' },
+  { t: 15.4, label: 'fast=5: skip 2', sfx: 'error' },
+  { t: 19.4, label: 'fast=6: write 3', sfx: 'chime' },
+  { t: 23.3, label: 'Seal k = 5', sfx: 'solved' },
+];
+
+// Array geometry inside x:[70..925] (width 855)
+const N = 7;
+const CW = 92;
+const CH = 104;
+const GAP = 16;
+const ROW_W = N * CW + (N - 1) * GAP; // 644 + 96 = 740
+const X0 = Math.round(70 + (855 - ROW_W) / 2); // 127 (spans 127..867)
+const CELL_Y = 442;
+const slotX = (i) => X0 + i * (CW + GAP);
+const slotCX = (i) => slotX(i) + CW / 2;
+
+function drawRuleBanner() {
+  const x = 108, y = 232, w = 780, h = 52;
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 26);
+  ctx.fillStyle = 'rgba(13,34,29,0.9)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(TEAL, 0.45);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = '#ccfbf1';
+  ctx.fillText('KEEP  IF  ', x + 150, y + h / 2 + 1);
+  ctx.fillStyle = CYAN;
+  ctx.fillText('nums[fast]', x + 286, y + h / 2 + 1);
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText(' != ', x + 382, y + h / 2 + 1);
+  ctx.fillStyle = AMBER;
+  ctx.fillText('nums[slow - 2]', x + 506, y + h / 2 + 1);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('(at most 2x)', x + 680, y + h / 2 + 1);
+  ctx.restore();
+}
+
+function drawCaliperArc(guardIdx, fastIdx, guardVal, fastVal, keep, alpha) {
+  if (alpha <= 0.01) return;
+  const x1 = slotCX(guardIdx);
+  const x2 = slotCX(fastIdx);
+  const peakY = 328;
+  const baseY = CELL_Y - 8;
+  const col = keep ? EMERALD : ROSE;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  // Bracket caliper path
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(x1, baseY);
+  ctx.lineTo(x1, peakY + 26);
+  ctx.quadraticCurveTo(x1, peakY, x1 + 26, peakY);
+  ctx.lineTo(x2 - 26, peakY);
+  ctx.quadraticCurveTo(x2, peakY, x2, peakY + 26);
+  ctx.lineTo(x2, baseY);
+  ctx.stroke();
+
+  // Anchor dot on guard (left) & fast (right)
+  ctx.fillStyle = AMBER;
+  ctx.beginPath();
+  ctx.arc(x1, baseY, 7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = CYAN;
+  ctx.beginPath();
+  ctx.arc(x2, baseY, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Comparison pill centered on top rail
+  const label = keep ? `${fastVal} != ${guardVal}  KEEP` : `${fastVal} == ${guardVal}  SKIP`;
+  const w = Math.max(210, label.length * 11.5 + 38);
+  const mx = (x1 + x2) / 2;
+  K.roundRect(ctx, mx - w / 2, peakY - 21, w, 42, 21);
+  ctx.fillStyle = '#091815';
+  ctx.fill();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  ctx.fillStyle = col;
+  ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, mx, peakY + 1);
+  ctx.restore();
+}
+
+function drawBottomPointer(idxPos, label, color, row = 0) {
+  const cx = slotCX(idxPos);
+  const tipY = CELL_Y + CH + 34;
+  const badgeY = tipY + 34 + row * 40;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(cx, badgeY - 15);
+  ctx.lineTo(cx, tipY + 6);
+  ctx.stroke();
+
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(cx, tipY);
+  ctx.lineTo(cx - 7, tipY + 10);
+  ctx.lineTo(cx + 7, tipY + 10);
+  ctx.closePath();
+  ctx.fill();
+
+  const w = Math.max(76, label.length * 10.5 + 22);
+  K.roundRect(ctx, cx - w / 2, badgeY - 16, w, 32, 16);
+  ctx.fillStyle = '#081513';
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, cx, badgeY + 1);
+  ctx.restore();
+}
+
+function drawCopyToken(fromIdx, toIdx, val, p) {
+  const x1 = slotCX(fromIdx);
+  const x2 = slotCX(toIdx);
+  const cx = K.lerp(x1, x2, p);
+  const cy = CELL_Y + CH / 2 - Math.sin(p * Math.PI) * 58;
+  ctx.save();
+  ctx.shadowColor = EMERALD;
+  ctx.shadowBlur = 22;
+  K.roundRect(ctx, cx - 34, cy - 34, 68, 68, 16);
+  ctx.fillStyle = EMERALD;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = '#042f2e';
+  ctx.font = '700 36px "Adwaita Sans", "Inter", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(val), cx, cy + 2);
+  ctx.restore();
+}
+
+function drawConsoleCard(statusText, exprText, badgeLabel, badgeCol, note, keptCount) {
+  const x = 104, y = 730, w = 788, h = 160;
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 20);
+  ctx.fillStyle = 'rgba(7,19,17,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(statusText, x + 26, y + 32);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = TEAL;
+  ctx.fillText(`KEPT PREFIX: [0..${Math.max(0, keptCount - 1)}]  (len=${keptCount})`, x + w - 26, y + 32);
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(exprText, x + 26, y + 82);
+
+  // Right decision pill inside card (size >= len*14.5 + 48)
+  const pw = Math.max(200, badgeLabel.length * 14.5 + 48);
+  K.drawPill(ctx, x + w - 26 - pw / 2, y + 82, pw, 48, badgeLabel, badgeCol);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#99f6e4';
+  ctx.font = '600 18px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(note, x + w / 2, y + 132);
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  ctx.clearRect(0, 0, K.W, K.H);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 80,
+    title: 'Remove Duplicates from Sorted Array II',
+    tag: 'TWO POINTERS',
+    lang: 'C++',
+    accent: TEAL,
+    muted: '#cbd5e1',
+  });
+
+  let arr = INIT.slice();
+  let slow = 2, fast = 2, guard = 0;
+  let activeLine = 2;
+  let caption = 'First 2 elements are always valid — start slow = fast = 2';
+  let captionCol = TEAL;
+  let caliper = null;
+  let copyAnim = null;
+  let skipStampIdx = -1;
+  let statusText = 'INIT';
+  let exprText = 'slow = 2, fast = 2';
+  let badgeLabel = 'START';
+  let badgeCol = TEAL;
+  let note = 'Prefix [0..1] = [1, 1] kept automatically';
+  let sealed = false;
+  let writeFlashIdx = -1;
+
+  if (t < T_INTRO_END) {
+    activeLine = t < 1.5 ? 2 : 3;
+  } else if (t < T_INTRO_END + STEPS.length * STEP_DUR) {
+    const rel = t - T_INTRO_END;
+    const idx = Math.min(STEPS.length - 1, Math.floor(rel / STEP_DUR));
+    const lt = rel - idx * STEP_DUR; // 0..4.0
+    const st = STEPS[idx];
+
+    caption = st.caption;
+    captionCol = st.keep ? EMERALD : ROSE;
+    statusText = `ITERATION ${idx + 1} / ${STEPS.length}  •  fast = ${st.fast}`;
+    exprText = `nums[${st.fast}](${st.fastVal}) ${st.keep ? '!=' : '=='} nums[${st.guard}](${st.guardVal})`;
+    note = st.note;
+    fast = st.fast;
+    guard = st.guard;
+
+    if (lt < 1.35) {
+      arr = st.before.slice();
+      slow = st.slow0;
+      activeLine = 5;
+      caliper = { g: st.guard, f: st.fast, gv: st.guardVal, fv: st.fastVal, keep: st.keep, a: K.easeOut(K.seg(lt, 0, 0.45)) };
+      badgeLabel = st.keep ? 'KEEP' : 'SKIP';
+      badgeCol = st.keep ? EMERALD : ROSE;
+    } else if (lt < 2.9) {
+      arr = st.before.slice();
+      slow = st.slow0;
+      caliper = { g: st.guard, f: st.fast, gv: st.guardVal, fv: st.fastVal, keep: st.keep, a: 1 };
+      if (st.keep) {
+        activeLine = 6;
+        const p = K.easeInOut(K.seg(lt, 1.35, 2.55));
+        copyAnim = { from: st.fast, to: st.slow0, val: st.fastVal, p };
+        if (p > 0.92) {
+          arr = st.after.slice();
+          writeFlashIdx = st.slow0;
+        }
+        badgeLabel = `WRITE [${st.slow0}]`;
+        badgeCol = EMERALD;
+      } else {
+        activeLine = 5;
+        skipStampIdx = st.fast;
+        badgeLabel = 'SKIP';
+        badgeCol = ROSE;
+      }
+    } else {
+      arr = st.after.slice();
+      const p = K.easeOut(K.seg(lt, 2.9, 3.55));
+      slow = st.keep ? K.lerp(st.slow0, st.slow1, p) : st.slow0;
+      activeLine = st.keep ? 7 : 4;
+      if (st.keep) writeFlashIdx = st.slow0;
+      else skipStampIdx = st.fast;
+      badgeLabel = st.keep ? `slow = ${st.slow1}` : 'NEXT';
+      badgeCol = st.keep ? TEAL : ROSE;
+      caliper = { g: st.guard, f: st.fast, gv: st.guardVal, fv: st.fastVal, keep: st.keep, a: 1 - K.seg(lt, 3.4, 4.0) };
+    }
+  } else {
+    arr = [1, 1, 2, 2, 3, 2, 3];
+    slow = 5; fast = 7; guard = 3;
+    sealed = true;
+    activeLine = 10;
+    caption = 'Loop complete — return slow = 5, valid prefix [1, 1, 2, 2, 3]';
+    captionCol = TEAL;
+    statusText = 'RETURN VALUE';
+    exprText = 'nums[0..4] = [1, 1, 2, 2, 3]';
+    badgeLabel = 'k = 5';
+    badgeCol = TEAL;
+    note = 'Tail indices [5..6] are ignored by LeetCode caller';
+  }
+
+  K.drawCaption(ctx, caption, captionCol, 1);
+  drawRuleBanner();
+
+  // Kept zone backdrop behind [0 .. Math.floor(slow)-1]
+  const keptCount = Math.round(slow);
+  if (keptCount > 0) {
+    const kw = keptCount * CW + (keptCount - 1) * GAP + 16;
+    K.roundRect(ctx, X0 - 8, CELL_Y - 12, kw, CH + 24, 22);
+    ctx.fillStyle = K.hexAlpha(TEAL, sealed ? 0.14 : 0.08);
+    ctx.fill();
+    ctx.strokeStyle = K.hexAlpha(TEAL, sealed ? 0.7 : 0.35);
+    ctx.lineWidth = sealed ? 3 : 2;
+    ctx.stroke();
+  }
+
+  // Caliper arc above array
+  if (caliper) {
+    drawCaliperArc(caliper.g, caliper.f, caliper.gv, caliper.fv, caliper.keep, caliper.a);
+  }
+
+  // Array slots
+  for (let i = 0; i < N; i++) {
+    const x = slotX(i);
+    const isKept = i < Math.round(slow);
+    const isGuard = !sealed && i === guard && caliper && caliper.a > 0.1;
+    const isFast = !sealed && i === fast;
+    const isWriteTarget = !sealed && i === Math.round(slow);
+    const isTail = sealed && i >= 5;
+
+    ctx.save();
+    K.roundRect(ctx, x, CELL_Y, CW, CH, 18);
+    if (isTail) {
+      ctx.fillStyle = 'rgba(15,23,42,0.45)';
+    } else if (i === writeFlashIdx) {
+      ctx.fillStyle = K.hexAlpha(EMERALD, 0.28);
+    } else if (isKept) {
+      ctx.fillStyle = 'rgba(19,78,74,0.68)';
+    } else {
+      ctx.fillStyle = 'rgba(15,32,29,0.72)';
+    }
+    ctx.fill();
+
+    // Highlight border
+    ctx.strokeStyle = isGuard ? AMBER
+      : isFast ? CYAN
+      : isWriteTarget ? TEAL
+      : i === writeFlashIdx ? EMERALD
+      : isKept ? K.hexAlpha(TEAL, 0.65)
+      : 'rgba(148,163,184,0.22)';
+    ctx.lineWidth = (isGuard || isFast || isWriteTarget || i === writeFlashIdx) ? 3.5 : 1.8;
+    if (isWriteTarget && !isFast) ctx.setLineDash([7, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Value text
+    ctx.globalAlpha = isTail ? 0.28 : 1;
+    ctx.fillStyle = i === writeFlashIdx ? '#ecfdf5' : isKept ? '#f0fdfa' : '#cbd5e1';
+    ctx.font = '700 42px "Adwaita Sans", "Inter", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(arr[i]), slotCX(i), CELL_Y + CH / 2 + 2);
+
+    // Subtle overwritten indicator when index 2 or 4 changed
+    if (arr[i] !== INIT[i]) {
+      ctx.fillStyle = EMERALD;
+      ctx.beginPath();
+      ctx.arc(x + CW - 16, CELL_Y + 16, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Skip red X stamp
+    if (i === skipStampIdx) {
+      ctx.strokeStyle = ROSE;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x + 20, CELL_Y + 20);
+      ctx.lineTo(x + CW - 20, CELL_Y + CH - 20);
+      ctx.moveTo(x + CW - 20, CELL_Y + 20);
+      ctx.lineTo(x + 20, CELL_Y + CH - 20);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Index below
+    ctx.fillStyle = isTail ? 'rgba(148,163,184,0.35)' : 'rgba(204,251,241,0.6)';
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(i), slotCX(i), CELL_Y + CH + 22);
+  }
+
+  // Animated flying token copy from fast -> slow
+  if (copyAnim) {
+    drawCopyToken(copyAnim.from, copyAnim.to, copyAnim.val, copyAnim.p);
+  }
+
+  // Cutoff gate line when sealed
+  if (sealed) {
+    const gx = slotX(5) - GAP / 2;
+    ctx.save();
+    ctx.strokeStyle = TEAL;
+    ctx.lineWidth = 4;
+    ctx.setLineDash([10, 6]);
+    ctx.beginPath();
+    ctx.moveTo(gx, CELL_Y - 38);
+    ctx.lineTo(gx, CELL_Y + CH + 44);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = TEAL;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('CUTOFF (k=5)', gx, CELL_Y - 52);
+
+    ctx.fillStyle = ROSE;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('ignored tail', (slotX(5) + slotX(6) + CW) / 2, CELL_Y + CH + 58);
+    ctx.restore();
+  }
+
+  // Pointer badges below array with collision-free row staggering
+  if (!sealed) {
+    const rSlow = 0;
+    const rGuard = (Math.abs(guard - Math.round(slow)) <= 1) ? 1 : 0;
+    const rFast = (Math.abs(fast - Math.round(slow)) === 0) ? 1 : (Math.abs(fast - Math.round(slow)) === 1 ? 1 : 0);
+    // Guarantee non-overlap: if fast and guard close, push fast down
+    const fastRow = (Math.abs(fast - guard) <= 1 && rFast === rGuard) ? 2 : rFast;
+    drawBottomPointer(guard, 'slow-2', AMBER, rGuard);
+    drawBottomPointer(slow, 'slow', TEAL, rSlow);
+    drawBottomPointer(fast, 'fast', CYAN, fastRow);
+  }
+
+  // Console card (x:104..892, y:730..890)
+  drawConsoleCard(statusText, exprText, badgeLabel, badgeCol, note, keptCount);
+
+  // Right code panel (x:960, y:250, w:896, h:500)
+  K.drawCodePanel(ctx, 960, 250, 896, 500, CODE, activeLine, TEAL, 'YOUR SOLUTION  •  C++');
+
+  // Insight footer strip under code panel
+  K.roundRect(ctx, 960, 778, 896, 112, 18);
+  ctx.fillStyle = 'rgba(10,27,24,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(AMBER, 0.35);
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = AMBER;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('WHY nums[slow - 2] AND NOT nums[fast - 2]?', 992, 814);
+  ctx.fillStyle = '#d1fae5';
+  ctx.font = '600 18px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText('Because slow marks the written output prefix — nums[slow - 2]', 992, 846);
+  ctx.fillText('checks the latest kept elements, even after in-place overwrites.', 992, 872);
+
+  // Outro overlay (last 3.6s)
+  const outroA = K.easeOut(K.seg(t, T_OUTRO_START, T_OUTRO_START + 0.55));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'return 5  →  [1, 1, 2, 2, 3]',
+    subtitle: 'In-place compaction keeping at most two copies per value',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: TEAL,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, TEAL);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

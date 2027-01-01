@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3561 — Resulting String After Adjacent Removals</title>
+<style>html,body{margin:0;background:#0a1016;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const TEAL = '#2dd4bf';     // surviving stack chars
+const AMBER = '#fb923c';    // incoming char c
+const ROSE = '#f43f5e';     // cancel (|Δ|=1 or 25)
+const SKY = '#38bdf8';      // wrap seam highlight
+const SLATE = '#64748b';
+
+window.SCENE_DURATION = 28;
+window.PREVIEW_TIME = 18.8;
+
+const CODE = [
+  'static string resultingString(string& s) {',
+  '  string t;',
+  '  for (char c : s) {',
+  '    if (!t.empty() &&',
+  '        (abs(t.back() - c) == 1 ||',
+  '         abs(t.back() - c) == 25))',
+  '      t.pop_back();',
+  '    else',
+  '      t.push_back(c);',
+  '  }',
+  '  return t;',
+  '}',
+];
+
+const S = 'xzcbad';
+// Exact Python-verified trace for s = "xzcbad" -> "xd"
+const STEPS = [
+  { idx: 0, c: 'x', top: null, diff: null, op: 'push', wrap: false, before: '',    after: 'x',   line: 8, cap: "c='x': stack empty → push 'x'  (t = \"x\")" },
+  { idx: 1, c: 'z', top: 'x',  diff: 2,    op: 'push', wrap: false, before: 'x',   after: 'xz',  line: 8, cap: "c='z': |'x'−'z'| = 2 (not 1 or 25) → push 'z'" },
+  { idx: 2, c: 'c', top: 'z',  diff: 23,   op: 'push', wrap: false, before: 'xz',  after: 'xzc', line: 8, cap: "c='c': |'z'−'c'| = 23 → push 'c'  (t = \"xzc\")" },
+  { idx: 3, c: 'b', top: 'c',  diff: 1,    op: 'pop',  wrap: false, before: 'xzc', after: 'xz',  line: 6, cap: "c='b': |'c'−'b'| = 1 → pop 'c'!  (t = \"xz\")" },
+  { idx: 4, c: 'a', top: 'z',  diff: 25,   op: 'pop',  wrap: true,  before: 'xz',  after: 'x',   line: 6, cap: "c='a': |'z'−'a'| = 25 (wrap!) → pop 'z'!" },
+  { idx: 5, c: 'd', top: 'x',  diff: 20,   op: 'push', wrap: false, before: 'x',   after: 'xd',  line: 8, cap: "c='d': |'x'−'d'| = 20 → push 'd'  (t = \"xd\")" },
+];
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Input s="xzcbad"',   sfx: 'tick' },
+  { t: 2.8,  label: "Push 'x'",           sfx: 'step' },
+  { t: 6.4,  label: "Push 'z' (diff=2)",  sfx: 'step' },
+  { t: 10.0, label: "Push 'c' (diff=23)", sfx: 'step' },
+  { t: 13.6, label: "Pop 'c'+'b' (d=1)",  sfx: 'chime' },
+  { t: 17.2, label: "Pop 'z'+'a' (d=25)", sfx: 'chime' },
+  { t: 20.8, label: "Push 'd' (diff=20)", sfx: 'step' },
+  { t: 24.4, label: 'Solved: "xd"',       sfx: 'solved' },
+];
+
+const TAPE_W = 84;
+const TAPE_H = 62;
+const TAPE_GAP = 14;
+const TAPE_X0 = 210;
+const TAPE_Y = 250;
+
+const DCX = 640;
+const DCY = 594;
+const DRAD = 166;
+function letterPos(ch, r = DRAD) {
+  const code = ch.charCodeAt(0) - 97; // 0='a'..25='z'
+  // Place 'a' just clockwise of 12 o'clock and 'z' just counter-clockwise so a-z seam is at TOP!
+  const ang = -Math.PI / 2 + ((code + 0.5) / 26) * Math.PI * 2;
+  return { x: DCX + r * Math.cos(ang), y: DCY + r * Math.sin(ang), ang };
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#0a1016', bg1: '#111d26', glow: 'rgba(45,212,191,0.10)' });
+  K.drawHeader(ctx, {
+    lc: 3561,
+    title: 'Adjacent Removals (Circular)',
+    tag: 'STRING STACK + WRAP',
+    lang: 'C++',
+    accent: TEAL,
+  });
+
+  const stepDur = 3.6;
+  const idx = t < 2.8 ? -1 : t < 24.4 ? Math.min(5, Math.floor((t - 2.8) / stepDur)) : 6;
+  const st = idx >= 0 && idx < 6 ? STEPS[idx] : null;
+  const localT = st ? t - (2.8 + idx * stepDur) : 0;
+  const actionP = st ? K.easeOut(K.seg(localT, 1.4, 2.3)) : 1;
+  const pOutro = K.easeInOut(K.seg(t, 24.4, 25.8));
+
+  const cap =
+    idx < 0 ? 'Remove consecutive letters (including a ↔ z wrap) using stack t' :
+    idx === 6 ? 'Finished scanning s = "xzcbad"  →  return t = "xd"' :
+    st.cap;
+  const capCol =
+    idx === 6 ? TEAL :
+    st && st.op === 'pop' ? ROSE :
+    st ? AMBER : TEAL;
+  K.drawCaption(ctx, cap, capCol);
+
+  // ===== TOP: Input Tape (y: 222..344) =====
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('INPUT STRING  s = "xzcbad"', 498, 232);
+
+  for (let i = 0; i < S.length; i++) {
+    const ch = S[i];
+    const tx = TAPE_X0 + i * (TAPE_W + TAPE_GAP);
+    const isCur = st && i === st.idx;
+    const isPast = idx === 6 || (st && i < st.idx);
+    const isCancelChar = isCur && st.op === 'pop';
+
+    K.roundRect(ctx, tx, TAPE_Y, TAPE_W, TAPE_H, 14);
+    ctx.fillStyle = isCancelChar ? 'rgba(244,63,94,0.22)' :
+      isCur ? 'rgba(251,146,60,0.22)' :
+      isPast ? 'rgba(15,23,42,0.55)' : 'rgba(17,29,38,0.92)';
+    ctx.fill();
+    ctx.strokeStyle = isCancelChar ? ROSE : isCur ? AMBER : isPast ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = isCur ? 3 : 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = isPast ? '#64748b' : isCancelChar ? '#fda4af' : isCur ? '#ffedd5' : '#f8fafc';
+    ctx.font = '800 30px "Adwaita Mono", monospace';
+    ctx.fillText(ch, tx + TAPE_W / 2, TAPE_Y + TAPE_H / 2 + 1);
+
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 15px "Adwaita Mono", monospace';
+    ctx.fillText(`[${i}]`, tx + TAPE_W / 2, TAPE_Y + TAPE_H + 16);
+
+    if (isCur) {
+      ctx.fillStyle = isCancelChar ? ROSE : AMBER;
+      ctx.font = '700 16px "Adwaita Mono", monospace';
+      ctx.fillText('▲ c', tx + TAPE_W / 2, TAPE_Y + TAPE_H + 34);
+    }
+  }
+
+  // ===== MIDDLE LEFT: Stack Tower t (x: 84..346, y: 374..822) =====
+  K.roundRect(ctx, 84, 374, 262, 448, 18);
+  ctx.fillStyle = 'rgba(14,22,30,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(45,212,191,0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = TEAL;
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('STACK  string t', 215, 404);
+
+  // Chamber U-shape
+  ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(132, 434);
+  ctx.lineTo(132, 760);
+  ctx.lineTo(298, 760);
+  ctx.lineTo(298, 434);
+  ctx.stroke();
+
+  // Compute displayed stack state
+  const stackStr =
+    idx < 0 ? '' :
+    idx === 6 ? 'xd' :
+    localT < 1.4 ? st.before : st.after;
+  const chars = stackStr.split('');
+
+  chars.forEach((ch, k) => {
+    const isTop = k === chars.length - 1;
+    const isNewPush = st && st.op === 'push' && localT >= 1.4 && isTop;
+    const yBase = 746 - k * 76 - 64;
+    const slideOffset = isNewPush ? -(1 - actionP) * 90 : 0;
+
+    K.roundRect(ctx, 146, yBase + slideOffset, 138, 64, 14);
+    ctx.fillStyle = isTop ? 'rgba(45,212,191,0.24)' : 'rgba(45,212,191,0.12)';
+    ctx.fill();
+    ctx.strokeStyle = isTop ? TEAL : 'rgba(45,212,191,0.48)';
+    ctx.lineWidth = isTop ? 3 : 1.6;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 32px "Adwaita Mono", monospace';
+    ctx.fillText(ch, 215, yBase + slideOffset + 33);
+
+    if (isTop) {
+      ctx.fillStyle = TEAL;
+      ctx.font = '700 15px "Adwaita Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('top', 306, yBase + slideOffset + 33);
+      ctx.textAlign = 'center';
+    }
+  });
+
+  // Popped flying ghost animation when op === 'pop'
+  if (st && st.op === 'pop' && localT >= 1.2 && localT < 2.6) {
+    const popP = K.easeOut(K.seg(localT, 1.2, 2.4));
+    const baseK = st.before.length - 1;
+    const yStart = 746 - baseK * 76 - 64;
+    ctx.save();
+    ctx.globalAlpha = 1 - popP;
+    K.roundRect(ctx, 146 + popP * 36, yStart - popP * 90, 138, 64, 14);
+    ctx.fillStyle = 'rgba(244,63,94,0.30)';
+    ctx.fill();
+    ctx.strokeStyle = ROSE;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = '#fecdd3';
+    ctx.font = '800 32px "Adwaita Mono", monospace';
+    ctx.fillText(st.top, 215 + popP * 36, yStart - popP * 90 + 33);
+    ctx.restore();
+  }
+
+  if (chars.length === 0 && !(st && st.op === 'pop' && localT >= 1.2)) {
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 16px "Adwaita Mono", monospace';
+    ctx.fillText('(empty)', 215, 710);
+  }
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 18px "Adwaita Mono", monospace';
+  ctx.fillText(`t = "${stackStr}"`, 215, 794);
+
+  // ===== MIDDLE RIGHT: 26-Letter Circular Alphabet Dial (x: 374..910, y: 374..822) =====
+  K.roundRect(ctx, 374, 374, 536, 448, 18);
+  ctx.fillStyle = 'rgba(14,22,30,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = st && st.wrap ? 'rgba(56,189,248,0.45)' : 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  ctx.fillStyle = SKY;
+  ctx.font = '700 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('CIRCULAR ALPHABET RING  (a ↔ z wrap seam at top)', 642, 400);
+
+  // Outer dial circle
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(DCX, DCY, DRAD, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Wrap-around seam highlight between 'z' and 'a' at 12 o'clock
+  ctx.save();
+  ctx.strokeStyle = st && st.wrap ? ROSE : SKY;
+  ctx.lineWidth = st && st.wrap ? 4 : 2;
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath();
+  ctx.moveTo(DCX, DCY - DRAD - 24);
+  ctx.lineTo(DCX, DCY - DRAD + 24);
+  ctx.stroke();
+  ctx.restore();
+
+  // Chord / Arc connecting t.back() and c
+  if (st && st.top) {
+    const pTop = letterPos(st.top);
+    const pC = letterPos(st.c);
+    const hit = st.op === 'pop';
+    const chordCol = hit ? ROSE : AMBER;
+    ctx.save();
+    ctx.strokeStyle = chordCol;
+    ctx.lineWidth = hit ? 4.5 : 3;
+    ctx.shadowColor = chordCol;
+    ctx.shadowBlur = hit ? 14 : 6;
+    ctx.beginPath();
+    if (st.wrap) {
+      // Highlight short wrap arc over the top between 'z' and 'a'
+      ctx.arc(DCX, DCY, DRAD, pTop.ang, pC.ang + Math.PI * 2, false);
+    } else if (st.diff === 1) {
+      // Highlight short arc directly along the ring
+      const minA = Math.min(pTop.ang, pC.ang);
+      const maxA = Math.max(pTop.ang, pC.ang);
+      ctx.arc(DCX, DCY, DRAD, minA, maxA, false);
+    } else {
+      // Direct comparison chord
+      ctx.setLineDash([8, 6]);
+      ctx.moveTo(pTop.x, pTop.y);
+      ctx.lineTo(pC.x, pC.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Draw all 26 letters around the ring
+  for (let i = 0; i < 26; i++) {
+    const ch = String.fromCharCode(97 + i);
+    const pos = letterPos(ch);
+    const isTop = st && st.top === ch;
+    const isC = st && st.c === ch;
+    const hit = st && st.op === 'pop' && (isTop || isC);
+
+    if (isTop || isC) {
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 19, 0, Math.PI * 2);
+      ctx.fillStyle = hit ? ROSE : isTop ? TEAL : AMBER;
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '800 18px "Adwaita Mono", monospace';
+      ctx.fillText(ch, pos.x, pos.y + 1);
+    } else {
+      const seamChar = ch === 'a' || ch === 'z';
+      ctx.fillStyle = seamChar ? SKY : 'rgba(203,213,225,0.68)';
+      ctx.font = seamChar ? '700 16px "Adwaita Mono", monospace' : '600 15px "Adwaita Mono", monospace';
+      ctx.fillText(ch, pos.x, pos.y + 1);
+    }
+  }
+
+  // Center readout inside ring
+  ctx.textAlign = 'center';
+  if (!st) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 17px "Adwaita Mono", monospace';
+    ctx.fillText(idx === 6 ? 'DONE!' : 'Check rule:', DCX, DCY - 16);
+    ctx.fillStyle = TEAL;
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    ctx.fillText(idx === 6 ? 't = "xd"' : '|Δ| == 1 or 25', DCX, DCY + 18);
+  } else if (!st.top) {
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 17px "Adwaita Mono", monospace';
+    ctx.fillText('t.empty()', DCX, DCY - 16);
+    ctx.fillStyle = TEAL;
+    ctx.font = '800 22px "Adwaita Mono", monospace';
+    ctx.fillText(`PUSH '${st.c}'`, DCX, DCY + 18);
+  } else {
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '700 18px "Adwaita Mono", monospace';
+    ctx.fillText(`|'${st.top}' − '${st.c}'| = ${st.diff}`, DCX, DCY - 22);
+    ctx.fillStyle = st.op === 'pop' ? ROSE : AMBER;
+    ctx.font = '800 22px "Adwaita Mono", monospace';
+    ctx.fillText(
+      st.op === 'pop' ? (st.wrap ? 'WRAP POP!' : 'ADJ POP!') : 'NO MATCH → PUSH',
+      DCX, DCY + 14
+    );
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 15px "Adwaita Mono", monospace';
+    ctx.fillText(
+      st.op === 'pop' ? `remove '${st.top}' & '${st.c}'` : `need 1 or 25`,
+      DCX, DCY + 44
+    );
+  }
+
+  // Bottom pills (y=882, h=52 -> bottom=908 <= 920)
+  const cLabel = st ? `c = '${st.c}'` : idx === 6 ? 'c = done' : 'c = —';
+  const dLabel = st && st.diff !== null
+    ? (st.wrap ? '|Δ| = 25 (wrap)' : `|Δ| = ${st.diff}`)
+    : '|Δ| = —';
+  K.drawPill(ctx, 198, 882, 200, 52, cLabel, st ? (st.op === 'pop' ? ROSE : AMBER) : SLATE);
+  K.drawPill(ctx, 496, 882, 280, 52, dLabel, st && st.op === 'pop' ? ROSE : st && st.diff !== null ? AMBER : SLATE);
+  K.drawPill(ctx, 796, 882, 224, 52, `t = "${stackStr}"`, TEAL);
+
+  // Code panel (x=960, y=250, w=896, h=520)
+  K.drawCodePanel(ctx, 960, 250, 896, 520, CODE, st ? st.line : idx === 6 ? 10 : 1, TEAL, 'SOLUTION.CPP  •  CHARACTER STACK');
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, TEAL);
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Answer: "xd"',
+    subtitle: "Stack collapses 'c'+'b' (|Δ|=1), cascading into 'z'+'a' (|Δ|=25)!",
+    time: 'O(n)',
+    space: 'O(n)',
+    accent: TEAL,
+  });
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

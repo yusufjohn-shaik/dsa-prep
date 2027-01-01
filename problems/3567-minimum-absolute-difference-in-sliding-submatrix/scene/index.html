@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3567 — Min Abs Diff in Sliding Submatrix</title>
+<style>html,body{margin:0;background:#060b14;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#060b14',
+  bg1: '#0d1828',
+  glow: 'rgba(34,211,238,0.09)',
+  grid: 'rgba(148,163,184,0.045)',
+};
+const CYAN = '#22d3ee';
+const AMBER = '#f59e0b';
+const EMERALD = '#34d399';
+const ROSE = '#fb7185';
+const MUTED = '#94a3b8';
+
+window.SCENE_DURATION = 34;
+window.PREVIEW_TIME = 26.8;
+
+const CODE = [
+  'm, n = len(grid), len(grid[0])',
+  'ans = [[0]*(n-k+1) for _ in range(m-k+1)]',
+  'for i in range(m - k + 1):',
+  '  for j in range(n - k + 1):',
+  '    vals = set()',
+  '    for x in range(i, i + k):',
+  '      for y in range(j, j + k):',
+  '        vals.add(grid[x][y])',
+  '    arr = sorted(vals)',
+  '    if len(arr) <= 1:',
+  '      ans[i][j] = 0; continue',
+  '    min_diff = float("inf")',
+  '    for t in range(len(arr) - 1):',
+  '      d = arr[t+1] - arr[t]',
+  '      min_diff = min(min_diff, d)',
+  '    ans[i][j] = min_diff',
+];
+
+const GRID = [
+  [1, 8, 8],
+  [3, 8, 8],
+  [3, -1, 5],
+];
+
+// Exact trace matching user's solution.py
+const WINDOWS = [
+  { i: 0, j: 0, raw: [1, 8, 3, 8], dupIdx: [3], arr: [1, 3, 8], pairs: [{ a: 1, b: 3, d: 2, best: 2 }, { a: 3, b: 8, d: 5, best: 2 }], ans: 2, single: false },
+  { i: 0, j: 1, raw: [8, 8, 8, 8], dupIdx: [1, 2, 3], arr: [8], pairs: [], ans: 0, single: true },
+  { i: 1, j: 0, raw: [3, 8, 3, -1], dupIdx: [2], arr: [-1, 3, 8], pairs: [{ a: -1, b: 3, d: 4, best: 4 }, { a: 3, b: 8, d: 5, best: 4 }], ans: 4, single: false },
+  { i: 1, j: 1, raw: [8, 8, -1, 5], dupIdx: [1], arr: [-1, 5, 8], pairs: [{ a: -1, b: 5, d: 6, best: 6 }, { a: 5, b: 8, d: 3, best: 3 }], ans: 3, single: false },
+];
+
+// Window time slots
+const SLOTS = [
+  { start: 2.4, end: 8.6 },
+  { start: 8.6, end: 14.0 },
+  { start: 14.0, end: 20.6 },
+  { start: 20.6, end: 28.0 },
+];
+
+window.SCENE_BEATS = [
+  { t: 2.8, label: 'Window (0,0) lens', sfx: 'step' },
+  { t: 6.4, label: 'Min diff = 2', sfx: 'chime' },
+  { t: 9.0, label: 'Window (0,1) all 8', sfx: 'step' },
+  { t: 12.2, label: 'Unique ≤ 1 → 0', sfx: 'chime' },
+  { t: 14.4, label: 'Window (1,0) lens', sfx: 'step' },
+  { t: 18.6, label: 'Min diff = 4', sfx: 'chime' },
+  { t: 21.0, label: 'Window (1,1) lens', sfx: 'step' },
+  { t: 25.8, label: '8-5=3 beats 5-(-1)', sfx: 'chime' },
+  { t: 30.6, label: 'All windows solved', sfx: 'solved' },
+];
+
+function drawPanelBox(x, y, w, h, title, color) {
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 16);
+  ctx.fillStyle = 'rgba(11,19,35,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  if (title) {
+    ctx.fillStyle = color;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, x + 18, y + 22);
+  }
+  ctx.restore();
+}
+
+function getState(t) {
+  if (t < SLOTS[0].start) {
+    return { phase: 'intro', winIdx: -1, lensI: 0, lensJ: 0, local: 0, line: t < 1.2 ? 0 : 1, caption: 'Slide 2×2 lens over grid, deduplicate & find min gap', filledCount: 0 };
+  }
+  for (let w = 0; w < 4; w++) {
+    const sl = SLOTS[w];
+    if (t < sl.end) {
+      const local = (t - sl.start) / (sl.end - sl.start);
+      const prev = w === 0 ? WINDOWS[0] : WINDOWS[w - 1];
+      const cur = WINDOWS[w];
+      const moveP = w === 0 ? 1 : K.easeInOut(K.clamp(local / 0.14));
+      const lensI = K.lerp(prev.i, cur.i, moveP);
+      const lensJ = K.lerp(prev.j, cur.j, moveP);
+
+      let line = 3;
+      let caption = `Window (${cur.i},${cur.j}): collect k×k cells into set()`;
+      let filledCount = w;
+      if (cur.single) {
+        if (local < 0.34) { line = 7; caption = `(${cur.i},${cur.j}) collects {8, 8, 8, 8} into vals = {8}`; }
+        else if (local < 0.56) { line = 8; caption = `arr = sorted(vals) → [8] (only 1 distinct value)`; }
+        else if (local < 0.80) { line = 10; caption = `len(arr) <= 1 → ans[${cur.i}][${cur.j}] = 0, continue`; filledCount = w + 1; }
+        else { line = 10; caption = `Stored ans[${cur.i}][${cur.j}] = 0`; filledCount = w + 1; }
+      } else {
+        if (local < 0.28) { line = 7; caption = `(${cur.i},${cur.j}) raw [${cur.raw.join(', ')}] → add to set()`; }
+        else if (local < 0.46) { line = 8; caption = `arr = sorted(vals) → [${cur.arr.join(', ')}]`; }
+        else if (local < 0.66) { line = 13; const p = cur.pairs[0]; caption = `t=0: ${p.b} - (${p.a}) = ${p.d}  →  min_diff = ${p.best}`; }
+        else if (local < 0.86) { line = 14; const p = cur.pairs[1]; const msg = p.d < cur.pairs[0].d ? 'NEW MIN!' : 'keep ' + p.best; caption = `t=1: ${p.b} - (${p.a}) = ${p.d}  →  ${msg}`; }
+        else { line = 15; caption = `Store ans[${cur.i}][${cur.j}] = ${cur.ans}`; filledCount = w + 1; }
+      }
+      return { phase: 'run', winIdx: w, lensI, lensJ, local, line, caption, filledCount };
+    }
+  }
+  return { phase: 'done', winIdx: 3, lensI: 1, lensJ: 1, local: 1, line: 15, caption: 'All 2×2 windows complete → [[2, 0], [4, 3]]', filledCount: 4 };
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 3567,
+    title: 'Min Abs Diff in Sliding Submatrix',
+    tag: 'Matrix  •  Sort',
+    lang: 'Python3',
+    accent: CYAN,
+  });
+
+  const st = getState(t);
+  K.drawCaption(ctx, st.caption, st.phase === 'done' ? EMERALD : CYAN, 1);
+
+  // Top-left panel: grid (3x3)
+  drawPanelBox(74, 224, 392, 316, 'grid  (3×3,  k = 2)', CYAN);
+  const gx0 = 138, gy0 = 282, gCell = 76, gGap = 8;
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 3; c++) {
+      const cx = gx0 + c * (gCell + gGap);
+      const cy = gy0 + r * (gCell + gGap);
+      const inLens = st.winIdx >= 0 && r >= Math.round(st.lensI) && r < Math.round(st.lensI) + 2 && c >= Math.round(st.lensJ) && c < Math.round(st.lensJ) + 2 && st.local >= 0.12;
+      K.roundRect(ctx, cx, cy, gCell, gCell, 12);
+      ctx.fillStyle = inLens ? 'rgba(34,211,238,0.16)' : 'rgba(30,41,59,0.72)';
+      ctx.fill();
+      ctx.strokeStyle = inLens ? CYAN : 'rgba(148,163,184,0.25)';
+      ctx.lineWidth = inLens ? 2.2 : 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = inLens ? '#f8fafc' : '#cbd5e1';
+      ctx.font = '700 30px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(GRID[r][c]), cx + gCell / 2, cy + gCell / 2 + 1);
+    }
+  }
+  // Row / col indices
+  ctx.fillStyle = MUTED;
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  for (let c = 0; c < 3; c++) ctx.fillText(`c${c}`, gx0 + c * (gCell + gGap) + gCell / 2, gy0 - 12);
+  ctx.textAlign = 'right';
+  for (let r = 0; r < 3; r++) ctx.fillText(`r${r}`, gx0 - 14, gy0 + r * (gCell + gGap) + gCell / 2 + 1);
+
+  // Sliding glowing aperture lens frame
+  if (st.winIdx >= 0 || t >= 1.2) {
+    const lx = gx0 + st.lensJ * (gCell + gGap) - 5;
+    const ly = gy0 + st.lensI * (gCell + gGap) - 5;
+    const lw = gCell * 2 + gGap + 10;
+    ctx.save();
+    ctx.strokeStyle = CYAN;
+    ctx.lineWidth = 4;
+    ctx.shadowColor = CYAN;
+    ctx.shadowBlur = 16;
+    K.roundRect(ctx, lx, ly, lw, lw, 16);
+    ctx.stroke();
+    ctx.restore();
+    // Corner lens handle label
+    ctx.save();
+    ctx.fillStyle = '#060b14';
+    K.roundRect(ctx, lx + lw - 66, ly + lw - 24, 68, 26, 8);
+    ctx.fill();
+    ctx.strokeStyle = CYAN;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.fillStyle = CYAN;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const curW = WINDOWS[Math.max(0, st.winIdx)];
+    ctx.fillText(`(${curW.i},${curW.j})`, lx + lw - 32, ly + lw - 11);
+    ctx.restore();
+  }
+
+  // Connecting arrow between grid and ans
+  K.drawArrow(ctx, 480, 386, 558, 386, CYAN, 3.5, 14);
+  ctx.fillStyle = CYAN;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('min Δ', 519, 366);
+
+  // Top-right panel (inside left stage): ans (2x2)
+  drawPanelBox(572, 224, 348, 316, 'ans  (2×2)', EMERALD);
+  const ax0 = 636, ay0 = 282, aCell = 104, aGap = 14;
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 2; c++) {
+      const idx = r * 2 + c;
+      const cx = ax0 + c * (aCell + aGap);
+      const cy = ay0 + r * (aCell + aGap);
+      const isFilled = idx < st.filledCount;
+      const isTarget = idx === st.winIdx && !isFilled;
+      K.roundRect(ctx, cx, cy, aCell, aCell, 16);
+      ctx.fillStyle = isFilled ? 'rgba(52,211,153,0.16)' : isTarget ? 'rgba(245,158,11,0.16)' : 'rgba(30,41,59,0.62)';
+      ctx.fill();
+      ctx.strokeStyle = isFilled ? EMERALD : isTarget ? AMBER : 'rgba(148,163,184,0.28)';
+      ctx.lineWidth = (isFilled || isTarget) ? 2.6 : 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = isFilled ? EMERALD : isTarget ? AMBER : 'rgba(148,163,184,0.5)';
+      ctx.font = '700 40px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(isFilled ? String(WINDOWS[idx].ans) : '?', cx + aCell / 2, cy + aCell / 2 + 2);
+
+      ctx.fillStyle = MUTED;
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`[${r}][${c}]`, cx + aCell / 2, cy + aCell - 14);
+    }
+  }
+
+  // Middle band: vals = set() deduplication funnel
+  drawPanelBox(74, 560, 846, 134, 'vals = set()   →   arr = sorted(vals)', AMBER);
+  const wObj = st.winIdx >= 0 ? WINDOWS[st.winIdx] : WINDOWS[0];
+  if (st.winIdx >= 0) {
+    // Raw 4 values
+    ctx.fillStyle = MUTED;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('window cells:', 98, 608);
+
+    const rawAppear = K.clamp((st.local - 0.04) / 0.22);
+    wObj.raw.forEach((v, idx) => {
+      const rx = 104 + idx * 72;
+      const ry = 626;
+      const isDup = wObj.dupIdx.includes(idx) && st.local > 0.26;
+      ctx.save();
+      ctx.globalAlpha = K.clamp(rawAppear * 4 - idx * 0.5) * (isDup ? 0.38 : 1);
+      K.roundRect(ctx, rx, ry, 58, 46, 10);
+      ctx.fillStyle = isDup ? 'rgba(251,113,133,0.12)' : 'rgba(34,211,238,0.14)';
+      ctx.fill();
+      ctx.strokeStyle = isDup ? ROSE : CYAN;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = isDup ? ROSE : '#f8fafc';
+      ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(v), rx + 29, ry + 24);
+      if (isDup) {
+        ctx.strokeStyle = ROSE;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(rx + 8, ry + 36);
+        ctx.lineTo(rx + 50, ry + 10);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+
+    // Funnel arrow
+    K.drawArrow(ctx, 412, 649, 496, 649, AMBER, 3.2, 13);
+    ctx.fillStyle = AMBER;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('dedup + sort', 454, 628);
+
+    // Sorted unique pills
+    ctx.fillStyle = MUTED;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('arr (sorted unique):', 520, 608);
+
+    const sortShow = wObj.single ? K.clamp((st.local - 0.30) / 0.22) : K.clamp((st.local - 0.28) / 0.20);
+    wObj.arr.forEach((v, idx) => {
+      const sx = 524 + idx * 88;
+      const sy = 626;
+      ctx.save();
+      ctx.globalAlpha = sortShow;
+      K.roundRect(ctx, sx, sy, 70, 46, 12);
+      ctx.fillStyle = wObj.single ? 'rgba(34,211,238,0.18)' : 'rgba(245,158,11,0.16)';
+      ctx.fill();
+      ctx.strokeStyle = wObj.single ? CYAN : AMBER;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(v), sx + 35, sy + 24);
+      ctx.restore();
+    });
+    if (wObj.single && st.local > 0.52) {
+      K.drawPill(ctx, 774, 649, 232, 42, 'len <= 1 → 0', CYAN);
+    }
+  } else {
+    ctx.fillStyle = 'rgba(148,163,184,0.65)';
+    ctx.font = '600 20px "Adwaita Sans", "Inter", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Waiting for first 2×2 window scan...', 497, 636);
+  }
+
+  // Bottom band: Number-Line Caliper Ruler (-2 to 9)
+  drawPanelBox(74, 714, 846, 204, 'GAP CALIPER RULER   (arr[t+1] - arr[t])', EMERALD);
+  const rx0 = 118, rx1 = 876;
+  const minVal = -2, maxVal = 9;
+  const toX = (v) => rx0 + ((v - minVal) / (maxVal - minVal)) * (rx1 - rx0);
+  const lineY = 824;
+
+  // Main ruler rail
+  ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(rx0 - 12, lineY);
+  ctx.lineTo(rx1 + 12, lineY);
+  ctx.stroke();
+
+  // Ticks
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  for (let v = minVal; v <= maxVal; v++) {
+    const tx = toX(v);
+    ctx.strokeStyle = v === 0 ? 'rgba(248,250,252,0.75)' : 'rgba(148,163,184,0.35)';
+    ctx.lineWidth = v === 0 ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(tx, lineY - 9);
+    ctx.lineTo(tx, lineY + 9);
+    ctx.stroke();
+    ctx.fillStyle = v === 0 ? '#f8fafc' : MUTED;
+    ctx.fillText(String(v), tx, lineY + 16);
+  }
+
+  if (st.winIdx >= 0) {
+    if (wObj.single && st.local > 0.34) {
+      const px = toX(wObj.arr[0]);
+      ctx.beginPath();
+      ctx.arc(px, lineY, 11, 0, Math.PI * 2);
+      ctx.fillStyle = CYAN;
+      ctx.fill();
+      ctx.strokeStyle = '#060b14';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.fillStyle = CYAN;
+      ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Single unique value (8)  →  no pairs  →  ans = 0', 497, 772);
+    } else if (!wObj.single && st.local > 0.32) {
+      // Draw pins
+      wObj.arr.forEach((v) => {
+        const px = toX(v);
+        ctx.beginPath();
+        ctx.arc(px, lineY, 10, 0, Math.PI * 2);
+        ctx.fillStyle = AMBER;
+        ctx.fill();
+        ctx.strokeStyle = '#060b14';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      });
+
+      // Draw caliper brackets
+      const showPair0 = st.local > 0.46;
+      const showPair1 = st.local > 0.66;
+      const minSoFar = showPair1 ? wObj.pairs[1].best : wObj.pairs[0].best;
+
+      wObj.pairs.forEach((p, pidx) => {
+        const show = pidx === 0 ? showPair0 : showPair1;
+        if (!show) return;
+        const x1 = toX(p.a), x2 = toX(p.b);
+        const isBest = (p.d === minSoFar && (pidx === 0 || showPair1)) && !(pidx === 0 && showPair1 && wObj.pairs[1].d < p.d);
+        const isActive = (pidx === 0 && !showPair1) || (pidx === 1 && showPair1 && st.local < 0.88);
+        const col = isBest ? EMERALD : isActive ? AMBER : 'rgba(148,163,184,0.55)';
+        const bracketY = lineY - (pidx === 0 ? 44 : 62);
+        const bx1 = x1 + 6;
+        const bx2 = x2 - 6;
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = isBest ? 4 : 2.5;
+        ctx.beginPath();
+        ctx.moveTo(bx1, lineY - 14);
+        ctx.lineTo(bx1, bracketY);
+        ctx.lineTo(bx2, bracketY);
+        ctx.lineTo(bx2, lineY - 14);
+        ctx.stroke();
+
+        // Gap badge
+        const midX = (bx1 + bx2) / 2;
+        const badgeW = 92;
+        K.roundRect(ctx, midX - badgeW / 2, bracketY - 18, badgeW, 32, 16);
+        ctx.fillStyle = '#060b14';
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = isBest ? 2.5 : 1.8;
+        ctx.stroke();
+        ctx.fillStyle = col;
+        ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`Δ = ${p.d}`, midX, bracketY - 2);
+        ctx.restore();
+      });
+
+      // Running min pill
+      if (showPair0) {
+        const minLabel = `min_diff = ${minSoFar}`;
+        K.drawPill(ctx, 497, 882, 260, 42, minLabel, EMERALD);
+      }
+    }
+  }
+
+  // Right code panel
+  K.drawCodePanel(ctx, 960, 250, 896, 560, CODE, st.line, CYAN, 'YOUR SOLUTION  •  solution.py');
+
+  // Compact formula note under code panel
+  ctx.save();
+  K.roundRect(ctx, 960, 832, 896, 84, 16);
+  ctx.fillStyle = 'rgba(11,19,35,0.86)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(34,211,238,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = CYAN;
+  ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('KEY INSIGHT:', 990, 874);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 18px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText('Min |a - b| of distinct values always occurs between adjacent sorted elements.', 1140, 874);
+  ctx.restore();
+
+  // Outro
+  const outroA = K.easeOut(K.seg(t, 30.4, 31.3));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'ans = [[2, 0], [4, 3]]',
+    subtitle: 'Distinct set → sort → smallest adjacent gap per k×k window',
+    time: 'O(mnk² log k)',
+    space: 'O(k²)',
+    accent: CYAN,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, CYAN);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

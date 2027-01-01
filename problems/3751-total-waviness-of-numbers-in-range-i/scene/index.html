@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3751 — Total Waviness in Range I</title>
+<style>html,body{margin:0;background:#0c0713;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#0c0713',
+  bg1: '#1a1026',
+  glow: 'rgba(244,114,182,0.10)',
+  grid: 'rgba(244,114,182,0.04)',
+};
+const PINK = '#f472b6';
+const CYAN = '#38bdf8';
+const AMBER = '#fbbf24';
+const MINT = '#34d399';
+const MUTED = '#a1a1aa';
+
+window.SCENE_DURATION = 29;
+window.PREVIEW_TIME = 19.6;
+
+const CODE = [
+  'class Solution:',
+  '  def totalWaviness(self, num1, num2):',
+  '    ans = 0',
+  '    for x in range(num1, num2 + 1):',
+  '      s = str(x)',
+  '      for i in range(1, len(s) - 1):',
+  '        if ((s[i]>s[i-1] and s[i]>s[i+1]) or',
+  '            (s[i]<s[i-1] and s[i]<s[i+1])):',
+  '          ans += 1',
+  '    return ans',
+];
+
+// Exact trace for range [1198, 1202]
+const NUMBERS = [
+  { x: 1198, d: [1, 1, 9, 8], checks: [{ i: 1, type: 'NONE', label: '1 == 1 (flat)' }, { i: 2, type: 'PEAK', label: '9 > 1 & 9 > 8' }], score: 1 },
+  { x: 1199, d: [1, 1, 9, 9], checks: [{ i: 1, type: 'NONE', label: '1 == 1 (flat)' }, { i: 2, type: 'NONE', label: '9 == 9 (flat)' }], score: 0 },
+  { x: 1200, d: [1, 2, 0, 0], checks: [{ i: 1, type: 'PEAK', label: '2 > 1 & 2 > 0' }, { i: 2, type: 'NONE', label: '0 == 0 (flat)' }], score: 1 },
+  { x: 1201, d: [1, 2, 0, 1], checks: [{ i: 1, type: 'PEAK', label: '2 > 1 & 2 > 0' }, { i: 2, type: 'VALLEY', label: '0 < 2 & 0 < 1' }], score: 2 },
+  { x: 1202, d: [1, 2, 0, 2], checks: [{ i: 1, type: 'PEAK', label: '2 > 1 & 2 > 0' }, { i: 2, type: 'VALLEY', label: '0 < 2 & 0 < 2' }], score: 2 },
+];
+
+// Timing: 0..2.2 intro, 5 numbers x 4.4s = 22s (2.2..24.2), 24.2..25.4 hold, 25.4..29 outro
+const N_START = 2.2;
+const N_DUR = 4.4;
+
+window.SCENE_BEATS = [
+  { t: 0.4, label: 'Scan [1198..1202]', sfx: 'tick' },
+  { t: 4.6, label: '1198: peak 9 (+1)', sfx: 'chime' },
+  { t: 8.2, label: '1199: all flat (0)', sfx: 'tick' },
+  { t: 12.2, label: '1200: peak 2 (+1)', sfx: 'chime' },
+  { t: 16.4, label: '1201: peak 2 (+1)', sfx: 'step' },
+  { t: 18.6, label: '1201: valley 0 (+1)', sfx: 'chime' },
+  { t: 22.8, label: '1202: +2 → total 6', sfx: 'chime' },
+  { t: 25.6, label: 'Total waviness = 6', sfx: 'solved' },
+];
+
+function drawCard(x, y, w, h, title, color) {
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 16);
+  ctx.fillStyle = 'rgba(18,10,28,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(244,114,182,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  if (title) {
+    ctx.fillStyle = color;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, x + 20, y + 22);
+  }
+  ctx.restore();
+}
+
+function getState(t) {
+  if (t < N_START) {
+    return { nIdx: -1, checkIdx: -1, local: 0, ans: 0, line: 2, caption: 'Count strict digit peaks ▲ & valleys ▼ in [1198, 1202]' };
+  }
+  const rel = t - N_START;
+  const nIdx = Math.floor(rel / N_DUR);
+  if (nIdx >= NUMBERS.length) {
+    return { nIdx: 4, checkIdx: 2, local: 1, ans: 6, line: 9, caption: 'Return total waviness ans = 1 + 0 + 1 + 2 + 2 = 6' };
+  }
+  const local = (rel - nIdx * N_DUR) / N_DUR;
+  const num = NUMBERS[nIdx];
+  const prevAns = NUMBERS.slice(0, nIdx).reduce((a, b) => a + b.score, 0);
+
+  let checkIdx = 0;
+  let line = 4;
+  let ans = prevAns;
+  let caption = `x = ${num.x}  →  s = "${num.x}"`;
+  if (local >= 0.16 && local < 0.56) {
+    checkIdx = 0;
+    const ch = num.checks[0];
+    line = ch.type === 'NONE' ? 6 : 8;
+    if (local > 0.36 && ch.type !== 'NONE') ans += 1;
+    caption = `${num.x} [i=1]: ${ch.label} → ${ch.type === 'NONE' ? 'skip' : ch.type + ' (+1)'}`;
+  } else if (local >= 0.56) {
+    checkIdx = 1;
+    const ch0 = num.checks[0];
+    const ch1 = num.checks[1];
+    ans += (ch0.type !== 'NONE' ? 1 : 0);
+    line = ch1.type === 'NONE' ? 7 : 8;
+    if (local > 0.76 && ch1.type !== 'NONE') ans += 1;
+    caption = `${num.x} [i=2]: ${ch1.label} → ${ch1.type === 'NONE' ? 'skip' : ch1.type + ' (+1)'}`;
+  } else {
+    checkIdx = -1;
+  }
+  return { nIdx, checkIdx, local, ans, line, caption };
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 3751,
+    title: 'Total Waviness in Range I',
+    tag: 'Digit Scan  •  Peaks',
+    lang: 'Python3',
+    accent: PINK,
+  });
+
+  const st = getState(t);
+  const curNum = st.nIdx >= 0 ? NUMBERS[st.nIdx] : NUMBERS[0];
+  const curCheck = (st.nIdx >= 0 && st.checkIdx >= 0 && st.checkIdx <= 1) ? curNum.checks[st.checkIdx] : null;
+  const capCol = curCheck && curCheck.type === 'PEAK' ? PINK : curCheck && curCheck.type === 'VALLEY' ? CYAN : st.nIdx === 4 && st.checkIdx === 2 ? MINT : AMBER;
+  K.drawCaption(ctx, st.caption, capCol, 1);
+
+  // Top panel: Digit Waveform Seismograph
+  drawCard(74, 224, 846, 430, `DIGIT WAVEFORM SEISMOGRAPH   (x = ${st.nIdx < 0 ? '1198..1202' : curNum.x})`, PINK);
+
+  const gLeft = 148, gRight = 842;
+  const gTop = 296, gBot = 544;
+  const digY = (d) => gBot - (d / 9) * (gBot - gTop);
+  const digX = (i) => 222 + i * 184;
+
+  // Faint digit grid 0..9
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  for (let d = 0; d <= 9; d += 1) {
+    const y = digY(d);
+    ctx.strokeStyle = d % 3 === 0 ? 'rgba(244,114,182,0.16)' : 'rgba(148,163,184,0.07)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(gLeft - 14, y);
+    ctx.lineTo(gRight + 24, y);
+    ctx.stroke();
+    if (d === 0 || d === 3 || d === 6 || d === 9) {
+      ctx.fillStyle = MUTED;
+      ctx.fillText(String(d), gLeft - 24, y);
+    }
+  }
+
+  // Sliding 3-digit stencil window [i-1, i, i+1]
+  if (st.nIdx >= 0 && st.checkIdx >= 0 && st.checkIdx <= 1) {
+    const wx1 = digX(st.checkIdx) - 48;
+    const wx2 = digX(st.checkIdx + 2) + 48;
+    ctx.save();
+    K.roundRect(ctx, wx1, 266, wx2 - wx1, 336, 16);
+    ctx.fillStyle = 'rgba(251,191,36,0.07)';
+    ctx.fill();
+    ctx.strokeStyle = AMBER;
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash([8, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = AMBER;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`stencil i = ${st.checkIdx + 1}`, (wx1 + wx2) / 2, 282);
+    ctx.restore();
+  }
+
+  // Waveform polyline
+  const drawN = st.nIdx >= 0 ? curNum : NUMBERS[3];
+  ctx.save();
+  ctx.strokeStyle = st.nIdx < 0 ? 'rgba(244,114,182,0.38)' : '#f8fafc';
+  ctx.lineWidth = 5;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  drawN.d.forEach((digit, i) => {
+    const x = digX(i), y = digY(digit);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  ctx.restore();
+
+  // Plot digits and stamps
+  drawN.d.forEach((digit, i) => {
+    const x = digX(i), y = digY(digit);
+    const isMiddle = (i === 1 || i === 2);
+    const ch = isMiddle ? drawN.checks[i - 1] : null;
+    const revealed = st.nIdx >= 0 && (st.checkIdx > i - 1 || (st.checkIdx === i - 1 && st.local > (i === 1 ? 0.30 : 0.70)));
+    const col = !revealed ? '#e4e4e7' : ch && ch.type === 'PEAK' ? PINK : ch && ch.type === 'VALLEY' ? CYAN : '#a1a1aa';
+
+    ctx.beginPath();
+    ctx.arc(x, y, revealed && ch && ch.type !== 'NONE' ? 16 : 12, 0, Math.PI * 2);
+    ctx.fillStyle = col;
+    ctx.fill();
+    ctx.strokeStyle = '#0c0713';
+    ctx.lineWidth = 3.5;
+    ctx.stroke();
+
+    // Digit value inside dot
+    ctx.fillStyle = '#0c0713';
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(digit), x, y + 1);
+
+    // Index below plot
+    ctx.fillStyle = (st.checkIdx === i - 1 && st.nIdx >= 0) ? AMBER : MUTED;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`s[${i}]`, x, 616);
+
+    // Peak / Valley stamp
+    if (revealed && ch) {
+      if (ch.type === 'PEAK') {
+        ctx.fillStyle = PINK;
+        ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('▲ PEAK +1', x, y - 34);
+      } else if (ch.type === 'VALLEY') {
+        ctx.fillStyle = CYAN;
+        ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('▼ VALLEY +1', x, Math.min(584, y + 34));
+      } else {
+        ctx.fillStyle = 'rgba(161,161,170,0.8)';
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('— flat (0)', x, y > 430 ? y + 30 : y - 30);
+      }
+    }
+  });
+
+  // Endpoints label
+  ctx.fillStyle = 'rgba(161,161,170,0.65)';
+  ctx.font = '600 15px "Adwaita Sans", "Inter", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Endpoints s[0], s[3] have only 1 neighbor → never checked', 497, 642);
+
+  // Bottom panel: 5-Number Tally Strip & Odometer
+  drawCard(74, 676, 846, 240, 'RANGE TALLY   (1198..1202)', MINT);
+  NUMBERS.forEach((nObj, idx) => {
+    const cx = 100 + idx * 161;
+    const cy = 716;
+    const cw = 148, ch = 122;
+    const isAct = st.nIdx === idx && st.checkIdx < 2;
+    const done = st.nIdx > idx || (st.nIdx === idx && st.checkIdx === 2) || (st.nIdx === idx && st.local > 0.88);
+    K.roundRect(ctx, cx, cy, cw, ch, 14);
+    ctx.fillStyle = isAct ? 'rgba(251,191,36,0.16)' : done ? 'rgba(52,211,153,0.12)' : 'rgba(26,16,38,0.68)';
+    ctx.fill();
+    ctx.strokeStyle = isAct ? AMBER : done ? MINT : 'rgba(148,163,184,0.22)';
+    ctx.lineWidth = isAct ? 2.6 : 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = isAct ? AMBER : '#f8fafc';
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(nObj.x), cx + cw / 2, cy + 26);
+
+    // Mini sparkline
+    ctx.save();
+    ctx.strokeStyle = done ? MINT : isAct ? PINK : 'rgba(161,161,170,0.45)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    nObj.d.forEach((dig, di) => {
+      const sx = cx + 24 + di * 33;
+      const sy = cy + 78 - (dig / 9) * 32;
+      if (di === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+    });
+    ctx.stroke();
+    ctx.restore();
+
+    // Score badge
+    ctx.fillStyle = done ? (nObj.score > 0 ? MINT : MUTED) : 'rgba(161,161,170,0.45)';
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(done ? `+${nObj.score}` : '...', cx + cw / 2, cy + 102);
+  });
+
+  // Running total pill
+  K.drawPill(ctx, 497, 876, 360, 48, `running ans = ${st.ans}`, MINT);
+
+  // Right code panel
+  K.drawCodePanel(ctx, 960, 250, 896, 470, CODE, st.line, PINK, 'YOUR SOLUTION  •  solution.py');
+
+  // Insight box below code panel
+  ctx.save();
+  K.roundRect(ctx, 960, 742, 896, 174, 16);
+  ctx.fillStyle = 'rgba(18,10,28,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56,189,248,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = CYAN;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('STRICT EXTREMUM RULE', 990, 778);
+  ctx.fillStyle = '#e4e4e7';
+  ctx.font = '600 18px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText('• Peak:   s[i] > s[i-1] AND s[i] > s[i+1]  (strictly higher).', 990, 818);
+  ctx.fillText('• Valley: s[i] < s[i-1] AND s[i] < s[i+1]  (strictly lower).', 990, 850);
+  ctx.fillText('• Ties like 1199 (1=1, 9=9) contribute 0 waviness.', 990, 882);
+  ctx.restore();
+
+  // Outro
+  const outroA = K.easeOut(K.seg(t, 25.4, 26.3));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Total Waviness = 6',
+    subtitle: '1198(1) + 1199(0) + 1200(1) + 1201(2) + 1202(2) = 6',
+    time: 'O(R · log M)',
+    space: 'O(log M)',
+    accent: PINK,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, PINK);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

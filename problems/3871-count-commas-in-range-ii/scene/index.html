@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 3871 — Count Commas in Range II</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #071110;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    canvas { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="../../../scripts/scene_kit.js"></script>
+  <script>
+  (function () {
+    const K = window.Kit;
+    const ctx = K.setupCanvas();
+
+    const PAL = {
+      bg0: '#071110',
+      bg1: '#0d1f1d',
+      glow: 'rgba(251,191,36,0.10)',
+      grid: 'rgba(255,255,255,0.030)',
+      accent: '#fbbf24',
+      emerald: '#10b981',
+      teal: '#2dd4bf',
+      rose: '#fb7185',
+      slate: '#64748b',
+    };
+
+    const CODE = [
+      'long long countCommas(long long n) {',
+      '    long long c = 0;',
+      '    if (n >= 1000)',
+      '        c += n - 999;',
+      '    if (n >= 1000000)',
+      '        c += n - 999999;',
+      '    if (n >= 1000000000)',
+      '        c += n - 999999999;',
+      '    if (n >= 1000000000000)',
+      '        c += n - 999999999999;',
+      '    if (n >= 1000000000000000)',
+      '        c += n - 999999999999999;',
+      '    return c;',
+      '}',
+    ];
+
+    // Exact verified trace for n = 1,500,000,000
+    const TIERS = [
+      { label: '1st comma', thText: '10^3',  th: 1e3,  hit: true,  addText: '+1,499,999,001', run: '1,499,999,001', color: '#10b981', codeHit: 2, codeAdd: 3,  t0: 3.0,  t1: 6.8  },
+      { label: '2nd comma', thText: '10^6',  th: 1e6,  hit: true,  addText: '+1,499,000,001', run: '2,998,999,002', color: '#2dd4bf', codeHit: 4, codeAdd: 5,  t0: 6.8,  t1: 10.6 },
+      { label: '3rd comma', thText: '10^9',  th: 1e9,  hit: true,  addText: '+500,000,001',   run: '3,498,999,003', color: '#fbbf24', codeHit: 6, codeAdd: 7,  t0: 10.6, t1: 14.4 },
+      { label: '4th comma', thText: '10^12', th: 1e12, hit: false, addText: '+0  (skip)',     run: '3,498,999,003', color: '#64748b', codeHit: 8, codeAdd: 8,  t0: 14.4, t1: 16.5 },
+      { label: '5th comma', thText: '10^15', th: 1e15, hit: false, addText: '+0  (skip)',     run: '3,498,999,003', color: '#64748b', codeHit: 10,codeAdd: 10, t0: 16.5, t1: 18.4 },
+    ];
+
+    // Log scale mapper: exponents [0 .. 16] mapped to x:[148 .. 868]
+    const AXIS_L = 148;
+    const AXIS_R = 868;
+    const logX = (exp) => AXIS_L + (exp / 16) * (AXIS_R - AXIS_L);
+    const N_EXP = Math.log10(1.5e9); // ~9.176
+    const N_X = logX(N_EXP);
+
+    window.SCENE_DURATION = 24.0;
+    window.PREVIEW_TIME = 13.4;
+    window.SCENE_BEATS = [
+      { t: 0.4,  label: 'n = 1.5B ruler',  sfx: 'tick'   },
+      { t: 3.2,  label: '1st comma layer', sfx: 'step'   },
+      { t: 7.0,  label: '2nd comma layer', sfx: 'step'   },
+      { t: 10.8, label: '3rd comma layer', sfx: 'chime'  },
+      { t: 14.6, label: '10^12 skipped',   sfx: 'error'  },
+      { t: 16.6, label: '10^15 skipped',   sfx: 'tick'   },
+      { t: 18.6, label: 'Return 3.498B',   sfx: 'solved' },
+    ];
+
+    function drawFormattedInput(ctx, t) {
+      const bx = 94, by = 240, bw = 808, bh = 96;
+      ctx.save();
+      K.roundRect(ctx, bx, by, bw, bh, 18);
+      ctx.fillStyle = 'rgba(13,26,24,0.88)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(251,191,36,0.35)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.teal;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('EXAMPLE INPUT  (COUNT ALL COMMAS IN 1 .. n)', bx + 26, by + 26);
+
+      // Draw "n = 1,500,000,000" with the 3 commas glowing by tier
+      const parts = [
+        { txt: 'n = 1', color: '#f8fafc' },
+        { txt: ',',     color: TIERS[2].color, glow: t >= TIERS[2].t0 },
+        { txt: '500',   color: '#f8fafc' },
+        { txt: ',',     color: TIERS[1].color, glow: t >= TIERS[1].t0 },
+        { txt: '000',   color: '#f8fafc' },
+        { txt: ',',     color: TIERS[0].color, glow: t >= TIERS[0].t0 },
+        { txt: '000',   color: '#f8fafc' },
+      ];
+      ctx.font = '700 40px "Adwaita Mono", "Source Code Pro", monospace';
+      let totalW = 0;
+      parts.forEach((p) => { totalW += ctx.measureText(p.txt).width; });
+      let curX = bx + 26;
+      parts.forEach((p) => {
+        const w = ctx.measureText(p.txt).width;
+        ctx.save();
+        if (p.glow) {
+          ctx.shadowColor = p.color;
+          ctx.shadowBlur = 16;
+        }
+        ctx.fillStyle = p.txt === ',' ? (p.glow ? p.color : 'rgba(251,191,36,0.45)') : p.color;
+        ctx.fillText(p.txt, curX, by + 64);
+        ctx.restore();
+        curX += w;
+      });
+
+      // Right mini-chip
+      ctx.textAlign = 'right';
+      ctx.fillStyle = PAL.slate;
+      ctx.font = '600 17px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('max 3 commas / num', bx + bw - 26, by + 64);
+      ctx.restore();
+    }
+
+    function drawLogRuler(ctx, t) {
+      const topY = 368;
+      const botY = 720;
+
+      // Chart container
+      ctx.save();
+      K.roundRect(ctx, 94, 352, 808, 396, 18);
+      ctx.fillStyle = 'rgba(10,20,19,0.78)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(45,212,191,0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('LOG10 SCALE  •  COUNT EACH COMMA POSITION HORIZONTALLY', 120, 378);
+
+      // Vertical threshold gridlines
+      const ticks = [
+        { exp: 0,  lbl: '1'     },
+        { exp: 3,  lbl: '10^3'  },
+        { exp: 6,  lbl: '10^6'  },
+        { exp: 9,  lbl: '10^9'  },
+        { exp: 12, lbl: '10^12' },
+        { exp: 15, lbl: '10^15' },
+      ];
+      ticks.forEach((tk) => {
+        const tx = logX(tk.exp);
+        ctx.strokeStyle = tk.exp > 0 && tk.exp <= 9 ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.06)';
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 6]);
+        ctx.beginPath();
+        ctx.moveTo(tx, 404);
+        ctx.lineTo(tx, 704);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = tk.exp <= 9 ? '#cbd5e1' : PAL.slate;
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(tk.lbl, tx, 726);
+      });
+
+      // Vertical bold n marker line
+      ctx.save();
+      ctx.strokeStyle = PAL.accent;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(N_X, 398);
+      ctx.lineTo(N_X, 704);
+      ctx.stroke();
+      // Marker tag
+      K.roundRect(ctx, N_X - 58, 392, 116, 26, 13);
+      ctx.fillStyle = PAL.accent;
+      ctx.fill();
+      ctx.fillStyle = '#071110';
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('n = 1.5B', N_X, 406);
+      ctx.restore();
+
+      // 5 strata horizontal bars
+      const rowY0 = 446;
+      const rowPitch = 56;
+      const barH = 38;
+
+      TIERS.forEach((tr, idx) => {
+        const ry = rowY0 + idx * rowPitch;
+        const exp = (idx + 1) * 3;
+        const sx = logX(exp);
+        const active = t >= tr.t0 && t < tr.t1;
+        const done = t >= tr.t1;
+        const p = active ? K.easeOut(K.seg(t, tr.t0 + 0.35, tr.t1 - 0.5)) : (done ? 1 : 0);
+
+        // Background track
+        K.roundRect(ctx, AXIS_L, ry - barH / 2, AXIS_R - AXIS_L, barH, 10);
+        ctx.fillStyle = 'rgba(255,255,255,0.03)';
+        ctx.fill();
+
+        // Tier label left of axis? Place inside left cleanly or tiny pill
+        ctx.fillStyle = active ? tr.color : (done ? (tr.hit ? '#e2e8f0' : PAL.slate) : 'rgba(148,163,184,0.55)');
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`#${idx + 1}`, 110, ry + 1);
+
+        if (tr.hit) {
+          const barW = Math.max(0, (N_X - sx) * p);
+          if (barW > 2) {
+            ctx.save();
+            if (active) {
+              ctx.shadowColor = tr.color;
+              ctx.shadowBlur = 14;
+            }
+            K.roundRect(ctx, sx, ry - barH / 2, barW, barH, 10);
+            ctx.fillStyle = K.hexAlpha(tr.color, active ? 0.42 : 0.28);
+            ctx.fill();
+            ctx.strokeStyle = tr.color;
+            ctx.lineWidth = active ? 2.5 : 1.8;
+            ctx.stroke();
+            ctx.restore();
+          }
+          // Contribution text positioned cleanly right of the n line (always fits!)
+          if (p > 0.25) {
+            ctx.save();
+            ctx.globalAlpha = K.clamp((p - 0.25) / 0.4);
+            ctx.fillStyle = active ? '#ffffff' : tr.color;
+            ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.textAlign = 'left';
+            ctx.fillText(tr.addText, N_X + 14, ry + 1);
+            ctx.restore();
+          }
+        } else {
+          // Dashed ghost segment starting at 10^12 or 10^15
+          const ghostW = Math.max(54, AXIS_R - sx);
+          if (active || done) {
+            ctx.save();
+            ctx.setLineDash([7, 6]);
+            K.roundRect(ctx, sx, ry - barH / 2, ghostW, barH, 10);
+            ctx.fillStyle = active ? 'rgba(251,113,133,0.12)' : 'rgba(100,116,139,0.08)';
+            ctx.fill();
+            ctx.strokeStyle = active ? PAL.rose : 'rgba(100,116,139,0.45)';
+            ctx.lineWidth = active ? 2.5 : 1.5;
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            ctx.fillStyle = active ? PAL.rose : PAL.slate;
+            ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.textAlign = 'right';
+            ctx.fillText(`n < ${tr.thText} -> +0`, sx - 14, ry + 1);
+            ctx.restore();
+          }
+        }
+      });
+
+      ctx.restore();
+    }
+
+    function drawAccumulator(ctx, runText, hitCount, isFinal) {
+      const bx = 94, by = 770, bw = 808, bh = 122;
+      ctx.save();
+      K.roundRect(ctx, bx, by, bw, bh, 18);
+      ctx.fillStyle = 'rgba(10,20,19,0.88)';
+      ctx.fill();
+      ctx.strokeStyle = isFinal ? PAL.emerald : 'rgba(251,191,36,0.32)';
+      ctx.lineWidth = isFinal ? 3 : 1.8;
+      ctx.stroke();
+
+      ctx.fillStyle = isFinal ? PAL.emerald : PAL.accent;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('RUNNING TOTAL  •  long long c', bx + 28, by + 30);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(`layers added: ${hitCount} / 5`, bx + bw - 28, by + 30);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 44px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`c = ${runText}`, bx + 28, by + 80);
+
+      if (isFinal) {
+        K.drawPill(ctx, bx + bw - 140, by + 80, 224, 48, 'RETURN c', PAL.emerald);
+      }
+      ctx.restore();
+    }
+
+    window.renderFrame = function (t) {
+      K.drawBg(ctx, PAL);
+      K.drawHeader(ctx, {
+        lc: 3871,
+        title: 'Count Commas in Range II',
+        tag: 'MATH • THRESHOLDS',
+        lang: 'C++',
+        accent: PAL.accent,
+      });
+
+      let caption = 'Count commas per position instead of iterating 1 .. n';
+      let capColor = PAL.accent;
+      let codeLine = 1;
+      let runText = '0';
+      let hitCount = 0;
+      let isFinal = false;
+
+      if (t >= 3.0 && t < 18.4) {
+        for (let k = 0; k < TIERS.length; k++) {
+          const tr = TIERS[k];
+          if (t >= tr.t1) {
+            runText = tr.run;
+            if (tr.hit) hitCount++;
+          } else if (t >= tr.t0) {
+            const p = K.seg(t, tr.t0, tr.t1);
+            if (tr.hit) {
+              runText = p > 0.55 ? tr.run : (k > 0 ? TIERS[k - 1].run : '0');
+              hitCount = k + (p > 0.55 ? 1 : 0);
+              codeLine = p > 0.35 ? tr.codeAdd : tr.codeHit;
+              caption = `n >= ${tr.thText}: add ${tr.addText} (${tr.label})`;
+              capColor = tr.color;
+            } else {
+              runText = tr.run;
+              hitCount = 3;
+              codeLine = tr.codeHit;
+              caption = `n < ${tr.thText}: ${tr.label} never reached -> skip`;
+              capColor = PAL.rose;
+            }
+            break;
+          }
+        }
+      } else if (t >= 18.4) {
+        runText = '3,498,999,003';
+        hitCount = 3;
+        codeLine = 12;
+        caption = 'Only 5 threshold checks needed for n up to 10^15';
+        capColor = PAL.emerald;
+        isFinal = true;
+      }
+
+      K.drawCaption(ctx, caption, capColor, 1);
+
+      drawFormattedInput(ctx, t);
+      drawLogRuler(ctx, t);
+      drawAccumulator(ctx, runText, hitCount, isFinal);
+
+      // Right: Exact user C++ code panel
+      K.drawCodePanel(ctx, 960, 250, 896, 520, CODE, codeLine, PAL.accent, 'YOUR SOLUTION  •  countCommas(n)');
+
+      // Compact formula note under code panel
+      ctx.save();
+      K.roundRect(ctx, 960, 792, 896, 100, 16);
+      ctx.fillStyle = 'rgba(10,20,19,0.78)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(45,212,191,0.25)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = PAL.teal;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('KEY INSIGHT', 988, 822);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 20px "Adwaita Sans", "Inter", sans-serif';
+      ctx.fillText('Every integer >= 10^(3k) contributes +1 at comma slot k  ->  n - (10^(3k) - 1)', 988, 858);
+      ctx.restore();
+
+      const outroA = K.easeOut(K.seg(t, 20.4, 21.3));
+      K.drawProgress(ctx, t, window.SCENE_DURATION, PAL.accent);
+      K.drawOutroBadge(ctx, outroA, {
+        title: 'Answer: 3,498,999,003',
+        subtitle: 'n = 1,500,000,000  ->  3 comma strata summed in O(1)',
+        time: 'O(1)',
+        space: 'O(1)',
+        accent: PAL.emerald,
+      });
+    };
+
+    window.__SCENE_READY = true;
+    window.renderFrame(window.PREVIEW_TIME);
+  })();
+  </script>
+</body>
+</html>

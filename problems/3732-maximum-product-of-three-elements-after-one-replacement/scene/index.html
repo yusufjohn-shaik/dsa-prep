@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3732 — Max Product of Three Elements</title>
+<style>html,body{margin:0;background:#120b07;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#120b07',
+  bg1: '#20140e',
+  glow: 'rgba(251,191,36,0.10)',
+  grid: 'rgba(251,191,36,0.04)',
+};
+const GOLD = '#fbbf24';
+const COPPER = '#fb923c';
+const TEAL = '#2dd4bf';
+const ROSE = '#fb7185';
+const MUTED = '#a8a29e';
+
+window.SCENE_DURATION = 26;
+window.PREVIEW_TIME = 14.8;
+
+const CODE = [
+  'long long max1 = 0, max2 = 0;',
+  'for (int num : nums) {',
+  '  long long val = abs((long long)num);',
+  '  if (val >= max1) {',
+  '    max2 = max1;',
+  '    max1 = val;',
+  '  } else if (val > max2) {',
+  '    max2 = val;',
+  '  }',
+  '}',
+  'return max1 * max2 * 100000LL;',
+];
+
+const NUMS = [-4, 2, -9, 6, 0, 5];
+
+const STEPS = [
+  { t0: 0.0, t1: 2.6, i: -1, max1: 0, max2: 0, src1: null, src2: null, line: 0, caption: 'Track top 2 |num| magnitudes; replace 3rd with ±100,000', tag: 'INIT' },
+  { t0: 2.6, t1: 5.8, i: 0, max1: 4, max2: 0, src1: -4, src2: null, line: 5, caption: 'num=-4 → |val|=4 ≥ max1(0)  →  max2=0, max1=4', tag: 'SHIFT' },
+  { t0: 5.8, t1: 8.6, i: 1, max1: 4, max2: 2, src1: -4, src2: 2, line: 7, caption: 'num=2  → |val|=2 > max2(0)  →  max2=2', tag: 'RUNNER' },
+  { t0: 8.6, t1: 12.6, i: 2, max1: 9, max2: 4, src1: -9, src2: -4, line: 5, caption: 'num=-9 → |val|=9 ≥ max1(4)  →  4 slides to max2, max1=9', tag: 'SHIFT' },
+  { t0: 12.6, t1: 15.8, i: 3, max1: 9, max2: 6, src1: -9, src2: 6, line: 7, caption: 'num=6  → |val|=6 > max2(4)  →  max2=6', tag: 'RUNNER' },
+  { t0: 15.8, t1: 17.8, i: 4, max1: 9, max2: 6, src1: -9, src2: 6, line: 2, caption: 'num=0  → |val|=0 ≤ max2(6)  →  skip (slot to replace!)', tag: 'SKIP' },
+  { t0: 17.8, t1: 19.8, i: 5, max1: 9, max2: 6, src1: -9, src2: 6, line: 2, caption: 'num=5  → |val|=5 ≤ max2(6)  →  skip', tag: 'SKIP' },
+  { t0: 19.8, t1: 26.0, i: 6, max1: 9, max2: 6, src1: -9, src2: 6, line: 10, caption: 'Replace 0 with -100,000 → (-9)×6×(-100k) = 5,400,000', tag: 'BOOST' },
+];
+
+window.SCENE_BEATS = [
+  { t: 0.4, label: 'max1 = 0, max2 = 0', sfx: 'tick' },
+  { t: 3.1, label: '|-4|=4 → max1=4', sfx: 'step' },
+  { t: 6.3, label: '|2|=2 → max2=2', sfx: 'step' },
+  { t: 9.4, label: '|-9|=9 shifts 4↓', sfx: 'chime' },
+  { t: 13.2, label: '|6|=6 → max2=6', sfx: 'chime' },
+  { t: 16.2, label: 'Skip 0 and 5', sfx: 'tick' },
+  { t: 20.2, label: 'Sign-flip × -100k', sfx: 'chime' },
+  { t: 22.8, label: 'Product 5,400,000', sfx: 'solved' },
+];
+
+function drawCard(x, y, w, h, title, color) {
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 16);
+  ctx.fillStyle = 'rgba(26,16,11,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(251,191,36,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  if (title) {
+    ctx.fillStyle = color;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, x + 20, y + 22);
+  }
+  ctx.restore();
+}
+
+function getStep(t) {
+  for (let idx = 0; idx < STEPS.length; idx++) {
+    if (t < STEPS[idx].t1 || idx === STEPS.length - 1) {
+      return { s: STEPS[idx], idx, local: K.clamp((t - STEPS[idx].t0) / Math.max(0.01, STEPS[idx].t1 - STEPS[idx].t0)) };
+    }
+  }
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 3732,
+    title: 'Max Product of 3 (One Replace)',
+    tag: 'Greedy  •  Abs Top-2',
+    lang: 'C++',
+    accent: GOLD,
+  });
+
+  const { s, idx: sIdx, local } = getStep(t);
+  K.drawCaption(ctx, s.caption, s.tag === 'BOOST' ? TEAL : s.tag === 'SHIFT' ? GOLD : s.tag === 'RUNNER' ? COPPER : MUTED, 1);
+
+  // Top panel: Signed Bar Array with abs() reflection mirror
+  drawCard(74, 224, 846, 336, 'nums  WITH  abs(num)  MIRROR REFLECTION', GOLD);
+  const baseY = 408;
+  const scale = 11.5; // 9 * 11.5 = 103.5px
+
+  // Dashed horizontal mirror baseline
+  ctx.save();
+  ctx.strokeStyle = 'rgba(251,191,36,0.42)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([7, 6]);
+  ctx.beginPath();
+  ctx.moveTo(106, baseY);
+  ctx.lineTo(888, baseY);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = MUTED;
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('0', 88, baseY);
+  ctx.restore();
+
+  const barW = 76;
+  const stepX = 128;
+  const x0 = 148;
+
+  NUMS.forEach((v, i) => {
+    const cx = x0 + i * stepX;
+    const isAct = s.i === i;
+    const scanned = s.i > i;
+    const absV = Math.abs(v);
+    const barH = Math.max(8, absV * scale);
+    const isNeg = v < 0;
+    const isChamp = (s.src1 === v && s.i >= 0 && v !== 0 && ((v === -9 && s.i >= 2) || (v === -4 && (s.i === 0 || s.i === 1))));
+    const isRunner = (s.src2 === v && s.i >= 1 && ((v === 2 && s.i === 1) || (v === -4 && s.i === 2) || (v === 6 && s.i >= 3)));
+    const isReplaced = s.i === 6 && i === 4;
+
+    // Original bar
+    ctx.save();
+    if (isNeg) {
+      K.roundRect(ctx, cx - barW / 2, baseY, barW, barH, 8);
+      ctx.fillStyle = (scanned || isAct) ? 'rgba(251,113,133,0.22)' : 'rgba(251,113,133,0.42)';
+      ctx.fill();
+      ctx.strokeStyle = ROSE;
+      ctx.lineWidth = isAct ? 3 : 1.5;
+      ctx.stroke();
+
+      // Label below negative bar
+      ctx.fillStyle = isAct ? '#f8fafc' : ROSE;
+      ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(String(v), cx, baseY + barH + 10);
+
+      // Reflected |num| bar rising upward once reached
+      if (isAct || scanned) {
+        const flipP = isAct ? K.easeOut(K.clamp(local / 0.45)) : 1;
+        const ghostH = barH * flipP;
+        K.roundRect(ctx, cx - barW / 2, baseY - ghostH, barW, ghostH, 8);
+        ctx.fillStyle = isChamp ? 'rgba(251,191,36,0.34)' : isRunner ? 'rgba(251,146,60,0.32)' : 'rgba(45,212,191,0.26)';
+        ctx.fill();
+        ctx.strokeStyle = isChamp ? GOLD : isRunner ? COPPER : TEAL;
+        ctx.lineWidth = isAct ? 3 : 2;
+        ctx.stroke();
+
+        if (flipP > 0.5) {
+          ctx.fillStyle = isChamp ? GOLD : isRunner ? COPPER : TEAL;
+          ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textBaseline = 'bottom';
+          ctx.fillText(`|${v}|=${absV}`, cx, baseY - ghostH - 8);
+        }
+        // Reflection arrow on active step
+        if (isAct) {
+          ctx.strokeStyle = TEAL;
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(cx + barW / 2 + 8, baseY, 24, 0.7, -0.7, true);
+          ctx.stroke();
+        }
+      }
+    } else if (v === 0) {
+      K.roundRect(ctx, cx - barW / 2, baseY - 10, barW, 20, 6);
+      ctx.fillStyle = isReplaced ? 'rgba(45,212,191,0.28)' : 'rgba(168,162,158,0.3)';
+      ctx.fill();
+      ctx.strokeStyle = isReplaced ? TEAL : isAct ? GOLD : MUTED;
+      ctx.lineWidth = isReplaced || isAct ? 2.5 : 1.5;
+      ctx.stroke();
+      ctx.fillStyle = isReplaced ? TEAL : '#e7e5e4';
+      ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(isReplaced ? '-100k' : '0', cx, baseY - 18);
+    } else {
+      K.roundRect(ctx, cx - barW / 2, baseY - barH, barW, barH, 8);
+      ctx.fillStyle = isChamp ? 'rgba(251,191,36,0.34)' : isRunner ? 'rgba(251,146,60,0.32)' : isAct ? 'rgba(251,191,36,0.22)' : 'rgba(168,162,158,0.22)';
+      ctx.fill();
+      ctx.strokeStyle = isChamp ? GOLD : isRunner ? COPPER : isAct ? GOLD : 'rgba(168,162,158,0.5)';
+      ctx.lineWidth = (isAct || isChamp || isRunner) ? 2.8 : 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(String(v), cx, baseY - barH - 8);
+    }
+
+    // Active spotlight tag
+    if (isAct) {
+      K.roundRect(ctx, cx - 32, 260, 64, 24, 12);
+      ctx.fillStyle = 'rgba(251,191,36,0.18)';
+      ctx.fill();
+      ctx.strokeStyle = GOLD;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = GOLD;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`i=${i}`, cx, 272);
+    }
+    ctx.restore();
+  });
+
+  // Bottom-left: Two-Slot Gold / Copper Podium
+  drawCard(74, 580, 446, 336, 'TOP-2 MAGNITUDE PODIUM', GOLD);
+
+  // max1 pedestal
+  const p1X = 114, pW = 152, pBase = 870;
+  const p1H = Math.max(54, s.max1 * 18);
+  K.roundRect(ctx, p1X, pBase - p1H, pW, p1H, 14);
+  ctx.fillStyle = 'rgba(251,191,36,0.22)';
+  ctx.fill();
+  ctx.strokeStyle = GOLD;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = GOLD;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('max1', p1X + pW / 2, pBase - 24);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 50px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(String(s.max1), p1X + pW / 2, pBase - p1H - 36);
+  if (s.src1 !== null) {
+    ctx.fillStyle = s.src1 < 0 ? ROSE : TEAL;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`from ${s.src1}`, p1X + pW / 2, pBase + 22);
+  }
+
+  // max2 pedestal
+  const p2X = 330;
+  const p2H = Math.max(46, s.max2 * 18);
+  K.roundRect(ctx, p2X, pBase - p2H, pW, p2H, 14);
+  ctx.fillStyle = 'rgba(251,146,60,0.20)';
+  ctx.fill();
+  ctx.strokeStyle = COPPER;
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+  ctx.fillStyle = COPPER;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('max2', p2X + pW / 2, pBase - 22);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 44px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(String(s.max2), p2X + pW / 2, pBase - p2H - 34);
+  if (s.src2 !== null) {
+    ctx.fillStyle = s.src2 < 0 ? ROSE : TEAL;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`from ${s.src2}`, p2X + pW / 2, pBase + 22);
+  }
+
+  // Shift arrow when max1 cascades to max2
+  if (s.tag === 'SHIFT') {
+    K.drawArrow(ctx, p1X + pW + 6, 704, p2X - 6, 738, GOLD, 3, 11);
+    ctx.fillStyle = GOLD;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('shift', 298, 692);
+  }
+
+  // Bottom-right: Wildcard ±100,000 Booster Slot
+  drawCard(542, 580, 378, 336, '3RD-SLOT BOOSTER  (±10⁵)', TEAL);
+  const boostOn = s.tag === 'BOOST';
+  K.roundRect(ctx, 574, 626, 314, 92, 16);
+  ctx.fillStyle = boostOn ? 'rgba(45,212,191,0.20)' : 'rgba(41,30,24,0.72)';
+  ctx.fill();
+  ctx.strokeStyle = boostOn ? TEAL : 'rgba(168,162,158,0.32)';
+  ctx.lineWidth = boostOn ? 2.8 : 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = boostOn ? TEAL : MUTED;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(boostOn ? 'CHOOSE -100,000  (since -9 × 6 < 0)' : 'PICK ±100,000 TO MATCH SIGN', 731, 650);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(boostOn ? '× (-100,000)' : '× 100,000', 731, 688);
+
+  // Equation readout
+  ctx.fillStyle = MUTED;
+  ctx.font = '600 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(`${s.max1} × ${s.max2} × 100,000`, 731, 764);
+
+  const prod = s.max1 * s.max2 * 100000;
+  const prodStr = prod.toLocaleString('en-US');
+  K.drawPill(ctx, 731, 822, 314, 58, `= ${prodStr}`, boostOn ? TEAL : GOLD);
+
+  ctx.fillStyle = MUTED;
+  ctx.font = '600 15px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(boostOn ? '(-9) × 6 × (-100,000) = +5,400,000' : 'Always yields a non-negative max', 731, 882);
+
+  // Right code panel
+  K.drawCodePanel(ctx, 960, 250, 896, 486, CODE, s.line, GOLD, 'YOUR SOLUTION  •  solution.cpp');
+
+  // Insight card
+  ctx.save();
+  K.roundRect(ctx, 960, 758, 896, 158, 16);
+  ctx.fillStyle = 'rgba(26,16,11,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(45,212,191,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = TEAL;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('SIGN-FLIP GUARANTEE', 990, 794);
+  ctx.fillStyle = '#f5f5f4';
+  ctx.font = '600 18px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText('• We may overwrite any 1 unused element with +10⁵ or -10⁵.', 990, 834);
+  ctx.fillText('• Matching sign of (a × b) makes product ALWAYS +|a|·|b|·10⁵.', 990, 866);
+  ctx.fillText('• So only the two largest |num| values matter — one linear scan!', 990, 896);
+  ctx.restore();
+
+  // Outro
+  const outroA = K.easeOut(K.seg(t, 22.4, 23.3));
+  K.drawOutroBadge(ctx, outroA, {
+    title: '5,400,000',
+    subtitle: 'max1 = |-9| = 9, max2 = |6| = 6  •  9 × 6 × 100,000',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: GOLD,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, GOLD);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

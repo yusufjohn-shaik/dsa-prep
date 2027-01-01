@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 3872 — Longest Arithmetic Sequence After Changing At Most One Element</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #080d1d;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    canvas { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="../../../scripts/scene_kit.js"></script>
+  <script>
+  (function () {
+    const K = window.Kit;
+    const ctx = K.setupCanvas();
+
+    const PAL = {
+      bg0: '#080d1d',
+      bg1: '#101a35',
+      glow: 'rgba(56,189,248,0.11)',
+      grid: 'rgba(148,163,184,0.045)',
+      accent: '#38bdf8',
+      violet: '#a78bfa',
+      teal: '#2dd4bf',
+      amber: '#f59e0b',
+      rose: '#fb7185',
+      green: '#4ade80',
+      slate: '#94a3b8',
+    };
+
+    const NUMS = [2, 4, 6, 13, 10, 12, 14];
+    const L_FULL = [1, 2, 3, 2, 2, 2, 3];
+    const R_FULL = [3, 2, 2, 2, 3, 2, 1];
+    const N = NUMS.length;
+
+    const CODE = [
+      'a, n = nums, len(nums); L, R = [1]*n, [1]*n',
+      'for i in range(1, n):',
+      '  ok = i>1 and a[i]-a[i-1]==a[i-1]-a[i-2]',
+      '  L[i] = L[i-1]+1 if ok else 2',
+      'for i in range(n-2, -1, -1):',
+      '  ok = i<n-2 and a[i+1]-a[i]==a[i+2]-a[i+1]',
+      '  R[i] = R[i+1]+1 if ok else 2',
+      'ans = max(L)',
+      'for i in range(n):',
+      '  if i>0:   ans = max(ans, L[i-1]+1)',
+      '  if i<n-1: ans = max(ans, R[i+1]+1)',
+      '  if 0<i<n-1 and (a[i+1]-a[i-1])%2==0:',
+      '    d = (a[i+1]-a[i-1]) // 2',
+      '    l = L[i-1] if i>1 and a[i-1]-a[i-2]==d else 1',
+      '    r = R[i+1] if i+2<n and a[i+2]-a[i+1]==d else 1',
+      '    ans = max(ans, l + 1 + r)  # -> return ans',
+    ];
+
+    window.SCENE_DURATION = 30.0;
+    window.PREVIEW_TIME = 22.8;
+    window.SCENE_BEATS = [
+      { t: 0.4,  label: 'Plot elevation',  sfx: 'tick'   },
+      { t: 3.0,  label: 'Build L[] run',   sfx: 'step'   },
+      { t: 7.8,  label: 'Build R[] run',   sfx: 'step'   },
+      { t: 12.6, label: 'ans = max(L)=3',  sfx: 'tick'   },
+      { t: 17.2, label: 'i=2 odd gap',     sfx: 'error'  },
+      { t: 20.6, label: 'Bridge 13 -> 8',  sfx: 'chime'  },
+      { t: 24.4, label: 'Max length = 7',  sfx: 'solved' },
+    ];
+
+    // Coordinate plot geometry inside left stage x:[70..925], y:[215..920]
+    const PX0 = 152, PX1 = 852;
+    const PY_TOP = 286, PY_BOT = 556;
+    const px = (i) => PX0 + (i / (N - 1)) * (PX1 - PX0);
+    const py = (v) => PY_BOT - (v / 15) * (PY_BOT - PY_TOP);
+
+    function drawPlot(ctx, t, bridgeP, activeI, mode, showLRun, showRRun) {
+      ctx.save();
+      K.roundRect(ctx, 84, 232, 828, 368, 18);
+      ctx.fillStyle = 'rgba(12,18,38,0.82)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(56,189,248,0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.slate;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('ELEVATION PROFILE  •  STEP DIFFERENCES (Δ)', 108, 258);
+
+      // Horizontal blueprint guide lines
+      [0, 5, 10, 15].forEach((v) => {
+        const y = py(v);
+        ctx.strokeStyle = 'rgba(148,163,184,0.10)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(126, y);
+        ctx.lineTo(876, y);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(148,163,184,0.55)';
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(v), 118, y);
+      });
+
+      // Compute current displayed value of index 3 (drops 13 -> 8 during bridgeP)
+      const valAt = (i) => (i === 3 ? K.lerp(13, 8, bridgeP) : NUMS[i]);
+
+      // Ghost original pin & drop arrow at i=3 once bridge starts
+      if (bridgeP > 0.02) {
+        const gx = px(3), gy0 = py(13), gy1 = py(8);
+        ctx.save();
+        ctx.strokeStyle = PAL.rose;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(px(2), py(6));
+        ctx.lineTo(gx, gy0);
+        ctx.lineTo(px(4), py(10));
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.arc(gx, gy0, 12, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(251,113,133,0.14)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(251,113,133,0.55)';
+        ctx.stroke();
+        ctx.fillStyle = PAL.rose;
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('13 (old)', gx + 20, gy0);
+
+        K.drawArrow(ctx, gx, gy0 + 16, gx, K.lerp(gy0 + 18, gy1 - 20, bridgeP), PAL.amber, 2.5, 10);
+        ctx.restore();
+      }
+
+      // Highlight chord between i-1 and i+1 during candidate check
+      if (mode === 'odd' && activeI === 2) {
+        ctx.save();
+        ctx.strokeStyle = PAL.rose;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(px(1), py(4));
+        ctx.lineTo(px(3), py(13));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = PAL.rose;
+        ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('13 - 4 = 9 (ODD)', (px(1) + px(3)) / 2 - 14, py(9.4) - 18);
+        ctx.restore();
+      } else if (mode === 'try1' && activeI === 1) {
+        ctx.save();
+        ctx.strokeStyle = PAL.accent;
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(px(0), py(2));
+        ctx.lineTo(px(2), py(6));
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Draw edges & step diffs
+      for (let i = 0; i < N - 1; i++) {
+        const x1 = px(i), y1 = py(valAt(i));
+        const x2 = px(i + 1), y2 = py(valAt(i + 1));
+        const isBridged = bridgeP > 0.65;
+
+        let edgeColor = 'rgba(148,163,184,0.55)';
+        let lw = 3;
+        if (isBridged) {
+          edgeColor = (i === 2 || i === 3) ? PAL.amber : (i < 2 ? PAL.violet : PAL.teal);
+          lw = 4.5;
+        } else if (showLRun && i < 2) {
+          edgeColor = PAL.violet;
+          lw = 4.5;
+        } else if (showRRun && i >= 4) {
+          edgeColor = PAL.teal;
+          lw = 4.5;
+        } else if (i === 2 || i === 3) {
+          edgeColor = 'rgba(251,113,133,0.65)';
+        }
+
+        ctx.save();
+        ctx.strokeStyle = edgeColor;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+
+        // Diff label on edge
+        const dVal = i === 2 && bridgeP > 0.65 ? '+2'
+          : i === 3 && bridgeP > 0.65 ? '+2'
+          : (NUMS[i + 1] - NUMS[i] >= 0 ? `+${NUMS[i + 1] - NUMS[i]}` : `${NUMS[i + 1] - NUMS[i]}`);
+        const mx = (x1 + x2) / 2;
+        const my = (y1 + y2) / 2 + (i === 2 && !isBridged ? -20 : 22);
+        ctx.fillStyle = isBridged ? PAL.green : (edgeColor === 'rgba(251,113,133,0.65)' ? PAL.rose : '#e2e8f0');
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(dVal, mx, my);
+        ctx.restore();
+      }
+
+      // Vertical crosshair on active i
+      if (activeI >= 0 && activeI < N) {
+        ctx.save();
+        ctx.strokeStyle = mode === 'odd' ? PAL.rose : (mode === 'hero' ? PAL.amber : PAL.accent);
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(px(activeI), 278);
+        ctx.lineTo(px(activeI), 564);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Draw nodes
+      for (let i = 0; i < N; i++) {
+        const x = px(i);
+        const y = py(valAt(i));
+        const isAct = i === activeI;
+        const isBridgeNode = i === 3 && bridgeP > 0.35;
+        let fill = '#1e293b';
+        let stroke = '#cbd5e1';
+        if (bridgeP > 0.65) {
+          fill = isBridgeNode ? K.hexAlpha(PAL.amber, 0.32) : (i < 3 ? K.hexAlpha(PAL.violet, 0.3) : K.hexAlpha(PAL.teal, 0.3));
+          stroke = isBridgeNode ? PAL.amber : (i < 3 ? PAL.violet : PAL.teal);
+        } else if (showLRun && i <= 2) {
+          fill = K.hexAlpha(PAL.violet, 0.28); stroke = PAL.violet;
+        } else if (showRRun && i >= 4) {
+          fill = K.hexAlpha(PAL.teal, 0.28); stroke = PAL.teal;
+        }
+        if (isAct && mode === 'odd') { stroke = PAL.rose; }
+        if (isAct && mode === 'hero') { stroke = PAL.amber; }
+
+        ctx.save();
+        if (isAct || isBridgeNode) {
+          ctx.shadowColor = stroke;
+          ctx.shadowBlur = 16;
+        }
+        ctx.beginPath();
+        ctx.arc(x, y, isAct || isBridgeNode ? 17 : 14, 0, Math.PI * 2);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.lineWidth = isAct || isBridgeNode ? 3.5 : 2.5;
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        // Value label above pin
+        const shownNum = isBridgeNode ? Math.round(valAt(i)) : NUMS[i];
+        ctx.fillStyle = isBridgeNode ? PAL.amber : '#f8fafc';
+        ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(shownNum), x, y - 28);
+
+        // Index below baseline
+        ctx.fillStyle = isAct ? '#ffffff' : 'rgba(148,163,184,0.72)';
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(`i=${i}`, x, 580);
+        ctx.restore();
+      }
+
+      // Collinear badge positioned in empty upper-left quadrant (no overlap with pins!)
+      if (bridgeP > 0.72) {
+        ctx.save();
+        ctx.globalAlpha = K.clamp((bridgeP - 0.72) / 0.25);
+        K.drawPill(ctx, 276, 318, 330, 44, 'DIFF=+2 (3+1+3=7)', PAL.amber);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function drawDpTable(ctx, lDoneCount, rDoneCount, activeI, highlightBridge) {
+      const bx = 84, by = 622, bw = 828, bh = 186;
+      ctx.save();
+      K.roundRect(ctx, bx, by, bw, bh, 18);
+      ctx.fillStyle = 'rgba(12,18,38,0.84)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(167,139,250,0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const colW = 92;
+      const startX = bx + 150;
+      const rowLabels = [
+        { txt: 'idx',  y: by + 34,  color: PAL.slate },
+        { txt: 'L[i]', y: by + 84,  color: PAL.violet },
+        { txt: 'R[i]', y: by + 138, color: PAL.teal },
+      ];
+
+      rowLabels.forEach((rl) => {
+        ctx.fillStyle = rl.color;
+        ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(rl.txt, bx + 32, rl.y);
+      });
+
+      for (let i = 0; i < N; i++) {
+        const cx = startX + i * colW + colW / 2;
+        ctx.fillStyle = i === activeI ? '#ffffff' : PAL.slate;
+        ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(i), cx, by + 34);
+
+        // L[i] cell
+        const lFilled = i < lDoneCount;
+        const lHi = highlightBridge && i === 2;
+        K.roundRect(ctx, cx - 36, by + 62, 72, 44, 10);
+        ctx.fillStyle = lHi ? K.hexAlpha(PAL.violet, 0.36) : (lFilled ? K.hexAlpha(PAL.violet, 0.14) : 'rgba(255,255,255,0.03)');
+        ctx.fill();
+        ctx.strokeStyle = lHi ? PAL.violet : (i === activeI ? '#e2e8f0' : 'rgba(167,139,250,0.32)');
+        ctx.lineWidth = lHi ? 3 : 1.5;
+        ctx.stroke();
+        ctx.fillStyle = lFilled ? '#f8fafc' : 'rgba(148,163,184,0.4)';
+        ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(lFilled ? String(L_FULL[i]) : '1', cx, by + 85);
+
+        // R[i] cell
+        const rFilled = i >= N - rDoneCount;
+        const rHi = highlightBridge && i === 4;
+        K.roundRect(ctx, cx - 36, by + 116, 72, 44, 10);
+        ctx.fillStyle = rHi ? K.hexAlpha(PAL.teal, 0.36) : (rFilled ? K.hexAlpha(PAL.teal, 0.14) : 'rgba(255,255,255,0.03)');
+        ctx.fill();
+        ctx.strokeStyle = rHi ? PAL.teal : (i === activeI ? '#e2e8f0' : 'rgba(45,212,191,0.32)');
+        ctx.lineWidth = rHi ? 3 : 1.5;
+        ctx.stroke();
+        ctx.fillStyle = rFilled ? '#f8fafc' : 'rgba(148,163,184,0.4)';
+        ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(rFilled ? String(R_FULL[i]) : '1', cx, by + 139);
+      }
+
+      if (highlightBridge) {
+        ctx.fillStyle = PAL.amber;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('l=3', startX + 2 * colW + colW / 2, by + 174);
+        ctx.fillText('r=3', startX + 4 * colW + colW / 2, by + 174);
+      }
+      ctx.restore();
+    }
+
+    window.renderFrame = function (t) {
+      K.drawBg(ctx, PAL);
+      K.drawHeader(ctx, {
+        lc: 3872,
+        title: 'Longest Arithmetic Sequence (1 Change)',
+        tag: 'DP • PREFIX / SUFFIX',
+        lang: 'Python3',
+        accent: PAL.accent,
+      });
+
+      let caption = 'Replace at most one element to maximize arithmetic run';
+      let capColor = PAL.accent;
+      let codeLine = 0;
+      let lDone = 0;
+      let rDone = 0;
+      let activeI = -1;
+      let bridgeP = 0;
+      let mode = 'idle';
+      let ans = 1;
+      let formulaPill = 'ans = 1';
+      let pillColor = PAL.slate;
+      let showLRun = false;
+      let showRRun = false;
+      let hiBridge = false;
+
+      if (t >= 2.8 && t < 7.6) {
+        const p = K.seg(t, 2.8, 7.6);
+        const idx = Math.min(6, 1 + Math.floor(p * 6));
+        lDone = idx + 1;
+        activeI = idx;
+        codeLine = 3;
+        showLRun = idx >= 2;
+        caption = `Left pass L[${idx}] = ${L_FULL[idx]} (longest AP ending at ${idx})`;
+        capColor = PAL.violet;
+        formulaPill = `L[${idx}] = ${L_FULL[idx]}`;
+        pillColor = PAL.violet;
+      } else if (t >= 7.6 && t < 12.4) {
+        lDone = 7;
+        const p = K.seg(t, 7.6, 12.4);
+        const step = Math.min(5, Math.floor(p * 6));
+        const idx = 5 - step;
+        rDone = step + 2;
+        activeI = idx;
+        codeLine = 6;
+        showLRun = true;
+        showRRun = idx <= 4;
+        caption = `Right pass R[${idx}] = ${R_FULL[idx]} (AP starting at ${idx})`;
+        capColor = PAL.teal;
+        formulaPill = `R[${idx}] = ${R_FULL[idx]}`;
+        pillColor = PAL.teal;
+      } else if (t >= 12.4 && t < 14.4) {
+        lDone = 7; rDone = 7; showLRun = true; showRRun = true;
+        codeLine = 7;
+        ans = 3;
+        caption = 'Baseline without edits: ans = max(L) = 3';
+        capColor = PAL.accent;
+        formulaPill = 'ans = max(L) = 3';
+        pillColor = PAL.accent;
+      } else if (t >= 14.4 && t < 17.0) {
+        lDone = 7; rDone = 7; showLRun = true; showRRun = true;
+        activeI = 1; mode = 'try1';
+        codeLine = 13;
+        ans = 3;
+        caption = 'Try i=1: (6-2) even, d=2, neither neighbor matches -> 3';
+        capColor = PAL.accent;
+        formulaPill = 'i=1: l=1, r=1 -> 3';
+        pillColor = PAL.accent;
+      } else if (t >= 17.0 && t < 19.6) {
+        lDone = 7; rDone = 7; showLRun = true; showRRun = true;
+        activeI = 2; mode = 'odd';
+        codeLine = 11;
+        ans = 3;
+        caption = 'Try i=2: (13 - 4) = 9 is ODD -> cannot bridge integer d';
+        capColor = PAL.rose;
+        formulaPill = 'i=2: odd gap (skip)';
+        pillColor = PAL.rose;
+      } else if (t >= 19.6 && t < 24.2) {
+        lDone = 7; rDone = 7; showLRun = true; showRRun = true;
+        activeI = 3; mode = 'hero'; hiBridge = true;
+        bridgeP = K.easeInOut(K.seg(t, 20.6, 22.2));
+        codeLine = bridgeP < 0.35 ? 12 : (bridgeP < 0.7 ? 14 : 15);
+        ans = bridgeP > 0.65 ? 7 : 4;
+        caption = 'Hero bridge i=3: 13 -> 8 gives d=2, joining 3 + 1 + 3 = 7!';
+        capColor = PAL.amber;
+        formulaPill = bridgeP > 0.65 ? '3 + 1 + 3 = 7  ★' : 'd = (10-6)//2 = 2';
+        pillColor = PAL.amber;
+      } else if (t >= 24.2) {
+        lDone = 7; rDone = 7; bridgeP = 1; hiBridge = true;
+        codeLine = 15;
+        ans = 7;
+        caption = 'Remaining indices cannot beat 7  ->  return 7';
+        capColor = PAL.green;
+        formulaPill = 'RETURN ans = 7';
+        pillColor = PAL.green;
+      }
+
+      K.drawCaption(ctx, caption, capColor, 1);
+
+      drawPlot(ctx, t, bridgeP, activeI, mode, showLRun, showRRun);
+      drawDpTable(ctx, lDone, rDone, activeI, hiBridge);
+
+      // Bottom status pills (well inside x:[70..925], y:[820..900])
+      K.drawPill(ctx, 290, 862, 340, 56, `BEST ans = ${ans}`, ans === 7 ? PAL.green : PAL.accent);
+      K.drawPill(ctx, 690, 862, 370, 56, formulaPill, pillColor);
+
+      // Right: Exact user code panel
+      K.drawCodePanel(ctx, 960, 250, 896, 620, CODE, codeLine, PAL.accent, 'YOUR SOLUTION  •  longestArithmetic(nums)');
+
+      const outroA = K.easeOut(K.seg(t, 26.4, 27.3));
+      K.drawProgress(ctx, t, window.SCENE_DURATION, PAL.accent);
+      K.drawOutroBadge(ctx, outroA, {
+        title: 'Answer: 7',
+        subtitle: 'Change nums[3]: 13 -> 8  =>  [2, 4, 6, 8, 10, 12, 14]',
+        time: 'O(n)',
+        space: 'O(n)',
+        accent: PAL.green,
+      });
+    };
+
+    window.__SCENE_READY = true;
+    window.renderFrame(window.PREVIEW_TIME);
+  })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3551 — Minimum Swaps to Sort by Digit Sum</title>
+<style>html,body{margin:0;background:#0d0917;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const VIOLET = '#c084fc';   // digit sum key
+const GOLD = '#facc15';     // active cycle
+const CYAN = '#22d3ee';     // fixed point / pointer
+const EMERALD = '#34d399';  // completed / visited
+const SLATE = '#64748b';
+
+window.SCENE_DURATION = 30;
+window.PREVIEW_TIME = 19.6;
+
+// Faithful 16-line representation of user's solution.cpp
+const CODE_16 = [
+  'vector<array<int,3>> arr;',
+  'for (int i = 0; i < n; i++) {',
+  '  int num = nums[i], sum = 0;',
+  '  while (num>0) { sum += num%10; num /= 10; }',
+  '  arr.push_back({sum, nums[i], i});',
+  '}',
+  'sort(arr.begin(), arr.end());',
+  'vector<bool> visited(n, false); int swaps = 0;',
+  'for (int i = 0; i < n; i++) {',
+  '  if (visited[i] || arr[i][2]==i) continue;',
+  '  int j = i, cycleLength = 0;',
+  '  while (!visited[j]) {',
+  '    visited[j]=true; j=arr[j][2]; cycleLength++;',
+  '  }',
+  '  swaps += cycleLength - 1;',
+  '} return swaps;',
+];
+
+// Verified input: nums = [24, 12, 31, 42, 13]
+// Sorted arr: (3,12,1), (4,13,4), (4,31,2), (6,24,0), (6,42,3)
+// Cycle: 0 -> 1 -> 4 -> 3 -> 0 (len=4 => swaps=3); i=2 is fixed (orig=2)
+const ITEMS = [
+  { val: 24, dsum: 6, expr: '2+4', orig: 0, sortedIdx: 3 },
+  { val: 12, dsum: 3, expr: '1+2', orig: 1, sortedIdx: 0 },
+  { val: 31, dsum: 4, expr: '3+1', orig: 2, sortedIdx: 2 },
+  { val: 42, dsum: 6, expr: '4+2', orig: 3, sortedIdx: 4 },
+  { val: 13, dsum: 4, expr: '1+3', orig: 4, sortedIdx: 1 },
+];
+
+const SORTED = [
+  { i: 0, dsum: 3, val: 12, orig: 1 },
+  { i: 1, dsum: 4, val: 13, orig: 4 },
+  { i: 2, dsum: 4, val: 31, orig: 2 },
+  { i: 3, dsum: 6, val: 24, orig: 0 },
+  { i: 4, dsum: 6, val: 42, orig: 3 },
+];
+
+const CYCLE_EDGES = [
+  { from: 0, to: 1 },
+  { from: 1, to: 4 },
+  { from: 4, to: 3 },
+  { from: 3, to: 0 },
+];
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Input Array (n=5)',  sfx: 'tick' },
+  { t: 2.8,  label: 'Digit Sum Tuples',   sfx: 'step' },
+  { t: 7.2,  label: 'Sort (sum,val,idx)', sfx: 'step' },
+  { t: 11.2, label: 'Start Cycle i=0',    sfx: 'tick' },
+  { t: 13.8, label: 'Hop 0 -> 1 -> 4',    sfx: 'step' },
+  { t: 17.8, label: 'Hop 4 -> 3 -> 0',    sfx: 'step' },
+  { t: 21.8, label: 'swaps += 4 - 1 = 3', sfx: 'chime' },
+  { t: 23.8, label: 'Skip i=2 (fixed)',   sfx: 'tick' },
+  { t: 26.4, label: 'Solved: 3 Swaps',    sfx: 'solved' },
+];
+
+const CARD_W = 140;
+const CARD_H = 122;
+const CARD_GAP = 20;
+const ROW_X0 = 110;
+const ROW_Y = 264;
+
+function slotX(idx) {
+  return ROW_X0 + idx * (CARD_W + CARD_GAP);
+}
+
+// Orbit coordinates for 5 nodes (top = 0, clockwise)
+const OCX = 497;
+const OCY = 626;
+const ORAD = 136;
+function nodePos(i) {
+  const ang = -Math.PI / 2 + (i * 2 * Math.PI) / 5;
+  return { x: OCX + ORAD * Math.cos(ang), y: OCY + ORAD * Math.sin(ang), ang };
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#0d0917', bg1: '#1a112b', glow: 'rgba(192,132,252,0.11)' });
+  K.drawHeader(ctx, {
+    lc: 3551,
+    title: 'Min Swaps to Sort by Digit Sum',
+    tag: 'SORT + CYCLE DECOMP',
+    lang: 'C++',
+    accent: VIOLET,
+  });
+
+  // Timeline:
+  // 0..2.8: intro
+  // 2.8..7.2: digit sum extraction
+  // 7.2..11.2: sort animation (glide cards 7.2..9.4, hold 9.4..11.2)
+  // 11.2..13.8: start cycle at i=0 (j=0)
+  // 13.8..15.8: visit 0, hop 0->1 (j=1, L=1)
+  // 15.8..17.8: visit 1, hop 1->4 (j=4, L=2)
+  // 17.8..19.8: visit 4, hop 4->3 (j=3, L=3)
+  // 19.8..21.8: visit 3, hop 3->0 (j=0 visited!, L=4)
+  // 21.8..23.8: swaps += 4 - 1 = 3
+  // 23.8..26.4: skip remaining (i=2 fixed)
+  // 26.4..30.0: outro badge
+  const pSort = K.easeInOut(K.seg(t, 7.2, 9.4));
+  const pOutro = K.easeInOut(K.seg(t, 26.4, 27.8));
+
+  const visited = [false, false, false, false, false];
+  let hopCount = 0; // 0..4
+  let curI = -1;
+  let curJ = -1;
+  let cycLen = 0;
+  let swaps = 0;
+  let line = 0;
+  let cap = 'Sort [24, 12, 31, 42, 13] by (digitSum, value) using min swaps';
+  let capCol = VIOLET;
+
+  if (t >= 2.8 && t < 7.2) {
+    line = 4;
+    cap = 'Compute {sum, val, origIdx}: sums are [6, 3, 4, 6, 4]';
+    capCol = VIOLET;
+  } else if (t >= 7.2 && t < 11.2) {
+    line = 6;
+    cap = 'Sort tuples: ties break by value (13 < 31, 24 < 42)';
+    capCol = CYAN;
+  } else if (t >= 11.2 && t < 13.8) {
+    curI = 0; curJ = 0; line = 10;
+    cap = 'i=0: arr[0][2]=1 ≠ 0 → enter cycle starting at j=0';
+    capCol = GOLD;
+  } else if (t >= 13.8 && t < 15.8) {
+    curI = 0; curJ = 1; hopCount = 1; cycLen = 1; visited[0] = true; line = 12;
+    cap = 'Mark visited[0], jump j = arr[0][2] = 1  (cycleLen = 1)';
+    capCol = GOLD;
+  } else if (t >= 15.8 && t < 17.8) {
+    curI = 0; curJ = 4; hopCount = 2; cycLen = 2; visited[0] = visited[1] = true; line = 12;
+    cap = 'Mark visited[1], jump j = arr[1][2] = 4  (cycleLen = 2)';
+    capCol = GOLD;
+  } else if (t >= 17.8 && t < 19.8) {
+    curI = 0; curJ = 3; hopCount = 3; cycLen = 3; visited[0] = visited[1] = visited[4] = true; line = 12;
+    cap = 'Mark visited[4], jump j = arr[4][2] = 3  (cycleLen = 3)';
+    capCol = GOLD;
+  } else if (t >= 19.8 && t < 21.8) {
+    curI = 0; curJ = 0; hopCount = 4; cycLen = 4;
+    visited[0] = visited[1] = visited[4] = visited[3] = true; line = 12;
+    cap = 'Mark visited[3], jump j=0 (already visited!)  cycleLen = 4';
+    capCol = EMERALD;
+  } else if (t >= 21.8 && t < 23.8) {
+    curI = 0; hopCount = 4; cycLen = 4; swaps = 3;
+    visited[0] = visited[1] = visited[4] = visited[3] = true; line = 14;
+    cap = 'Cycle 0→1→4→3→0 has length 4  →  swaps += 4 − 1 = 3!';
+    capCol = EMERALD;
+  } else if (t >= 23.8) {
+    curI = 2; hopCount = 4; cycLen = 4; swaps = 3;
+    visited[0] = visited[1] = visited[4] = visited[3] = true; line = 9;
+    cap = 'Skip i=1,3,4 (visited) & i=2 (orig=2 fixed) → return 3!';
+    capCol = EMERALD;
+  }
+
+  K.drawCaption(ctx, cap, capCol);
+
+  // Top section label
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(
+    pSort < 0.5 ? 'nums[i]  →  {digitSum, val, origIdx}' : 'SORTED arr[i] = {sum, val, origIdx}',
+    OCX, 236
+  );
+
+  // Top Cards: glide from orig slot to sortedIdx
+  ITEMS.forEach((it) => {
+    const x = K.lerp(slotX(it.orig), slotX(it.sortedIdx), pSort);
+    const y = ROW_Y;
+    const isSortedView = pSort > 0.5;
+    const isVisited = isSortedView && visited[it.sortedIdx];
+    const isFixed = isSortedView && it.sortedIdx === it.orig;
+    const isActive = isSortedView && (curJ === it.sortedIdx || (t >= 11.2 && t < 13.8 && it.sortedIdx === 0));
+
+    K.roundRect(ctx, x, y, CARD_W, CARD_H, 16);
+    ctx.fillStyle = isVisited ? 'rgba(52,211,153,0.16)' :
+      isFixed ? 'rgba(34,211,238,0.12)' :
+      'rgba(24,16,42,0.92)';
+    ctx.fill();
+    ctx.strokeStyle = isActive ? GOLD :
+      isVisited ? EMERALD :
+      isFixed ? CYAN :
+      'rgba(192,132,252,0.38)';
+    ctx.lineWidth = isActive ? 3.2 : 1.8;
+    ctx.stroke();
+
+    // Top index strip
+    const displayIdx = isSortedView ? it.sortedIdx : it.orig;
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`i = ${displayIdx}`, x + CARD_W / 2, y + 22);
+
+    // Big value
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 32px "Adwaita Mono", monospace';
+    ctx.fillText(String(it.val), x + CARD_W / 2, y + 54);
+
+    // Digit sum chip
+    if (t >= 2.8) {
+      K.roundRect(ctx, x + 16, y + 76, CARD_W - 32, 34, 10);
+      ctx.fillStyle = isFixed ? 'rgba(34,211,238,0.18)' : 'rgba(192,132,252,0.18)';
+      ctx.fill();
+      ctx.fillStyle = isFixed ? CYAN : VIOLET;
+      ctx.font = '700 15px "Adwaita Mono", monospace';
+      ctx.fillText(
+        isSortedView ? `Σ=${it.dsum}  o:${it.orig}` : `${it.expr} = ${it.dsum}`,
+        x + CARD_W / 2, y + 94
+      );
+    } else {
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 15px "Adwaita Mono", monospace';
+      ctx.fillText(`orig:${it.orig}`, x + CARD_W / 2, y + 94);
+    }
+  });
+
+  // ===== MIDDLE: Cycle Orbit Ring & Side Cards (y: 422..826) =====
+  K.roundRect(ctx, 84, 422, 830, 408, 18);
+  ctx.fillStyle = 'rgba(20,14,34,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(192,132,252,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('PERMUTATION CYCLE GRAPH  (edge: j → arr[j][2])', OCX, 452);
+
+  // Subtle dashed ring guide
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.arc(OCX, OCY, ORAD, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Draw directed cycle edges
+  CYCLE_EDGES.forEach((e, idx) => {
+    const a = nodePos(e.from);
+    const b = nodePos(e.to);
+    const active = idx < hopCount;
+    const isLatest = idx === hopCount - 1 && t < 21.8;
+
+    // Slight curve toward/away from center
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = Math.hypot(dx, dy);
+    const ux = dx / len;
+    const uy = dy / len;
+    const sx = a.x + ux * 42;
+    const sy = a.y + uy * 42;
+    const ex = b.x - ux * 44;
+    const ey = b.y - uy * 44;
+
+    if (pSort >= 0.9) {
+      K.drawArrow(
+        ctx, sx, sy, ex, ey,
+        isLatest ? GOLD : active ? EMERALD : 'rgba(192,132,252,0.25)',
+        active ? 4 : 2,
+        active ? 13 : 9
+      );
+    }
+    // Suppress unused vars warning visually
+    void mx; void my;
+  });
+
+  // Self-loop hint for fixed node 2
+  const p2 = nodePos(2);
+  ctx.save();
+  ctx.strokeStyle = t >= 23.8 ? CYAN : 'rgba(34,211,238,0.45)';
+  ctx.lineWidth = t >= 23.8 ? 3 : 2;
+  ctx.beginPath();
+  ctx.arc(p2.x + 26, p2.y + 30, 18, 0.2, Math.PI * 1.7);
+  ctx.stroke();
+  ctx.restore();
+
+  // Draw 5 orbit nodes
+  SORTED.forEach((s) => {
+    const pos = nodePos(s.i);
+    const isFixed = s.i === s.orig;
+    const isVis = visited[s.i];
+    const isCurr = curJ === s.i && t >= 11.2 && t < 21.8;
+
+    ctx.beginPath();
+    ctx.arc(pos.x, pos.y, 38, 0, Math.PI * 2);
+    ctx.fillStyle = isCurr ? 'rgba(250,204,21,0.24)' :
+      isVis ? 'rgba(52,211,153,0.22)' :
+      isFixed ? 'rgba(34,211,238,0.16)' :
+      'rgba(30,22,52,0.96)';
+    ctx.fill();
+    ctx.strokeStyle = isCurr ? GOLD :
+      isVis ? EMERALD :
+      isFixed ? CYAN : VIOLET;
+    ctx.lineWidth = isCurr ? 4 : 2.2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 20px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`i=${s.i}`, pos.x, pos.y - 8);
+    ctx.fillStyle = isFixed ? CYAN : '#cbd5e1';
+    ctx.font = '600 15px "Adwaita Mono", monospace';
+    ctx.fillText(`→${s.orig}`, pos.x, pos.y + 15);
+
+    if (isVis) {
+      ctx.fillStyle = EMERALD;
+      ctx.beginPath();
+      ctx.arc(pos.x + 26, pos.y - 26, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#052e16';
+      ctx.font = '800 15px "Adwaita Sans", sans-serif';
+      ctx.fillText('✓', pos.x + 26, pos.y - 25);
+    }
+  });
+
+  // Left mini-card: visited[] checklist (x: 102..262, y: 492..772)
+  K.roundRect(ctx, 102, 492, 160, 280, 14);
+  ctx.fillStyle = 'rgba(13,9,23,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.fillStyle = EMERALD;
+  ctx.font = '700 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('visited[i]', 182, 520);
+
+  for (let i = 0; i < 5; i++) {
+    const vy = 560 + i * 44;
+    K.roundRect(ctx, 118, vy - 16, 128, 32, 8);
+    ctx.fillStyle = visited[i] ? 'rgba(52,211,153,0.18)' :
+      i === 2 && t >= 23.8 ? 'rgba(34,211,238,0.14)' : 'rgba(255,255,255,0.04)';
+    ctx.fill();
+    ctx.fillStyle = visited[i] ? EMERALD : i === 2 && t >= 23.8 ? CYAN : '#94a3b8';
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    const label = visited[i] ? `[${i}] true` : i === 2 && t >= 23.8 ? `[2] fix` : `[${i}] false`;
+    ctx.fillText(label, 182, vy + 1);
+  }
+
+  // Right mini-card: Cycle summary (x: 724..898, y: 492..772)
+  K.roundRect(ctx, 724, 492, 174, 280, 14);
+  ctx.fillStyle = 'rgba(13,9,23,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(250,204,21,0.28)';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  ctx.fillStyle = GOLD;
+  ctx.font = '700 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('CYCLE MATH', 811, 520);
+
+  const traceLines = [
+    { txt: '0 → 1', show: hopCount >= 1 },
+    { txt: '1 → 4', show: hopCount >= 2 },
+    { txt: '4 → 3', show: hopCount >= 3 },
+    { txt: '3 → 0 ↺', show: hopCount >= 4 },
+  ];
+  traceLines.forEach((tl, k) => {
+    ctx.fillStyle = tl.show ? (k === 3 ? EMERALD : GOLD) : '#475569';
+    ctx.font = '700 17px "Adwaita Mono", monospace';
+    ctx.fillText(tl.show ? tl.txt : '· · ·', 811, 566 + k * 34);
+  });
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.beginPath();
+  ctx.moveTo(744, 700);
+  ctx.lineTo(878, 700);
+  ctx.stroke();
+
+  ctx.fillStyle = swaps > 0 ? EMERALD : '#94a3b8';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.fillText(`L = ${cycLen}`, 811, 726);
+  ctx.fillText(swaps > 0 ? `+ (4 − 1) = +3` : `swaps += L−1`, 811, 754);
+
+  // Bottom pills (y=882, h=52 -> bottom=908 <= 920)
+  K.drawPill(ctx, 198, 882, 196, 52, `i = ${curI >= 0 ? curI : '—'}`, curI >= 0 ? CYAN : SLATE);
+  K.drawPill(ctx, 496, 882, 260, 52, `cycleLen = ${cycLen}`, cycLen === 4 ? EMERALD : cycLen > 0 ? GOLD : SLATE);
+  K.drawPill(ctx, 792, 882, 224, 52, `swaps = ${swaps}`, swaps === 3 ? EMERALD : SLATE);
+
+  // Code panel (x=960, y=250, w=896, h=592)
+  K.drawCodePanel(ctx, 960, 250, 896, 592, CODE_16, line, VIOLET, 'SOLUTION.CPP  •  DIGIT SUM + CYCLES');
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, VIOLET);
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Answer: 3 Swaps',
+    subtitle: '4-cycle (0→1→4→3→0) takes 4−1 = 3 swaps; i=2 stays fixed',
+    time: 'O(n log n)',
+    space: 'O(n)',
+    accent: EMERALD,
+  });
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

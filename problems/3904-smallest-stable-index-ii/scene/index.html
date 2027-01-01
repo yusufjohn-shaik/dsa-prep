@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 3904 — Smallest Stable Index II</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #0a0f14;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    canvas { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="../../../scripts/scene_kit.js"></script>
+  <script>
+  (function () {
+    const K = window.Kit;
+    const ctx = K.setupCanvas();
+
+    const PAL = {
+      bg0: '#0a0f14',
+      bg1: '#141e28',
+      glow: 'rgba(34,211,238,0.10)',
+      grid: 'rgba(255,255,255,0.032)',
+      accent: '#22d3ee',
+      orange: '#fb923c',
+      sky: '#38bdf8',
+      green: '#4ade80',
+      red: '#f43f5e',
+      slate: '#94a3b8',
+    };
+
+    const NUMS = [3, 0, 5, 1, 6, 4, 5];
+    const KVAL = 2;
+    const MAXX = [3, 3, 5, 5, 6, 6, 6];
+    const MINN = [0, 0, 1, 1, 4, 4, 5];
+    const DIFF = [3, 3, 4, 4, 2, 2, 1];
+    const N = NUMS.length;
+
+    const CODE = [
+      'def firstStableIndex(self, nums, k):',
+      '    n = len(nums)',
+      '    if n == 0: return -1',
+      '    maxx, minn = [0]*n, [0]*n',
+      '    maxx[0] = nums[0]',
+      '    for i in range(1, n):',
+      '        maxx[i] = max(maxx[i-1], nums[i])',
+      '    minn[n-1] = nums[n-1]',
+      '    for i in range(n-2, -1, -1):',
+      '        minn[i] = min(minn[i+1], nums[i])',
+      '    for i in range(n):',
+      '        if maxx[i] - minn[i] <= k:',
+      '            return i',
+      '    return -1',
+    ];
+
+    window.SCENE_DURATION = 25.0;
+    window.PREVIEW_TIME = 18.8;
+    window.SCENE_BEATS = [
+      { t: 0.4,  label: 'Bars & k = 2',    sfx: 'tick'   },
+      { t: 2.8,  label: 'Prefix max rail', sfx: 'step'   },
+      { t: 7.6,  label: 'Suffix min rail', sfx: 'step'   },
+      { t: 12.6, label: 'Caliper i=0..3',  sfx: 'error'  },
+      { t: 17.2, label: 'i=4 stable (<=2)',sfx: 'solved' },
+    ];
+
+    // Seismograph chart geometry inside x:[70..925], y:[215..920]
+    const GX0 = 132, GX1 = 876;
+    const GY_TOP = 310, GY_BOT = 568;
+    const colPitch = (GX1 - GX0) / N;
+    const colCx = (i) => GX0 + i * colPitch + colPitch / 2;
+    const valY = (v) => GY_BOT - (v / 7) * (GY_BOT - GY_TOP);
+
+    function drawChart(ctx, mxCount, mnCount, scanI, found) {
+      ctx.save();
+      K.roundRect(ctx, 84, 272, 828, 336, 18);
+      ctx.fillStyle = 'rgba(12,18,26,0.84)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(34,211,238,0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Horizontal value lines
+      [0, 2, 4, 6].forEach((v) => {
+        const y = valY(v);
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(GX0 - 8, y);
+        ctx.lineTo(GX1, y);
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(148,163,184,0.6)';
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(v), GX0 - 16, y);
+      });
+
+      // Shaded stability corridor once both rails exist
+      if (mxCount >= 7 && mnCount >= 7) {
+        ctx.save();
+        ctx.beginPath();
+        for (let i = 0; i < N; i++) {
+          const x = colCx(i), y = valY(MAXX[i]);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        for (let i = N - 1; i >= 0; i--) {
+          ctx.lineTo(colCx(i), valY(MINN[i]));
+        }
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(34,211,238,0.08)';
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Vertical bars for nums[i]
+      for (let i = 0; i < N; i++) {
+        const cx = colCx(i);
+        const bw = 42;
+        const top = valY(NUMS[i]);
+        const h = Math.max(8, GY_BOT - top);
+        K.roundRect(ctx, cx - bw / 2, top, bw, h, 8);
+        const isHit = found && i === 4;
+        ctx.fillStyle = isHit ? K.hexAlpha(PAL.green, 0.34) : 'rgba(148,163,184,0.18)';
+        ctx.fill();
+        ctx.strokeStyle = isHit ? PAL.green : 'rgba(148,163,184,0.40)';
+        ctx.lineWidth = isHit ? 2.5 : 1.5;
+        ctx.stroke();
+
+        // Bar value inside/above (keep readable above caliper tint)
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(NUMS[i]), cx, NUMS[i] === 0 ? GY_BOT - 18 : top + 20);
+
+        // Index label
+        ctx.fillStyle = i === scanI ? '#ffffff' : 'rgba(148,163,184,0.68)';
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(`i=${i}`, cx, GY_BOT + 22);
+      }
+
+      // Upper rail: maxx[] (left -> right, orange)
+      if (mxCount > 0) {
+        ctx.save();
+        ctx.strokeStyle = PAL.orange;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let i = 0; i < mxCount; i++) {
+          const x = colCx(i), y = valY(MAXX[i]);
+          if (i === 0) ctx.moveTo(x, y);
+          else { ctx.lineTo(x, valY(MAXX[i - 1])); ctx.lineTo(x, y); }
+        }
+        ctx.stroke();
+        for (let i = 0; i < mxCount; i++) {
+          const x = colCx(i), y = valY(MAXX[i]);
+          ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2);
+          ctx.fillStyle = PAL.orange; ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Lower rail: minn[] (right -> left, sky)
+      if (mnCount > 0) {
+        const startIdx = N - mnCount;
+        ctx.save();
+        ctx.strokeStyle = PAL.sky;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        for (let i = N - 1; i >= startIdx; i--) {
+          const x = colCx(i), y = valY(MINN[i]);
+          if (i === N - 1) ctx.moveTo(x, y);
+          else { ctx.lineTo(x, valY(MINN[i + 1])); ctx.lineTo(x, y); }
+        }
+        ctx.stroke();
+        for (let i = N - 1; i >= startIdx; i--) {
+          const x = colCx(i), y = valY(MINN[i]);
+          ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2);
+          ctx.fillStyle = PAL.sky; ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      // Vertical stability caliper at scanI
+      if (scanI >= 0 && scanI < N) {
+        const cx = colCx(scanI);
+        const yTop = valY(MAXX[scanI]);
+        const yBot = valY(MINN[scanI]);
+        const ok = DIFF[scanI] <= KVAL;
+        const cColor = ok ? PAL.green : PAL.red;
+
+        ctx.save();
+        // Translucent band
+        K.roundRect(ctx, cx - 28, yTop - 6, 56, yBot - yTop + 12, 10);
+        ctx.fillStyle = K.hexAlpha(cColor, 0.16);
+        ctx.fill();
+        ctx.strokeStyle = cColor;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Caliper bracket ticks (flanking bars so value stays unobstructed)
+        ctx.beginPath();
+        ctx.moveTo(cx - 28, yTop); ctx.lineTo(cx + 28, yTop);
+        ctx.moveTo(cx - 28, yBot); ctx.lineTo(cx + 28, yBot);
+        ctx.stroke();
+
+        // Gap callout badge
+        const badgeY = Math.max(298, yTop - 26);
+        K.roundRect(ctx, cx - 68, badgeY - 14, 136, 28, 14);
+        ctx.fillStyle = cColor;
+        ctx.fill();
+        ctx.fillStyle = '#071110';
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ok ? `Δ=${DIFF[scanI]} <= 2 ✓` : `Δ=${DIFF[scanI]} > 2 ✗`, cx, badgeY + 1);
+        ctx.restore();
+      }
+
+      // Legend tags top inside chart
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PAL.orange;
+      ctx.fillText('● maxx[0..i]', 108, 290);
+      ctx.fillStyle = PAL.sky;
+      ctx.fillText('● minn[i..n-1]', 266, 290);
+      ctx.restore();
+    }
+
+    function drawTable(ctx, mxCount, mnCount, checkedUpTo, activeI) {
+      const bx = 84, by = 632, bw = 828, bh = 250;
+      ctx.save();
+      K.roundRect(ctx, bx, by, bw, bh, 18);
+      ctx.fillStyle = 'rgba(12,18,26,0.86)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(34,211,238,0.20)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      const colW = 90;
+      const startX = bx + 168;
+      const rows = [
+        { lbl: 'idx',  y: by + 36,  color: PAL.slate },
+        { lbl: 'maxx', y: by + 88,  color: PAL.orange },
+        { lbl: 'minn', y: by + 144, color: PAL.sky },
+        { lbl: 'diff', y: by + 206, color: PAL.accent },
+      ];
+      rows.forEach((r) => {
+        ctx.fillStyle = r.color;
+        ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(r.lbl, bx + 28, r.y);
+      });
+
+      for (let i = 0; i < N; i++) {
+        const cx = startX + i * colW + colW / 2;
+        ctx.fillStyle = i === activeI ? '#ffffff' : PAL.slate;
+        ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(i), cx, by + 36);
+
+        // maxx cell
+        const mxOk = i < mxCount;
+        K.roundRect(ctx, cx - 34, by + 66, 68, 44, 10);
+        ctx.fillStyle = mxOk ? K.hexAlpha(PAL.orange, 0.16) : 'rgba(255,255,255,0.03)';
+        ctx.fill();
+        ctx.strokeStyle = mxOk ? PAL.orange : 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = mxOk ? '#f8fafc' : 'rgba(148,163,184,0.35)';
+        ctx.font = '700 21px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(mxOk ? String(MAXX[i]) : '-', cx, by + 89);
+
+        // minn cell
+        const mnOk = i >= N - mnCount;
+        K.roundRect(ctx, cx - 34, by + 122, 68, 44, 10);
+        ctx.fillStyle = mnOk ? K.hexAlpha(PAL.sky, 0.16) : 'rgba(255,255,255,0.03)';
+        ctx.fill();
+        ctx.strokeStyle = mnOk ? PAL.sky : 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = mnOk ? '#f8fafc' : 'rgba(148,163,184,0.35)';
+        ctx.fillText(mnOk ? String(MINN[i]) : '-', cx, by + 145);
+
+        // diff cell
+        const checked = i <= checkedUpTo;
+        const ok = DIFF[i] <= KVAL;
+        K.roundRect(ctx, cx - 34, by + 182, 68, 48, 10);
+        ctx.fillStyle = checked ? K.hexAlpha(ok ? PAL.green : PAL.red, 0.22) : 'rgba(255,255,255,0.03)';
+        ctx.fill();
+        ctx.strokeStyle = checked ? (ok ? PAL.green : PAL.red) : 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = (checked && ok) || i === activeI ? 3 : 1.5;
+        ctx.stroke();
+        ctx.fillStyle = checked ? '#ffffff' : 'rgba(148,163,184,0.35)';
+        ctx.fillText(checked ? String(DIFF[i]) : '-', cx, by + 207);
+      }
+      ctx.restore();
+    }
+
+    window.renderFrame = function (t) {
+      K.drawBg(ctx, PAL);
+      K.drawHeader(ctx, {
+        lc: 3904,
+        title: 'Smallest Stable Index II',
+        tag: 'PREFIX MAX • SUFFIX MIN',
+        lang: 'Python3',
+        accent: PAL.accent,
+      });
+
+      let mxCount = 0;
+      let mnCount = 0;
+      let scanI = -1;
+      let checkedUpTo = -1;
+      let found = false;
+      let caption = 'Find first i with max(0..i) - min(i..n-1) <= k = 2';
+      let capColor = PAL.accent;
+      let codeLine = 0;
+      let statusLabel = 'SCANNING...';
+      let statusColor = PAL.slate;
+
+      if (t >= 2.6 && t < 7.4) {
+        const p = K.seg(t, 2.6, 7.4);
+        const idx = Math.min(6, Math.floor(p * 7));
+        mxCount = idx + 1;
+        codeLine = idx === 0 ? 4 : 6;
+        caption = `Pass 1 (prefix max): maxx[${idx}] = ${MAXX[idx]}`;
+        capColor = PAL.orange;
+        statusLabel = `maxx[${idx}] = ${MAXX[idx]}`;
+        statusColor = PAL.orange;
+      } else if (t >= 7.4 && t < 12.2) {
+        mxCount = 7;
+        const p = K.seg(t, 7.4, 12.2);
+        const step = Math.min(6, Math.floor(p * 7));
+        const idx = 6 - step;
+        mnCount = step + 1;
+        codeLine = idx === 6 ? 7 : 9;
+        caption = `Pass 2 (suffix min): minn[${idx}] = ${MINN[idx]}`;
+        capColor = PAL.sky;
+        statusLabel = `minn[${idx}] = ${MINN[idx]}`;
+        statusColor = PAL.sky;
+      } else if (t >= 12.2 && t < 17.0) {
+        mxCount = 7; mnCount = 7;
+        const p = K.seg(t, 12.2, 17.0);
+        const idx = Math.min(3, Math.floor(p * 4));
+        scanI = idx;
+        checkedUpTo = idx;
+        codeLine = 11;
+        caption = `i=${idx}: ${MAXX[idx]} - ${MINN[idx]} = ${DIFF[idx]} > 2 (unstable)`;
+        capColor = PAL.red;
+        statusLabel = `i=${idx} UNSTABLE`;
+        statusColor = PAL.red;
+      } else if (t >= 17.0) {
+        mxCount = 7; mnCount = 7;
+        scanI = 4;
+        checkedUpTo = 4;
+        found = true;
+        codeLine = 12;
+        caption = 'i=4: 6 - 4 = 2 <= 2! Return smallest stable index 4';
+        capColor = PAL.green;
+        statusLabel = 'RETURN i = 4';
+        statusColor = PAL.green;
+      }
+
+      K.drawCaption(ctx, caption, capColor, 1);
+
+      // Top pills above chart inside x:[70..925], y:[215..266]
+      K.drawPill(ctx, 210, 238, 224, 44, `k = ${KVAL} LIMIT`, PAL.accent);
+      K.drawPill(ctx, 680, 238, 340, 44, statusLabel, statusColor);
+
+      drawChart(ctx, mxCount, mnCount, scanI, found);
+      drawTable(ctx, mxCount, mnCount, checkedUpTo, scanI);
+
+      // Right: Exact user code panel
+      K.drawCodePanel(ctx, 960, 250, 896, 540, CODE, codeLine, PAL.accent, 'YOUR SOLUTION  •  firstStableIndex(nums, k)');
+
+      // Compact note below code panel
+      ctx.save();
+      K.roundRect(ctx, 960, 810, 896, 82, 16);
+      ctx.fillStyle = 'rgba(12,18,26,0.82)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(74,222,128,0.24)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = PAL.slate;
+      ctx.font = '600 19px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('Precompute maxx[] & minn[] in O(n) -> early return on first <= k', 1408, 852);
+      ctx.restore();
+
+      const outroA = K.easeOut(K.seg(t, 21.4, 22.3));
+      K.drawProgress(ctx, t, window.SCENE_DURATION, PAL.accent);
+      K.drawOutroBadge(ctx, outroA, {
+        title: 'Answer: Index 4',
+        subtitle: 'maxx[4] - minn[4] = 6 - 4 = 2  <=  k = 2',
+        time: 'O(n)',
+        space: 'O(n)',
+        accent: PAL.green,
+      });
+    };
+
+    window.__SCENE_READY = true;
+    window.renderFrame(window.PREVIEW_TIME);
+  })();
+  </script>
+</body>
+</html>

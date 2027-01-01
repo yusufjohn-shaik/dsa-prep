@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3644 — Max K to Sort a Permutation</title>
+<style>html,body{margin:0;background:#0a0616;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#0a0616',
+  bg1: '#17102c',
+  glow: 'rgba(167,139,250,0.11)',
+  grid: 'rgba(167,139,250,0.045)',
+};
+const VIOLET = '#a78bfa';
+const LIME = '#4ade80';
+const ROSE = '#fb7185';
+const AMBER = '#fbbf24';
+const MUTED = '#94a3b8';
+
+window.SCENE_DURATION = 27;
+window.PREVIEW_TIME = 17.6;
+
+const CODE = [
+  'class Solution {',
+  'public:',
+  '  int sortPermutation(vector<int>& nums) {',
+  '    int ans = -1;',
+  '    for (int i = 0; i < nums.size(); i++) {',
+  '      if (nums[i] != i) {',
+  '        ans &= nums[i];',
+  '      }',
+  '    }',
+  '    return max(ans, 0);',
+  '  }',
+  '};',
+];
+
+const NUMS = [0, 1, 6, 7, 4, 5, 3, 2];
+const toBin3 = (x) => (x & 7).toString(2).padStart(3, '0');
+
+// Timeline steps exact to user code
+const EVENTS = [
+  { t0: 0.0, t1: 2.5, i: -1, ans: -1, mask: 7, line: 3, caption: 'Start ans = -1 (...111₂): all 3 bit-rails live', cutBits: [] },
+  { t0: 2.5, t1: 3.7, i: 0, ans: -1, mask: 7, line: 5, caption: 'i=0: nums[0]==0 (in place) → skip', cutBits: [] },
+  { t0: 3.7, t1: 4.9, i: 1, ans: -1, mask: 7, line: 5, caption: 'i=1: nums[1]==1 (in place) → skip', cutBits: [] },
+  { t0: 4.9, t1: 8.6, i: 2, ans: 6, mask: 6, line: 6, caption: 'i=2: 6 != 2 → ans &= 110₂  (bit 0 severed!)', cutBits: [0] },
+  { t0: 8.6, t1: 11.8, i: 3, ans: 6, mask: 6, line: 6, caption: 'i=3: 7 != 3 → ans &= 111₂  (rails stay 110₂)', cutBits: [] },
+  { t0: 11.8, t1: 13.0, i: 4, ans: 6, mask: 6, line: 5, caption: 'i=4: nums[4]==4 (in place) → skip', cutBits: [] },
+  { t0: 13.0, t1: 14.2, i: 5, ans: 6, mask: 6, line: 5, caption: 'i=5: nums[5]==5 (in place) → skip', cutBits: [] },
+  { t0: 14.2, t1: 19.0, i: 6, ans: 2, mask: 2, line: 6, caption: 'i=6: 3 != 6 → ans &= 011₂  (bit 2 severed!)', cutBits: [2] },
+  { t0: 19.0, t1: 22.0, i: 7, ans: 2, mask: 2, line: 6, caption: 'i=7: 2 != 7 → ans &= 010₂  (bit 1 survives!)', cutBits: [] },
+  { t0: 22.0, t1: 27.0, i: 8, ans: 2, mask: 2, line: 9, caption: 'Return max(2, 0) = 2  (010₂ max valid k)', cutBits: [] },
+];
+
+// Which misplaced step severed each bit
+const BIT_CUT_BY = { 0: { stepIdx: 2, val: 6 }, 1: null, 2: { stepIdx: 6, val: 3 } };
+
+window.SCENE_BEATS = [
+  { t: 0.4, label: 'ans = -1 (...111)', sfx: 'tick' },
+  { t: 2.7, label: 'Skip fixed 0, 1', sfx: 'tick' },
+  { t: 5.4, label: '6 (110) cuts bit 0', sfx: 'error' },
+  { t: 9.0, label: '7 (111) keeps 110', sfx: 'step' },
+  { t: 12.0, label: 'Skip fixed 4, 5', sfx: 'tick' },
+  { t: 14.8, label: '3 (011) cuts bit 2', sfx: 'error' },
+  { t: 19.4, label: '2 (010) locks 010', sfx: 'chime' },
+  { t: 23.5, label: 'Answer k = 2', sfx: 'solved' },
+];
+
+function drawCard(x, y, w, h, title, color) {
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 16);
+  ctx.fillStyle = 'rgba(14,10,28,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(167,139,250,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  if (title) {
+    ctx.fillStyle = color;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(title, x + 20, y + 22);
+  }
+  ctx.restore();
+}
+
+function getEv(t) {
+  for (let idx = 0; idx < EVENTS.length; idx++) {
+    if (t < EVENTS[idx].t1 || idx === EVENTS.length - 1) {
+      const ev = EVENTS[idx];
+      return { ev, idx, local: K.clamp((t - ev.t0) / Math.max(0.01, ev.t1 - ev.t0)) };
+    }
+  }
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 3644,
+    title: 'Max K to Sort a Permutation',
+    tag: 'Bitwise AND  •  Math',
+    lang: 'C++',
+    accent: VIOLET,
+  });
+
+  const { ev, idx: evIdx, local } = getEv(t);
+  K.drawCaption(ctx, ev.caption, ev.cutBits.length > 0 && local > 0.25 ? ROSE : ev.i === 8 ? LIME : VIOLET, 1);
+
+  // Top strip: Permutation array
+  drawCard(74, 224, 846, 174, 'nums[i]   (misplaced values feed the AND filter)', VIOLET);
+  const cx0 = 96, cy0 = 266, cw = 91, gap = 10, ch = 96;
+  NUMS.forEach((v, i) => {
+    const x = cx0 + i * (cw + gap);
+    const fixed = v === i;
+    const active = ev.i === i;
+    const done = ev.i > i;
+    K.roundRect(ctx, x, cy0, cw, ch, 12);
+    if (active) {
+      ctx.fillStyle = fixed ? 'rgba(74,222,128,0.18)' : 'rgba(167,139,250,0.26)';
+      ctx.strokeStyle = fixed ? LIME : VIOLET;
+      ctx.lineWidth = 3;
+    } else if (done && !fixed) {
+      ctx.fillStyle = 'rgba(167,139,250,0.11)';
+      ctx.strokeStyle = 'rgba(167,139,250,0.45)';
+      ctx.lineWidth = 1.6;
+    } else if (done && fixed) {
+      ctx.fillStyle = 'rgba(74,222,128,0.08)';
+      ctx.strokeStyle = 'rgba(74,222,128,0.32)';
+      ctx.lineWidth = 1.4;
+    } else {
+      ctx.fillStyle = 'rgba(30,27,50,0.68)';
+      ctx.strokeStyle = 'rgba(148,163,184,0.24)';
+      ctx.lineWidth = 1.4;
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    // Status corner dot / check
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = fixed ? LIME : (active || done) ? AMBER : 'rgba(148,163,184,0.4)';
+    ctx.fillText(fixed ? '✓' : '≠', x + cw - 8, cy0 + 6);
+
+    // Value
+    ctx.fillStyle = active ? '#f8fafc' : fixed ? 'rgba(148,163,184,0.78)' : '#e2e8f0';
+    ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(v), x + cw / 2, cy0 + 40);
+
+    // Binary
+    ctx.fillStyle = fixed ? 'rgba(148,163,184,0.52)' : VIOLET;
+    ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(toBin3(v), x + cw / 2, cy0 + 76);
+
+    // Index below
+    ctx.fillStyle = active ? '#f8fafc' : MUTED;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`i=${i}`, x + cw / 2, cy0 + ch + 18);
+  });
+
+  // Middle: 3-bit Vertical Laser AND Filter Rack
+  drawCard(74, 418, 846, 344, 'BITWISE AND LASER RACK   (ans &= nums[i])', VIOLET);
+  const rails = [
+    { bit: 2, weight: 4, x: 256, label: 'bit 2  (4)' },
+    { bit: 1, weight: 2, x: 497, label: 'bit 1  (2)' },
+    { bit: 0, weight: 1, x: 738, label: 'bit 0  (1)' },
+  ];
+  const rTop = 486, rBot = 702;
+
+  // Rail headers + continuous beam state
+  const activeMask = ev.cutBits.length > 0 && local < 0.30 ? (evIdx > 0 ? EVENTS[evIdx - 1].mask : 7) : ev.mask;
+  rails.forEach((r) => {
+    const alive = (activeMask & r.weight) !== 0;
+    const isBeingCut = ev.cutBits.includes(r.bit) && local >= 0.25 && local < 0.90;
+    const cutY = 588;
+
+    // Header badge
+    ctx.save();
+    K.roundRect(ctx, r.x - 68, rTop - 28, 136, 32, 16);
+    ctx.fillStyle = 'rgba(167,139,250,0.14)';
+    ctx.fill();
+    ctx.strokeStyle = alive ? LIME : ROSE;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(r.label, r.x, rTop - 12);
+    ctx.restore();
+
+    // Vertical beam
+    ctx.save();
+    if (alive) {
+      ctx.strokeStyle = LIME;
+      ctx.lineWidth = 10;
+      ctx.shadowColor = LIME;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.moveTo(r.x, rTop + 10);
+      ctx.lineTo(r.x, rBot - 10);
+      ctx.stroke();
+    } else {
+      // Upper glowing fragment to cutter, dead dashed below
+      ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(r.x, rTop + 10);
+      ctx.lineTo(r.x, cutY - 22);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(251,113,133,0.45)';
+      ctx.lineWidth = 4;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo(r.x, cutY + 22);
+      ctx.lineTo(r.x, rBot - 10);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+
+    // Spark ring on sever
+    if (isBeingCut) {
+      const p = (local - 0.25) / 0.65;
+      ctx.save();
+      ctx.strokeStyle = ROSE;
+      ctx.globalAlpha = 1 - p * 0.6;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(r.x, cutY, 28 + p * 26, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Bottom bit status pill
+    K.roundRect(ctx, r.x - 54, rBot, 108, 40, 12);
+    ctx.fillStyle = alive ? 'rgba(74,222,128,0.18)' : 'rgba(251,113,133,0.14)';
+    ctx.fill();
+    ctx.strokeStyle = alive ? LIME : ROSE;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = alive ? LIME : ROSE;
+    ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(alive ? '1  ON' : '0  OFF', r.x, rBot + 21);
+  });
+
+  // Active misplaced filter gate bar sliding down the rails
+  const gateActive = ev.i >= 0 && ev.i < 8 && NUMS[ev.i] !== ev.i;
+  if (gateActive) {
+    const val = NUMS[ev.i];
+    const barY = K.lerp(498, 588, K.easeOut(K.clamp(local / 0.26)));
+    ctx.save();
+    K.roundRect(ctx, 118, barY - 28, 758, 56, 16);
+    ctx.fillStyle = 'rgba(26,18,48,0.94)';
+    ctx.fill();
+    ctx.strokeStyle = VIOLET;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = VIOLET;
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`& ${val}`, 138, barY + 1);
+
+    rails.forEach((r) => {
+      const bitOn = (val & r.weight) !== 0;
+      K.roundRect(ctx, r.x - 42, barY - 19, 84, 38, 10);
+      ctx.fillStyle = bitOn ? 'rgba(74,222,128,0.22)' : 'rgba(251,113,133,0.24)';
+      ctx.fill();
+      ctx.strokeStyle = bitOn ? LIME : ROSE;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.fillStyle = bitOn ? LIME : ROSE;
+      ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(bitOn ? '1' : '0 ✕', r.x, barY + 1);
+    });
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.fillStyle = ev.i === 8 ? LIME : 'rgba(148,163,184,0.72)';
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const msg = ev.i === -1 ? 'All bits start as 1  (ans = -1)' : ev.i === 8 ? 'Surviving mask = 010₂  →  k = 2' : `nums[${ev.i}] == ${ev.i}  →  gate bypassed`;
+    K.roundRect(ctx, 290, 562, 414, 48, 14);
+    ctx.fillStyle = 'rgba(20,14,38,0.92)';
+    ctx.fill();
+    ctx.strokeStyle = ev.i === 8 ? LIME : 'rgba(148,163,184,0.3)';
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.fillStyle = ev.i === 8 ? LIME : '#cbd5e1';
+    ctx.fillText(msg, 497, 587);
+    ctx.restore();
+  }
+
+  // Bottom ledger: ans progression
+  drawCard(74, 782, 846, 134, 'RUNNING MASK LEDGER   (ans)', LIME);
+  const trail = [
+    { label: 'init: -1', activeAt: 0 },
+    { label: '&6 → 6', activeAt: 3 },
+    { label: '&7 → 6', activeAt: 4 },
+    { label: '&3 → 2', activeAt: 7 },
+    { label: '&2 → 2', activeAt: 8 },
+  ];
+  trail.forEach((tr, ti) => {
+    const px = 158 + ti * 168;
+    const py = 842;
+    const lit = evIdx >= tr.activeAt;
+    const cur = (ti === 0 && evIdx < 3) || (ti === 1 && evIdx === 3) || (ti === 2 && evIdx >= 4 && evIdx < 7) || (ti === 3 && evIdx === 7) || (ti === 4 && evIdx >= 8);
+    if (ti > 0) {
+      K.drawArrow(ctx, px - 92, py, px - 72, py, lit ? VIOLET : 'rgba(148,163,184,0.28)', 2.5, 9);
+    }
+    K.roundRect(ctx, px - 66, py - 24, 132, 48, 24);
+    ctx.fillStyle = cur ? 'rgba(74,222,128,0.20)' : lit ? 'rgba(167,139,250,0.14)' : 'rgba(30,27,50,0.5)';
+    ctx.fill();
+    ctx.strokeStyle = cur ? LIME : lit ? VIOLET : 'rgba(148,163,184,0.24)';
+    ctx.lineWidth = cur ? 2.5 : 1.5;
+    ctx.stroke();
+    ctx.fillStyle = lit ? '#f8fafc' : 'rgba(148,163,184,0.45)';
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(tr.label, px, py + 1);
+  });
+  ctx.fillStyle = MUTED;
+  ctx.font = '600 15px "Adwaita Sans", "Inter", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('Edge case: if already sorted, ans stays -1  →  max(-1, 0) returns 0', 497, 892);
+
+  // Right code panel
+  K.drawCodePanel(ctx, 960, 250, 896, 480, CODE, ev.line, VIOLET, 'YOUR SOLUTION  •  solution.cpp');
+
+  // Insight box below code panel
+  ctx.save();
+  K.roundRect(ctx, 960, 754, 896, 162, 16);
+  ctx.fillStyle = 'rgba(14,10,28,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(74,222,128,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = LIME;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('WHY BITWISE AND WORKS', 990, 792);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 18px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText('• Valid swap requires (nums[i] & nums[j]) == k.', 990, 832);
+  ctx.fillText('• Every misplaced value must keep all 1-bits of k.', 990, 864);
+  ctx.fillText('• AND of all misplaced values keeps the largest such k = 2 (hub swaps).', 990, 896);
+  ctx.restore();
+
+  // Outro
+  const outroA = K.easeOut(K.seg(t, 23.4, 24.3));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'k = 2   (010₂)',
+    subtitle: 'AND of misplaced elements {6, 7, 3, 2} = 2  •  max(ans, 0)',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: VIOLET,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, VIOLET);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>LC 3760 — Maximum Substrings With Distinct Start</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #0d0f18;
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    canvas { width: 100vw; height: 100vh; object-fit: contain; display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="../../../scripts/scene_kit.js"></script>
+  <script>
+  (function () {
+    const K = window.Kit;
+    const ctx = K.setupCanvas();
+
+    const PAL = {
+      bg0: '#0d0f18',
+      bg1: '#191323',
+      glow: 'rgba(251,113,133,0.11)',
+      grid: 'rgba(255,255,255,0.032)',
+      accent: '#fb7185',
+      mint: '#34d399',
+      gold: '#fde68a',
+      slate: '#94a3b8',
+    };
+
+    const S = 'abcbacd';
+    const CHARS = S.split('');
+    // Precomputed trace matching set(s) & earliest-occurrence cuts
+    const STEPS = [
+      { i: 0, ch: 'a', isNew: true,  set: ['a'],               cutBefore: false, subIdx: 0 },
+      { i: 1, ch: 'b', isNew: true,  set: ['a', 'b'],          cutBefore: true,  subIdx: 1 },
+      { i: 2, ch: 'c', isNew: true,  set: ['a', 'b', 'c'],     cutBefore: true,  subIdx: 2 },
+      { i: 3, ch: 'b', isNew: false, set: ['a', 'b', 'c'],     cutBefore: false, subIdx: 2 },
+      { i: 4, ch: 'a', isNew: false, set: ['a', 'b', 'c'],     cutBefore: false, subIdx: 2 },
+      { i: 5, ch: 'c', isNew: false, set: ['a', 'b', 'c'],     cutBefore: false, subIdx: 2 },
+      { i: 6, ch: 'd', isNew: true,  set: ['a', 'b', 'c', 'd'],cutBefore: true,  subIdx: 3 },
+    ];
+    const STRIP_COLORS = ['#fb7185', '#38bdf8', '#34d399', '#fbbf24'];
+    const PARTITIONS = [
+      { text: 'a',    start: 0, end: 0, color: STRIP_COLORS[0] },
+      { text: 'b',    start: 1, end: 1, color: STRIP_COLORS[1] },
+      { text: 'cbac', start: 2, end: 5, color: STRIP_COLORS[2] },
+      { text: 'd',    start: 6, end: 6, color: STRIP_COLORS[3] },
+    ];
+
+    const CODE = [
+      'class Solution:',
+      '    def maxDistinct(self, s: str) -> int:',
+      '        return len(set(s))',
+    ];
+
+    const STEP_TIMES = [
+      [2.6, 4.6],
+      [4.6, 6.6],
+      [6.6, 8.6],
+      [8.6, 10.4],
+      [10.4, 12.2],
+      [12.2, 13.8],
+      [13.8, 15.8],
+    ];
+
+    window.SCENE_DURATION = 22.0;
+    window.PREVIEW_TIME = 11.4;
+    window.SCENE_BEATS = [
+      { t: 0.4,  label: 'Ribbon input',    sfx: 'tick'   },
+      { t: 2.7,  label: "New start 'a'",   sfx: 'chime'  },
+      { t: 4.7,  label: "Cut before 'b'",  sfx: 'step'   },
+      { t: 6.7,  label: "Cut before 'c'",  sfx: 'step'   },
+      { t: 8.7,  label: "Dup 'b' glued",   sfx: 'tick'   },
+      { t: 10.5, label: "Dup 'a' glued",   sfx: 'tick'   },
+      { t: 13.9, label: "Cut before 'd'",  sfx: 'chime'  },
+      { t: 16.2, label: '4 distinct cuts', sfx: 'solved' },
+    ];
+
+    function activeStep(t) {
+      for (let k = 0; k < STEP_TIMES.length; k++) {
+        if (t >= STEP_TIMES[k][0] && t < STEP_TIMES[k][1]) return k;
+      }
+      return t >= STEP_TIMES[6][1] ? 7 : -1;
+    }
+
+    function drawScissors(ctx, x, y, openAmt, alpha) {
+      if (alpha <= 0.01) return;
+      ctx.save();
+      ctx.globalAlpha = K.clamp(alpha);
+      ctx.translate(x, y);
+      const ang = 0.25 + 0.35 * openAmt;
+      // Blades
+      ctx.strokeStyle = PAL.gold;
+      ctx.lineWidth = 3;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(-Math.sin(ang) * 20, -Math.cos(ang) * 22);
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.sin(ang) * 20, -Math.cos(ang) * 22);
+      ctx.stroke();
+      // Handles
+      ctx.beginPath();
+      ctx.arc(-8, 12, 6, 0, Math.PI * 2);
+      ctx.arc(8, 12, 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBijectionCard(ctx, setCount, splitP, t) {
+      const x = 960, y = 492, w = 896, h = 340;
+      ctx.save();
+      K.roundRect(ctx, x, y, w, h, 18);
+      ctx.fillStyle = 'rgba(15,18,30,0.86)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(251,113,133,0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.accent;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('WHY len(set(s)) IS EXACT', x + 28, y + 36);
+
+      // Divider
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.beginPath();
+      ctx.moveTo(x + 28, y + 60);
+      ctx.lineTo(x + w - 28, y + 60);
+      ctx.stroke();
+
+      // Proof bullets
+      const rows = [
+        { tag: 'AT MOST',  color: PAL.accent, text: 'Each substring needs a unique first letter -> <= |set(s)|' },
+        { tag: 'ACHIEVE',  color: PAL.mint,   text: "Cut right before every letter's FIRST appearance" },
+        { tag: 'NO WASTE', color: PAL.gold,   text: 'Duplicates stay stitched inside the active substring' },
+      ];
+      rows.forEach((r, idx) => {
+        const ry = y + 106 + idx * 52;
+        K.roundRect(ctx, x + 28, ry - 16, 114, 32, 16);
+        ctx.fillStyle = K.hexAlpha(r.color, 0.16);
+        ctx.fill();
+        ctx.strokeStyle = r.color;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = r.color;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(r.tag, x + 85, ry + 1);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '600 20px "Adwaita Sans", "Inter", sans-serif';
+        ctx.fillText(r.text, x + 160, ry + 1);
+      });
+
+      // Live counter bar
+      const barY = y + 278;
+      K.roundRect(ctx, x + 28, barY - 26, w - 56, 54, 14);
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      ctx.fill();
+      ctx.strokeStyle = splitP > 0.2 ? PAL.mint : 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.slate;
+      ctx.font = '600 20px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('s = "abcbacd"', x + 52, barY + 1);
+
+      ctx.fillStyle = splitP > 0.2 ? PAL.mint : '#f8fafc';
+      ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(`len(set(s)) = ${setCount}`, x + w - 52, barY + 1);
+      ctx.restore();
+    }
+
+    window.renderFrame = function (t) {
+      K.drawBg(ctx, PAL);
+      K.drawHeader(ctx, {
+        lc: 3760,
+        title: 'Maximum Substrings With Distinct Start',
+        tag: 'GREEDY • HASH SET',
+        lang: 'Python3',
+        accent: PAL.accent,
+      });
+
+      const cur = activeStep(t);
+      const splitP = K.easeOut(K.seg(t, 15.8, 17.8));
+      const outroA = K.easeOut(K.seg(t, 18.4, 19.3));
+
+      // Compute visible set count & caption
+      let seenChars = [];
+      let caption = 'Cut fabric tape so every slice starts with a new letter';
+      let capColor = PAL.accent;
+      let codeLine = 1;
+
+      if (t >= 2.6 && t < 15.8 && cur >= 0 && cur < 7) {
+        const st = STEPS[cur];
+        const prev = cur > 0 ? STEPS[cur - 1].set : [];
+        const midP = K.seg(t, STEP_TIMES[cur][0], STEP_TIMES[cur][1]);
+        seenChars = midP > 0.42 ? st.set : prev;
+        codeLine = 2;
+        if (st.isNew) {
+          caption = st.cutBefore
+            ? `First '${st.ch}' at index ${st.i}: snip before it & add to set`
+            : `Start at index 0 with '${st.ch}': add to set(s)`;
+          capColor = PAL.mint;
+        } else {
+          caption = `Duplicate '${st.ch}' at index ${st.i}: already seen, keep glued`;
+          capColor = PAL.slate;
+        }
+      } else if (t >= 15.8) {
+        seenChars = ['a', 'b', 'c', 'd'];
+        caption = '4 distinct first letters -> 4 substrings maximum';
+        capColor = PAL.mint;
+        codeLine = 2;
+      }
+
+      K.drawCaption(ctx, caption, capColor, 1);
+
+      // Left stage frame — Tailor's cutting mat inside x:[70..925], y:[215..920]
+      ctx.save();
+      K.roundRect(ctx, 74, 224, 848, 672, 22);
+      ctx.fillStyle = 'rgba(20,20,34,0.68)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(251,113,133,0.20)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Subtle cutting mat ruler ticks along top edge
+      ctx.fillStyle = PAL.slate;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('CUTTING MAT  •  INPUT RIBBON s', 102, 256);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = PAL.gold;
+      ctx.fillText('len(s) = 7', 894, 256);
+
+      // Ribbon geometry
+      const tileW = 92;
+      const tileH = 92;
+      const pitch = 104;
+      const startX = 498 - ((CHARS.length - 1) * pitch) / 2 - tileW / 2;
+      const ribbonY = 326;
+
+      // Underlying stitched tape band (fades as strips split apart)
+      ctx.save();
+      ctx.globalAlpha = 1 - splitP * 0.7;
+      K.roundRect(ctx, startX - 18, ribbonY - 14, CHARS.length * pitch + 24, tileH + 28, 16);
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      ctx.fill();
+      ctx.setLineDash([7, 7]);
+      ctx.strokeStyle = 'rgba(253,230,138,0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Draw each character tile on the ribbon
+      CHARS.forEach((ch, idx) => {
+        const st = STEPS[idx];
+        const [ts, te] = STEP_TIMES[idx];
+        const done = t >= te;
+        const active = cur === idx;
+        const p = active ? K.seg(t, ts, te) : (done ? 1 : 0);
+
+        const cx = startX + idx * pitch + tileW / 2;
+        const cy = ribbonY + tileH / 2;
+
+        // Index above tile
+        ctx.fillStyle = active ? PAL.gold : 'rgba(148,163,184,0.65)';
+        ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(idx), cx, ribbonY - 30);
+
+        // Tile fill/border based on state
+        let fill = 'rgba(30,36,56,0.92)';
+        let stroke = 'rgba(148,163,184,0.32)';
+        let txt = '#e2e8f0';
+        let glowAlpha = 0;
+
+        if (done || (active && p > 0.35)) {
+          if (st.isNew) {
+            const c = STRIP_COLORS[st.subIdx];
+            fill = K.hexAlpha(c, 0.22);
+            stroke = c;
+            txt = '#ffffff';
+            glowAlpha = active ? 0.55 : 0.2;
+          } else {
+            fill = 'rgba(30,32,46,0.72)';
+            stroke = 'rgba(148,163,184,0.25)';
+            txt = 'rgba(148,163,184,0.68)';
+          }
+        }
+        if (active) {
+          stroke = st.isNew ? PAL.mint : PAL.accent;
+        }
+
+        const pop = active ? 1 + 0.08 * Math.sin(p * Math.PI) : 1;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(pop, pop);
+        if (glowAlpha > 0) {
+          ctx.shadowColor = stroke;
+          ctx.shadowBlur = 18 * glowAlpha;
+        }
+        K.roundRect(ctx, -tileW / 2, -tileH / 2, tileW, tileH, 16);
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.lineWidth = active ? 3.5 : 2;
+        ctx.strokeStyle = stroke;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+
+        ctx.fillStyle = txt;
+        ctx.font = '700 42px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ch, 0, 2);
+        ctx.restore();
+
+        // Status tag underneath tile
+        if (done || (active && p > 0.45)) {
+          ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = st.isNew ? PAL.mint : 'rgba(148,163,184,0.75)';
+          ctx.fillText(st.isNew ? 'NEW' : 'dup', cx, ribbonY + tileH + 28);
+        }
+
+        // Golden cut line before first occurrences (except index 0)
+        if (st.cutBefore && (done || (active && p > 0.15))) {
+          const cutX = startX + idx * pitch - 6;
+          const cutP = done ? 1 : K.easeOut(K.seg(p, 0.15, 0.55));
+          ctx.save();
+          ctx.strokeStyle = PAL.gold;
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.moveTo(cutX, ribbonY - 22);
+          ctx.lineTo(cutX, ribbonY - 22 + (tileH + 46) * cutP);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+
+          if (active && p < 0.88) {
+            const scY = ribbonY - 24 + (tileH + 42) * cutP;
+            drawScissors(ctx, cutX, scY, Math.abs(Math.sin(p * Math.PI * 3)), 1 - K.seg(p, 0.65, 0.9));
+          }
+        }
+      });
+
+      // Flying copy arc when a NEW char drops into set(s)
+      if (cur >= 0 && cur < 7 && STEPS[cur].isNew) {
+        const st = STEPS[cur];
+        const [ts, te] = STEP_TIMES[cur];
+        const flyP = K.easeInOut(K.seg(t, ts + 0.55, te - 0.15));
+        if (flyP > 0 && flyP < 1) {
+          const sx = startX + st.i * pitch + tileW / 2;
+          const sy = ribbonY + tileH / 2;
+          const slotIdx = st.subIdx;
+          const tx = 498 + (slotIdx - 1.5) * 144;
+          const ty = 562;
+          const bx = K.lerp(sx, tx, flyP);
+          const by = K.lerp(sy, ty, flyP) - Math.sin(flyP * Math.PI) * 34;
+
+          ctx.save();
+          const c = STRIP_COLORS[slotIdx];
+          K.roundRect(ctx, bx - 30, by - 30, 60, 60, 30);
+          ctx.fillStyle = K.hexAlpha(c, 0.92);
+          ctx.fill();
+          ctx.fillStyle = '#0d0f18';
+          ctx.font = '700 30px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(st.ch, bx, by + 2);
+          ctx.restore();
+        }
+      }
+
+      // Section 2: set(s) badge tray
+      ctx.fillStyle = PAL.slate;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('DISTINCT START SET  set(s)', 102, 498);
+
+      const trayCount = seenChars.length;
+      ctx.textAlign = 'right';
+      ctx.fillStyle = PAL.mint;
+      ctx.fillText(`size = ${trayCount}`, 894, 498);
+
+      K.roundRect(ctx, 118, 518, 760, 92, 18);
+      ctx.fillStyle = 'rgba(10,12,22,0.72)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(52,211,153,0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      for (let slot = 0; slot < 4; slot++) {
+        const bx = 498 + (slot - 1.5) * 144;
+        const by = 564;
+        const filled = slot < seenChars.length;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(bx, by, 32, 0, Math.PI * 2);
+        if (filled) {
+          const c = STRIP_COLORS[slot];
+          ctx.fillStyle = K.hexAlpha(c, 0.24);
+          ctx.fill();
+          ctx.strokeStyle = c;
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(seenChars[slot], bx, by + 2);
+        } else {
+          ctx.setLineDash([5, 5]);
+          ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        ctx.restore();
+      }
+
+      // Section 3: Resulting substring strips
+      ctx.fillStyle = PAL.slate;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText('PARTITIONED SUBSTRINGS', 102, 658);
+
+      const stripCenters = [194, 336, 560, 796];
+      const stripWidths  = [110, 110, 260, 110];
+      const stripY = 730;
+
+      PARTITIONS.forEach((pt, idx) => {
+        const revealStart = STEP_TIMES[pt.start][0] + 0.5;
+        const revP = K.easeOut(K.seg(t, revealStart, revealStart + 0.55));
+        if (revP <= 0.01) return;
+
+        // Determine how many characters of this substring have been scanned so far
+        let visibleChars = '';
+        for (let k = pt.start; k <= pt.end; k++) {
+          if (t >= STEP_TIMES[k][0] + 0.4) visibleChars += CHARS[k];
+        }
+        if (!visibleChars) return;
+
+        const baseCx = 190 + idx * 204;
+        const cx = K.lerp(baseCx, stripCenters[idx], splitP);
+        const w = stripWidths[idx];
+        const h = 76;
+
+        ctx.save();
+        ctx.globalAlpha = revP;
+        const lift = splitP * 6 * (idx % 2 === 0 ? -1 : 1);
+        K.roundRect(ctx, cx - w / 2, stripY - h / 2 + lift, w, h, 18);
+        ctx.fillStyle = K.hexAlpha(pt.color, 0.16 + 0.08 * splitP);
+        ctx.fill();
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = splitP > 0.3 ? 3 : 2;
+        ctx.stroke();
+
+        // Highlight first letter with circular badge
+        const label = `"${visibleChars}"`;
+        ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(label, cx, stripY + 1 + lift);
+
+        // Start letter tag
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillStyle = pt.color;
+        ctx.fillText(`start: '${pt.text[0]}'`, cx, stripY + 62 + lift);
+        ctx.restore();
+      });
+
+      // Summary pill at bottom of cutting mat when split completes
+      if (splitP > 0.1) {
+        ctx.save();
+        ctx.globalAlpha = splitP;
+        K.drawPill(ctx, 498, 848, 440, 52, '4 DISTINCT STARTS  ->  4', PAL.mint);
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Right side: exact user code + why card
+      K.drawCodePanel(ctx, 960, 250, 896, 200, CODE, codeLine, PAL.accent, 'YOUR SOLUTION  •  maxDistinct(s)');
+      drawBijectionCard(ctx, seenChars.length, splitP, t);
+
+      K.drawProgress(ctx, t, window.SCENE_DURATION, PAL.accent);
+      K.drawOutroBadge(ctx, outroA, {
+        title: 'Answer: 4 Substrings',
+        subtitle: 's = "abcbacd"  ->  "a" | "b" | "cbac" | "d"',
+        time: 'O(n)',
+        space: 'O(min(n,26))',
+        accent: PAL.mint,
+      });
+    };
+
+    window.__SCENE_READY = true;
+    window.renderFrame(window.PREVIEW_TIME);
+  })();
+  </script>
+</body>
+</html>

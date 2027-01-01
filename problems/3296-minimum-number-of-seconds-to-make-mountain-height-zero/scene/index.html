@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3296 — Minimum Number of Seconds to Make Mountain Height Zero</title>
+<style>html,body{margin:0;background:#110d17;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const AMBER = '#f59e0b';    // search range & mountain
+const SKY = '#38bdf8';      // worker progress
+const TEAL = '#2dd4bf';     // feasible T
+const CORAL = '#fb7185';    // infeasible T
+const VIOLET = '#a78bfa';
+
+window.SCENE_DURATION = 28;
+window.PREVIEW_TIME = 20.8;
+
+const CODE = [
+  'def canFinish(T):',
+  '  total = 0',
+  '  for t in workerTimes:',
+  '    k = T // t',
+  '    x = int((sqrt(1 + 8*k) - 1) // 2)',
+  '    total += x',
+  '    if total >= mountainHeight: return True',
+  '  return False',
+  'left, right = 1, max(w) * H * (H+1) // 2',
+  'ans = right',
+  'while left <= right:',
+  '  mid = (left + right) // 2',
+  '  if canFinish(mid):',
+  '    ans = mid; right = mid - 1',
+  '  else: left = mid + 1',
+  'return ans',
+];
+
+const H = 4;
+const WORKERS = [2, 1, 1];
+
+// Exact Python-verified trace for mountainHeight = 4, workerTimes = [2, 1, 1]
+const ITERS = [
+  {
+    l: 1, r: 20, mid: 10, ok: true, total: 6, ans: 10, newL: 1, newR: 9, line: 13,
+    det: [
+      { idx: 0, t: 2, k: 5, x: 2, skipped: false },
+      { idx: 1, t: 1, k: 10, x: 4, skipped: false },
+      { idx: 2, t: 1, k: 10, x: 0, skipped: true },
+    ],
+    pins: [{ v: 10, ok: true }],
+    cap: 'mid=10: w0 digs 2, w1 digs 4 → total 6 ≥ 4! Shrink right=9',
+  },
+  {
+    l: 1, r: 9, mid: 5, ok: true, total: 5, ans: 5, newL: 1, newR: 4, line: 13,
+    det: [
+      { idx: 0, t: 2, k: 2, x: 1, skipped: false },
+      { idx: 1, t: 1, k: 5, x: 2, skipped: false },
+      { idx: 2, t: 1, k: 5, x: 2, skipped: false },
+    ],
+    pins: [{ v: 10, ok: true }, { v: 5, ok: true }],
+    cap: 'mid=5: 1 + 2 + 2 = 5 ≥ 4 ✓  ans=5, shrink right=4',
+  },
+  {
+    l: 1, r: 4, mid: 2, ok: false, total: 3, ans: 5, newL: 3, newR: 4, line: 14,
+    det: [
+      { idx: 0, t: 2, k: 1, x: 1, skipped: false },
+      { idx: 1, t: 1, k: 2, x: 1, skipped: false },
+      { idx: 2, t: 1, k: 2, x: 1, skipped: false },
+    ],
+    pins: [{ v: 10, ok: true }, { v: 5, ok: true }, { v: 2, ok: false }],
+    cap: 'mid=2: 1 + 1 + 1 = 3 < 4 ✗  too short! Raise left=3',
+  },
+  {
+    l: 3, r: 4, mid: 3, ok: true, total: 5, ans: 3, newL: 3, newR: 2, line: 13,
+    det: [
+      { idx: 0, t: 2, k: 1, x: 1, skipped: false },
+      { idx: 1, t: 1, k: 3, x: 2, skipped: false },
+      { idx: 2, t: 1, k: 3, x: 2, skipped: false },
+    ],
+    pins: [{ v: 10, ok: true }, { v: 5, ok: true }, { v: 2, ok: false }, { v: 3, ok: true }],
+    cap: 'mid=3: 1 + 2 + 2 = 5 ≥ 4 ✓  ans=3, right=2 (loop ends!)',
+  },
+];
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Bounds [1, 20]',      sfx: 'tick' },
+  { t: 2.8,  label: 'Test mid=10 (PASS)',  sfx: 'chime' },
+  { t: 7.8,  label: 'Test mid=5 (PASS)',   sfx: 'chime' },
+  { t: 12.8, label: 'Test mid=2 (FAIL)',   sfx: 'error' },
+  { t: 17.8, label: 'Test mid=3 (PASS)',   sfx: 'chime' },
+  { t: 22.8, label: 'left=3 > right=2',    sfx: 'step' },
+  { t: 24.4, label: 'Solved: 3 Seconds',   sfx: 'solved' },
+];
+
+const GAUGE_X0 = 112;
+const GAUGE_X1 = 888;
+function valToX(v) {
+  return GAUGE_X0 + ((v - 1) / 19) * (GAUGE_X1 - GAUGE_X0);
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#100c18', bg1: '#1d1527', glow: 'rgba(245,158,11,0.10)' });
+  K.drawHeader(ctx, {
+    lc: 3296,
+    title: 'Min Seconds for Mountain Height 0',
+    tag: 'BINARY SEARCH + MATH',
+    lang: 'Python3',
+    accent: AMBER,
+  });
+
+  const idx = t < 2.8 ? -1 : t < 7.8 ? 0 : t < 12.8 ? 1 : t < 17.8 ? 2 : t < 22.8 ? 3 : 4;
+  const it = idx >= 0 && idx < 4 ? ITERS[idx] : null;
+  const localP = it ? K.easeOut(K.seg(t - (2.8 + idx * 5.0), 0, 1.4)) : 1;
+  const pOutro = K.easeInOut(K.seg(t, 24.4, 25.8));
+
+  const curL = it ? it.l : idx === 4 ? 3 : 1;
+  const curR = it ? it.r : idx === 4 ? 2 : 20;
+  const curMid = it ? it.mid : idx === 4 ? 3 : null;
+  const curAns = it ? it.ans : idx === 4 ? 3 : 20;
+  const curTotal = it ? it.total : idx === 4 ? 5 : 0;
+  const pins = it ? it.pins : idx === 4 ? ITERS[3].pins : [];
+
+  const capText =
+    idx < 0 ? 'H=4, workers=[2,1,1]  →  binary search time T in [1, 20]' :
+    idx === 4 ? 'left=3 > right=2  →  minimum feasible time is ans = 3s!' :
+    it.cap;
+  const capColor = idx === 4 ? TEAL : it ? (it.ok ? TEAL : CORAL) : AMBER;
+  K.drawCaption(ctx, capText, capColor);
+
+  // ===== TOP: Binary Search Range Gauge (y: 224..372) =====
+  K.roundRect(ctx, 84, 224, 830, 148, 18);
+  ctx.fillStyle = 'rgba(18,14,28,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(245,158,11,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = AMBER;
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('BINARY SEARCH ON TIME  T', 112, 250);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 16px "Adwaita Mono", monospace';
+  ctx.fillText(idx === 4 ? 'left=3 > right=2  (DONE)' : `range: [${curL}, ${curR}]`, 888, 250);
+
+  const trackY = 308;
+  // Base line
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(GAUGE_X0, trackY);
+  ctx.lineTo(GAUGE_X1, trackY);
+  ctx.stroke();
+
+  // Active search interval [curL, curR]
+  if (curL <= curR) {
+    const xL = valToX(curL);
+    const xR = valToX(curR);
+    ctx.strokeStyle = AMBER;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(xL, trackY);
+    ctx.lineTo(Math.max(xL + 4, xR), trackY);
+    ctx.stroke();
+
+    // Interval labels
+    ctx.fillStyle = AMBER;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`L=${curL}`, xL, 344);
+    ctx.fillText(`R=${curR}`, Math.max(xL + 42, xR), 344);
+  } else {
+    // Highlight final optimal answer T=3
+    const xAns = valToX(3);
+    ctx.fillStyle = TEAL;
+    ctx.beginPath();
+    ctx.arc(xAns, trackY, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = '700 16px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('opt=3', xAns, 344);
+  }
+
+  // Minor scale ticks
+  [1, 5, 10, 15, 20].forEach((v) => {
+    const tx = valToX(v);
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(tx, trackY - 9);
+    ctx.lineTo(tx, trackY + 9);
+    ctx.stroke();
+  });
+
+  // Tested mid pins
+  pins.forEach((p) => {
+    const px = valToX(p.v);
+    const isCurrent = it && p.v === it.mid;
+    const col = p.ok ? TEAL : CORAL;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(px, trackY, isCurrent ? 12 : 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = col;
+    ctx.font = isCurrent ? '800 17px "Adwaita Mono", monospace' : '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${p.ok ? '✓' : '✗'}${p.v}`, px, trackY - 26);
+  });
+
+  // ===== MIDDLE LEFT: Mountain Cross-Section (x: 84..310, y: 396..760) =====
+  K.roundRect(ctx, 84, 396, 226, 364, 18);
+  ctx.fillStyle = 'rgba(18,14,28,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('MOUNTAIN  H = 4', 197, 424);
+
+  const carved = Math.min(H, Math.round(curTotal * localP));
+  for (let s = 0; s < H; s++) {
+    // s=0 is top layer, s=3 is base layer
+    const isCut = s < carved;
+    const sy = 468 + s * 62;
+    const halfW = 36 + s * 19;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(197 - halfW + 12, sy);
+    ctx.lineTo(197 + halfW - 12, sy);
+    ctx.lineTo(197 + halfW, sy + 50);
+    ctx.lineTo(197 - halfW, sy + 50);
+    ctx.closePath();
+    if (isCut) {
+      ctx.fillStyle = idx >= 0 && curTotal >= H ? 'rgba(45,212,191,0.16)' : 'rgba(251,113,133,0.16)';
+      ctx.fill();
+      ctx.strokeStyle = curTotal >= H ? TEAL : CORAL;
+      ctx.setLineDash([6, 4]);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = s === 0 ? '#f59e0b' : s === 1 ? '#d97706' : s === 2 ? '#b45309' : '#92400e';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = isCut ? '#94a3b8' : '#0f172a';
+    ctx.font = '800 16px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(isCut ? 'cut' : `h=${H - s}`, 197, sy + 26);
+  }
+
+  ctx.fillStyle = curTotal >= H ? TEAL : curTotal > 0 ? CORAL : '#94a3b8';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.fillText(
+    idx < 0 ? 'rem: 4' : `cut: ${curTotal}/${H} ${curTotal >= H ? '✓' : '✗'}`,
+    197, 734
+  );
+
+  // ===== MIDDLE RIGHT: Worker Excavation Tracks (x: 332..914, y: 396..760) =====
+  ctx.fillStyle = SKY;
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('WORKERS  (1t + 2t + ... + xt ≤ T)', 338, 412);
+
+  const detList = it ? it.det : idx === 4 ? ITERS[3].det : [
+    { idx: 0, t: 2, k: 0, x: 0, skipped: false },
+    { idx: 1, t: 1, k: 0, x: 0, skipped: false },
+    { idx: 2, t: 1, k: 0, x: 0, skipped: false },
+  ];
+
+  const maxTDisplay = curMid || 10;
+
+  detList.forEach((d, wi) => {
+    const wy = 434 + wi * 110;
+    K.roundRect(ctx, 332, wy, 582, 96, 16);
+    ctx.fillStyle = d.skipped ? 'rgba(15,23,42,0.45)' : 'rgba(18,14,28,0.88)';
+    ctx.fill();
+    ctx.strokeStyle = d.skipped ? 'rgba(148,163,184,0.18)' : 'rgba(56,189,248,0.30)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Worker badge
+    ctx.fillStyle = d.skipped ? '#64748b' : SKY;
+    ctx.font = '800 19px "Adwaita Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`w${d.idx}`, 354, wy + 34);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 15px "Adwaita Mono", monospace';
+    ctx.fillText(`t = ${d.t}s`, 354, wy + 62);
+
+    if (d.skipped) {
+      ctx.fillStyle = TEAL;
+      ctx.font = '700 16px "Adwaita Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('skipped — early return True (total ≥ 4)', 660, wy + 48);
+      return;
+    }
+
+    // Time bar track (x: 432..750, width: 318)
+    const bx0 = 432;
+    const bw = 318;
+    const by = wy + 30;
+    K.roundRect(ctx, bx0, by, bw, 38, 9);
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fill();
+
+    // Stacked step blocks: step m costs m * d.t
+    let elapsed = 0;
+    for (let step = 1; step <= d.x; step++) {
+      const cost = step * d.t;
+      const sx = bx0 + (elapsed / maxTDisplay) * bw;
+      const sw = (cost / maxTDisplay) * bw * localP;
+      K.roundRect(ctx, sx + 2, by + 3, Math.max(4, sw - 4), 32, 6);
+      ctx.fillStyle = step % 2 === 1 ? 'rgba(56,189,248,0.80)' : 'rgba(167,139,250,0.82)';
+      ctx.fill();
+      if (sw > 30) {
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '800 15px "Adwaita Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${cost}`, sx + sw / 2, by + 20);
+      }
+      elapsed += cost;
+    }
+
+    // Right math readout: k and x
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 15px "Adwaita Mono", monospace';
+    ctx.fillText(idx < 0 ? 'k = —' : `k = ${d.k}`, 896, wy + 34);
+    ctx.fillStyle = d.x > 0 ? TEAL : '#94a3b8';
+    ctx.font = '800 20px "Adwaita Mono", monospace';
+    ctx.fillText(idx < 0 ? 'x = ?' : `x = ${d.x}`, 896, wy + 64);
+  });
+
+  // Formula strip (y: 780..830)
+  K.roundRect(ctx, 84, 780, 830, 50, 14);
+  ctx.fillStyle = 'rgba(18,14,28,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(167,139,250,0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = VIOLET;
+  ctx.font = '700 18px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('k = T // t   ⇒   x(x+1)/2 ≤ k   ⇒   x = ⌊(√(1 + 8k) − 1) / 2⌋', 499, 806);
+
+  // Bottom pills (y=882, h=52 -> bottom=908 <= 920)
+  K.drawPill(ctx, 196, 882, 224, 52, `mid = ${curMid ?? '—'}`, curMid !== null ? (it && !it.ok ? CORAL : AMBER) : '#64748b');
+  K.drawPill(ctx, 496, 882, 272, 52, `total = ${curTotal}/${H}`, curTotal >= H ? TEAL : idx >= 0 ? CORAL : '#64748b');
+  K.drawPill(ctx, 800, 882, 224, 52, `ans = ${curAns}`, curAns === 3 ? TEAL : AMBER);
+
+  // Code panel (x=960, y=250, w=896, h=592)
+  K.drawCodePanel(ctx, 960, 250, 896, 592, CODE, it ? it.line : idx === 4 ? 15 : 8, AMBER, 'SOLUTION.PY  •  BINARY SEARCH ON ANSWER');
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, AMBER);
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Answer: 3 Seconds',
+    subtitle: 'Binary search T and solve quadratic worker capacity in O(1) each',
+    time: 'O(n log(t·H²))',
+    space: 'O(1)',
+    accent: TEAL,
+  });
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

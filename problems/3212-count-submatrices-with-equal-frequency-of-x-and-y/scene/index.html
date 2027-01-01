@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3212 — Count Submatrices With Equal Frequency of X and Y</title>
+<style>html,body{margin:0;background:#070d18;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const CYAN = '#38bdf8';     // X (+1)
+const ROSE = '#fb7185';     // Y (-1)
+const EMERALD = '#34d399';  // valid hit
+const AMBER = '#fbbf24';    // active scan
+const SLATE = '#64748b';
+
+window.SCENE_DURATION = 32;
+window.PREVIEW_TIME = 17.8;
+
+const CODE = [
+  'm, n = len(grid), len(grid[0])',
+  'ans = 0',
+  'col_sum = [0] * n   # X=+1, Y=-1',
+  'col_x   = [0] * n   # count of X',
+  'for i in range(m):',
+  '  row_sum = row_x = 0',
+  '  for j in range(n):',
+  '    if grid[i][j] == "X": val, x = 1, 1',
+  '    elif grid[i][j] == "Y": val, x = -1, 0',
+  '    else: val, x = 0, 0',
+  '    col_sum[j] += val',
+  '    col_x[j]   += x',
+  '    row_sum += col_sum[j]',
+  '    row_x   += col_x[j]',
+  '    if row_sum == 0 and row_x > 0: ans += 1',
+  'return ans',
+];
+
+const GRID = [
+  ['.', 'X', 'Y'],
+  ['X', 'Y', '.'],
+  ['Y', '.', 'X'],
+];
+
+const STEPS = [
+  { i:0, j:0, ch:'.', val:0,  x:0, cs:[0,0,0],   cx:[0,0,0], rs:0, rx:0, ok:false, ans:0, hits:[], line:14, cap:'(0,0) ".": sum=0, but X=0 — fails row_x > 0 guard!' },
+  { i:0, j:1, ch:'X', val:1,  x:1, cs:[0,1,0],   cx:[0,1,0], rs:1, rx:1, ok:false, ans:0, hits:[], line:12, cap:'(0,1) "X": col[1]→+1, X→1  |  prefix sum=+1, X=1' },
+  { i:0, j:2, ch:'Y', val:-1, x:0, cs:[0,1,-1],  cx:[0,1,0], rs:0, rx:1, ok:true,  ans:1, hits:['(0,2)'], line:14, cap:'(0,2) "Y": sum=0 & X=1 > 0 → HIT #1! ans = 1' },
+  { i:1, j:0, ch:'X', val:1,  x:1, cs:[1,1,-1],  cx:[1,1,0], rs:1, rx:1, ok:false, ans:1, hits:['(0,2)'], line:10, cap:'Row 1 resets row_sum. (1,0) "X": col[0]→+1, sum=+1' },
+  { i:1, j:1, ch:'Y', val:-1, x:0, cs:[1,0,-1],  cx:[1,1,0], rs:1, rx:2, ok:false, ans:1, hits:['(0,2)'], line:12, cap:'(1,1) "Y": col[1] drops to 0  |  prefix sum=+1, X=2' },
+  { i:1, j:2, ch:'.', val:0,  x:0, cs:[1,0,-1],  cx:[1,1,0], rs:0, rx:2, ok:true,  ans:2, hits:['(0,2)','(1,2)'], line:14, cap:'(1,2) ".": sum=1+0-1=0 & X=2 → HIT #2! ans = 2' },
+  { i:2, j:0, ch:'Y', val:-1, x:0, cs:[0,0,-1],  cx:[1,1,0], rs:0, rx:1, ok:true,  ans:3, hits:['(0,2)','(1,2)','(2,0)'], line:14, cap:'(2,0) "Y": col[0]→0, X=1 → HIT #3! ans = 3' },
+  { i:2, j:1, ch:'.', val:0,  x:0, cs:[0,0,-1],  cx:[1,1,0], rs:0, rx:2, ok:true,  ans:4, hits:['(0,2)','(1,2)','(2,0)','(2,1)'], line:14, cap:'(2,1) ".": sum=0+0=0 & X=2 → HIT #4! ans = 4' },
+  { i:2, j:2, ch:'X', val:1,  x:1, cs:[0,0,0],   cx:[1,1,1], rs:0, rx:3, ok:true,  ans:5, hits:['(0,2)','(1,2)','(2,0)','(2,1)','(2,2)'], line:14, cap:'(2,2) "X": full 3×3 sums 0, X=3 → HIT #5! ans = 5' },
+];
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Setup 3x3 Grid',      sfx: 'tick' },
+  { t: 2.6,  label: '(0,0) Zero-X Trap',   sfx: 'error' },
+  { t: 8.2,  label: 'Hit #1 at (0,2)',     sfx: 'chime' },
+  { t: 11.0, label: 'Row 1 Reset',         sfx: 'step' },
+  { t: 16.6, label: 'Hit #2 at (1,2)',     sfx: 'chime' },
+  { t: 19.4, label: 'Hit #3 at (2,0)',     sfx: 'chime' },
+  { t: 22.2, label: 'Hit #4 at (2,1)',     sfx: 'chime' },
+  { t: 25.0, label: 'Hit #5 Full 3x3',     sfx: 'chime' },
+  { t: 28.4, label: 'Solved: 5 Matrices',  sfx: 'solved' },
+];
+
+const CELL_W = 128;
+const CELL_H = 92;
+const GAP = 10;
+const GX0 = 295;
+const GY0 = 276;
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, { bg0: '#060c18', bg1: '#0f172a', glow: 'rgba(56,189,248,0.11)' });
+  K.drawHeader(ctx, {
+    lc: 3212,
+    title: 'Equal Frequency of X and Y',
+    tag: '2D PREFIX TRACKING',
+    lang: 'Python3',
+    accent: CYAN,
+  });
+
+  const stepDur = 2.8;
+  const idx = t < 2.6 ? -1 : t < 27.8 ? Math.min(8, Math.floor((t - 2.6) / stepDur)) : 9;
+  const st = idx >= 0 && idx < 9 ? STEPS[idx] : null;
+  const localP = st ? K.seg(t - (2.6 + idx * stepDur), 0, 0.55) : 1;
+  const pOutro = K.easeInOut(K.seg(t, 28.4, 29.8));
+
+  const cs = st ? st.cs : idx === 9 ? [0, 0, 0] : [0, 0, 0];
+  const cxArr = st ? st.cx : idx === 9 ? [1, 1, 1] : [0, 0, 0];
+  const rs = st ? st.rs : idx === 9 ? 0 : 0;
+  const rx = st ? st.rx : idx === 9 ? 3 : 0;
+  const ans = st ? st.ans : idx === 9 ? 5 : 0;
+  const hits = st ? st.hits : idx === 9 ? ['(0,2)','(1,2)','(2,0)','(2,1)','(2,2)'] : [];
+
+  const capText =
+    idx < 0 ? 'Count submatrices anchored at (0,0) with #X == #Y and #X > 0' :
+    idx === 9 ? 'All 9 bottom-right corners checked → 5 valid submatrices!' :
+    st.cap;
+  const capColor =
+    idx === 9 ? EMERALD :
+    st && st.ok ? EMERALD :
+    st && idx === 0 ? ROSE :
+    st ? AMBER : CYAN;
+  K.drawCaption(ctx, capText, capColor);
+
+  // Subtle stage label
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 16px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ANCHORED REGION  (0,0) → (i,j)', GX0 + (3 * CELL_W + 2 * GAP) / 2, 232);
+
+  // Column index labels
+  for (let j = 0; j < 3; j++) {
+    const ccx = GX0 + j * (CELL_W + GAP) + CELL_W / 2;
+    ctx.fillStyle = st && st.j === j ? AMBER : '#64748b';
+    ctx.font = '700 16px "Adwaita Mono", monospace';
+    ctx.fillText(`j=${j}`, ccx, 258);
+  }
+
+  // Row index labels
+  for (let i = 0; i < 3; i++) {
+    const rcy = GY0 + i * (CELL_H + GAP) + CELL_H / 2;
+    ctx.fillStyle = st && st.i === i ? AMBER : '#64748b';
+    ctx.font = '700 16px "Adwaita Mono", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`i=${i}`, GX0 - 18, rcy);
+  }
+
+  // Draw Grid cells
+  for (let i = 0; i < 3; i++) {
+    for (let j = 0; j < 3; j++) {
+      const ch = GRID[i][j];
+      const cellX = GX0 + j * (CELL_W + GAP);
+      const cellY = GY0 + i * (CELL_H + GAP);
+      const inSub = st && i <= st.i && j <= st.j;
+      const isCur = st && i === st.i && j === st.j;
+      const isHitCorner = hits.includes(`(${i},${j})`);
+
+      let bg = 'rgba(15,23,42,0.88)';
+      let stroke = 'rgba(148,163,184,0.22)';
+      if (inSub) {
+        bg = st.ok ? 'rgba(52,211,153,0.16)' : 'rgba(56,189,248,0.12)';
+        stroke = st.ok ? 'rgba(52,211,153,0.55)' : 'rgba(56,189,248,0.40)';
+      }
+      if (idx === 9 && isHitCorner) {
+        bg = 'rgba(52,211,153,0.22)';
+        stroke = EMERALD;
+      }
+      if (isCur) {
+        stroke = st.ok ? EMERALD : idx === 0 ? ROSE : AMBER;
+      }
+
+      K.roundRect(ctx, cellX, cellY, CELL_W, CELL_H, 14);
+      ctx.fillStyle = bg;
+      ctx.fill();
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = isCur ? 3.5 : 1.8;
+      ctx.stroke();
+
+      // Char glyph
+      const glyphColor = ch === 'X' ? CYAN : ch === 'Y' ? ROSE : '#64748b';
+      ctx.fillStyle = glyphColor;
+      ctx.font = '800 36px "Adwaita Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(ch === '.' ? '·' : ch, cellX + CELL_W / 2, cellY + CELL_H / 2 - 8);
+
+      // Value delta tag
+      const tag = ch === 'X' ? '+1' : ch === 'Y' ? '−1' : '0';
+      ctx.fillStyle = ch === '.' ? 'rgba(148,163,184,0.65)' : K.hexAlpha(glyphColor, 0.85);
+      ctx.font = '700 15px "Adwaita Mono", monospace';
+      ctx.fillText(tag, cellX + CELL_W / 2, cellY + CELL_H - 18);
+
+      // Corner checkmark badge for valid hits
+      if (isHitCorner) {
+        ctx.fillStyle = EMERALD;
+        ctx.beginPath();
+        ctx.arc(cellX + CELL_W - 18, cellY + 18, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#052e16';
+        ctx.font = '800 15px "Adwaita Sans", sans-serif';
+        ctx.fillText('✓', cellX + CELL_W - 18, cellY + 19);
+      }
+    }
+  }
+
+  // Active submatrix glowing dashed border (0,0) -> (i,j)
+  if (st) {
+    const rw = (st.j + 1) * CELL_W + st.j * GAP + 8;
+    const rh = (st.i + 1) * CELL_H + st.i * GAP + 8;
+    const borderCol = st.ok ? EMERALD : idx === 0 ? ROSE : AMBER;
+    ctx.save();
+    ctx.strokeStyle = borderCol;
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([12, 6]);
+    K.roundRect(ctx, GX0 - 4, GY0 - 4, rw, rh, 18);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Left card: Valid Submatrices Hit List (x: 78..224, y: 276..570)
+  K.roundRect(ctx, 78, 276, 146, 294, 16);
+  ctx.fillStyle = 'rgba(15,23,42,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(52,211,153,0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = EMERALD;
+  ctx.font = '700 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('VALID HITS', 151, 304);
+  if (hits.length === 0) {
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 15px "Adwaita Mono", monospace';
+    ctx.fillText('none yet', 151, 360);
+  } else {
+    hits.forEach((h, k) => {
+      const hy = 342 + k * 42;
+      K.roundRect(ctx, 96, hy - 15, 110, 32, 16);
+      ctx.fillStyle = 'rgba(52,211,153,0.16)';
+      ctx.fill();
+      ctx.strokeStyle = EMERALD;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#ecfdf5';
+      ctx.font = '700 16px "Adwaita Mono", monospace';
+      ctx.fillText(`✓ ${h}`, 151, hy + 2);
+    });
+  }
+
+  // Right card: Legend (x: 726..914, y: 276..522)
+  K.roundRect(ctx, 726, 276, 188, 246, 16);
+  ctx.fillStyle = 'rgba(15,23,42,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('ENCODING', 820, 304);
+
+  const leg = [
+    { sym: 'X', txt: 'val=+1, x=1', col: CYAN, y: 350 },
+    { sym: 'Y', txt: 'val=−1, x=0', col: ROSE, y: 404 },
+    { sym: '·', txt: 'val= 0, x=0', col: SLATE, y: 458 },
+  ];
+  leg.forEach((item) => {
+    K.roundRect(ctx, 742, item.y - 18, 36, 36, 8);
+    ctx.fillStyle = K.hexAlpha(item.col, 0.2);
+    ctx.fill();
+    ctx.strokeStyle = item.col;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = item.col;
+    ctx.font = '800 20px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(item.sym, 760, item.y + 1);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(item.txt, 788, item.y + 1);
+  });
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 15px "Adwaita Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('hit: sum==0 & X>0', 820, 502);
+
+  // Column prefix panel label
+  ctx.fillStyle = CYAN;
+  ctx.font = '700 17px "Adwaita Mono", monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText('col_sum[j]', GX0 - 20, 668);
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 15px "Adwaita Mono", monospace';
+  ctx.fillText('(Σ above)', GX0 - 20, 692);
+
+  // Zero baseline for col_sum bars
+  const baseLineY = 678;
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(GX0 - 8, baseLineY);
+  ctx.lineTo(GX0 + 3 * CELL_W + 2 * GAP + 8, baseLineY);
+  ctx.stroke();
+
+  // Column bars & col_x boxes
+  for (let j = 0; j < 3; j++) {
+    const ccx = GX0 + j * (CELL_W + GAP) + CELL_W / 2;
+    const isColActive = st && j === st.j;
+    const isColSummed = st && j <= st.j;
+    const val = cs[j];
+    const barW = 74;
+    const unitH = 38;
+
+    // Container frame
+    K.roundRect(ctx, ccx - 54, 616, 108, 124, 12);
+    ctx.fillStyle = isColSummed ? 'rgba(56,189,248,0.06)' : 'rgba(15,23,42,0.75)';
+    ctx.fill();
+    ctx.strokeStyle = isColActive ? AMBER : 'rgba(255,255,255,0.12)';
+    ctx.lineWidth = isColActive ? 2.5 : 1.2;
+    ctx.stroke();
+
+    if (val !== 0) {
+      const h = Math.abs(val) * unitH * (isColActive ? K.easeOut(localP) : 1);
+      const bx = ccx - barW / 2;
+      const by = val > 0 ? baseLineY - h : baseLineY;
+      K.roundRect(ctx, bx, by, barW, Math.max(8, h), 8);
+      ctx.fillStyle = val > 0 ? 'rgba(56,189,248,0.72)' : 'rgba(251,113,133,0.72)';
+      ctx.fill();
+    }
+
+    ctx.fillStyle = val > 0 ? CYAN : val < 0 ? ROSE : '#cbd5e1';
+    ctx.font = '800 22px "Adwaita Mono", monospace';
+    ctx.textAlign = 'center';
+    const labelY = val > 0 ? 634 : val < 0 ? 722 : baseLineY - 2;
+    ctx.fillText(val > 0 ? `+${val}` : val < 0 ? `−${Math.abs(val)}` : '0', ccx, labelY);
+
+    // col_x[j] row
+    K.roundRect(ctx, ccx - 54, 758, 108, 48, 12);
+    ctx.fillStyle = isColSummed ? 'rgba(56,189,248,0.14)' : 'rgba(15,23,42,0.82)';
+    ctx.fill();
+    ctx.strokeStyle = isColActive ? AMBER : cxArr[j] > 0 ? 'rgba(56,189,248,0.5)' : 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = isColActive ? 2.5 : 1.5;
+    ctx.stroke();
+    ctx.fillStyle = cxArr[j] > 0 ? '#e0f2fe' : '#94a3b8';
+    ctx.font = '700 22px "Adwaita Mono", monospace';
+    ctx.fillText(`${cxArr[j]}`, ccx, 783);
+  }
+
+  ctx.fillStyle = '#38bdf8';
+  ctx.font = '700 17px "Adwaita Mono", monospace';
+  ctx.textAlign = 'right';
+  ctx.fillText('col_x[j]', GX0 - 20, 783);
+
+  // Sweep line indicator connecting col_sum columns into row_sum
+  if (st) {
+    const endX = GX0 + st.j * (CELL_W + GAP) + CELL_W;
+    ctx.strokeStyle = st.ok ? EMERALD : AMBER;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(GX0, 824);
+    ctx.lineTo(endX, 824);
+    ctx.stroke();
+    ctx.fillStyle = st.ok ? EMERALD : AMBER;
+    ctx.font = '700 15px "Adwaita Mono", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`prefix 0..${st.j}`, GX0, 838);
+  }
+
+  // Bottom readout pills (y=880, h=52 -> bottom=906 <= 920)
+  K.drawPill(ctx, 212, 882, 260, 52, `row_sum = ${rs}`, rs === 0 && (st || idx === 9) ? EMERALD : rs < 0 ? ROSE : CYAN);
+  K.drawPill(ctx, 496, 882, 240, 52, `row_x = ${rx}`, rx > 0 ? CYAN : ROSE);
+  K.drawPill(ctx, 772, 882, 224, 52, `ans = ${ans}`, ans > 0 ? EMERALD : SLATE);
+
+  // Code panel (right half: x=960..1856, y=250..836)
+  K.drawCodePanel(ctx, 960, 250, 896, 586, CODE, st ? st.line : idx === 9 ? 15 : 2, CYAN, 'SOLUTION.PY  •  COLUMN PREFIX');
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, CYAN);
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Answer: 5 Submatrices',
+    subtitle: 'Track column sums (+1/−1) & X counts to check (0,0)→(i,j) in O(1)',
+    time: 'O(m·n)',
+    space: 'O(n)',
+    accent: EMERALD,
+  });
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

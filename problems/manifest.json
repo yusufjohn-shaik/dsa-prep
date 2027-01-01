@@ -4593,7 +4593,7 @@
     "leetcode_url": "https://leetcode.com/problems/count-submatrices-with-equal-frequency-of-x-and-y/",
     "folder": "problems/3212-count-submatrices-with-equal-frequency-of-x-and-y",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -4665,7 +4665,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-number-of-seconds-to-make-mountain-height-zero/",
     "folder": "problems/3296-minimum-number-of-seconds-to-make-mountain-height-zero",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -4918,7 +4918,7 @@
     "leetcode_url": "https://leetcode.com/problems/equal-sum-grid-partition-i/",
     "folder": "problems/3546-equal-sum-grid-partition-i",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -4973,7 +4973,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-swaps-to-sort-by-digit-sum/",
     "folder": "problems/3551-minimum-swaps-to-sort-by-digit-sum",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -4991,7 +4991,7 @@
     "leetcode_url": "https://leetcode.com/problems/resulting-string-after-adjacent-removals/",
     "folder": "problems/3561-resulting-string-after-adjacent-removals",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5009,7 +5009,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-absolute-difference-in-sliding-submatrix/",
     "folder": "problems/3567-minimum-absolute-difference-in-sliding-submatrix",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5064,7 +5064,7 @@
     "leetcode_url": "https://leetcode.com/problems/maximum-k-to-sort-a-permutation/",
     "folder": "problems/3644-maximum-k-to-sort-a-permutation",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5191,7 +5191,7 @@
     "leetcode_url": "https://leetcode.com/problems/maximum-product-of-three-elements-after-one-replacement/",
     "folder": "problems/3732-maximum-product-of-three-elements-after-one-replacement",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5227,7 +5227,7 @@
     "leetcode_url": "https://leetcode.com/problems/longest-non-decreasing-subarray-after-replacing-at-most-one-element/",
     "folder": "problems/3738-longest-non-decreasing-subarray-after-replacing-at-most-one-element",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5245,7 +5245,7 @@
     "leetcode_url": "https://leetcode.com/problems/total-waviness-of-numbers-in-range-i/",
     "folder": "problems/3751-total-waviness-of-numbers-in-range-i",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5281,7 +5281,7 @@
     "leetcode_url": "https://leetcode.com/problems/maximum-substrings-with-distinct-start/",
     "folder": "problems/3760-maximum-substrings-with-distinct-start",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5389,7 +5389,7 @@
     "leetcode_url": "https://leetcode.com/problems/count-commas-in-range-ii/",
     "folder": "problems/3871-count-commas-in-range-ii",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5407,7 +5407,7 @@
     "leetcode_url": "https://leetcode.com/problems/longest-arithmetic-sequence-after-changing-at-most-one-element/",
     "folder": "problems/3872-longest-arithmetic-sequence-after-changing-at-most-one-element",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5497,7 +5497,7 @@
     "leetcode_url": "https://leetcode.com/problems/smallest-stable-index-ii/",
     "folder": "problems/3904-smallest-stable-index-ii",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -5533,7 +5533,7 @@
     "leetcode_url": "https://leetcode.com/problems/compare-sums-of-bitonic-parts/",
     "folder": "problems/3909-compare-sums-of-bitonic-parts",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {

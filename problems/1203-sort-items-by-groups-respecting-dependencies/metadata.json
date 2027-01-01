@@ -1,0 +1,14 @@
+{
+  "id": 1203,
+  "title": "Sort Items by Groups Respecting Dependencies",
+  "slug": "sort-items-by-groups-respecting-dependencies",
+  "difficulty": "Hard",
+  "submission_id": 2208816459,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "56 ms",
+  "memory": "51.8 MB",
+  "timestamp": 1796319077,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/sort-items-by-groups-respecting-dependencies/"
+}

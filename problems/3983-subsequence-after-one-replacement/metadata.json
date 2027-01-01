@@ -1,0 +1,14 @@
+{
+  "id": 3983,
+  "title": "Subsequence After One Replacement",
+  "slug": "subsequence-after-one-replacement",
+  "difficulty": "Medium",
+  "submission_id": 2214740613,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "12 ms",
+  "memory": "28.6 MB",
+  "timestamp": 1796994090,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/subsequence-after-one-replacement/"
+}

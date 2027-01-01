@@ -1,0 +1,14 @@
+{
+  "id": 672,
+  "title": "Bulb Switcher II",
+  "slug": "bulb-switcher-ii",
+  "difficulty": "Medium",
+  "submission_id": 2224693721,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "0 ms",
+  "memory": "19 MB",
+  "timestamp": 1798217393,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/bulb-switcher-ii/"
+}

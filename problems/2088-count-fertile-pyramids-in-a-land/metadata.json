@@ -1,0 +1,14 @@
+{
+  "id": 2088,
+  "title": "Count Fertile Pyramids in a Land",
+  "slug": "count-fertile-pyramids-in-a-land",
+  "difficulty": "Hard",
+  "submission_id": 2216542715,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "10 ms",
+  "memory": "36.1 MB",
+  "timestamp": 1797221641,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/count-fertile-pyramids-in-a-land/"
+}

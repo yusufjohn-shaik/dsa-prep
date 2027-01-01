@@ -53,6 +53,45 @@ LANG_EXT = {
     "postgresql": "sql",
 }
 
+USER_STATUS_QUERY = """
+query globalData {
+  userStatus {
+    isSignedIn
+    username
+  }
+}
+"""
+
+SOLVED_LIST_QUERY = """
+query problemsetQuestionList($skip: Int!, $limit: Int!, $filters: QuestionListFilterInput) {
+  problemsetQuestionList: questionList(
+    categorySlug: ""
+    limit: $limit
+    skip: $skip
+    filters: $filters
+  ) {
+    total: totalNum
+    questions: data {
+      id: questionFrontendId
+      title
+      slug: titleSlug
+      difficulty
+    }
+  }
+}
+"""
+
+RECENT_AC_QUERY = """
+query recentAcSubmissions($username: String!, $limit: Int!) {
+  recentAcSubmissionList(username: $username, limit: $limit) {
+    id
+    title
+    titleSlug
+    timestamp
+  }
+}
+"""
+
 SUBMISSION_LIST_QUERY = """
 query submissionList($questionSlug: String!, $offset: Int!, $limit: Int!, $status: Int) {
   questionSubmissionList(
@@ -146,20 +185,147 @@ def prompt_for_cookies() -> tuple[str, str]:
 
 
 def build_manifest() -> Path:
+    renders_dir = ROOT / "renders"
     entries: list[dict] = []
     if PROBLEMS_DIR.exists():
         for meta_path in sorted(PROBLEMS_DIR.glob("*/metadata.json")):
             meta = json.loads(meta_path.read_text(encoding="utf-8"))
             folder = meta_path.parent
+            render = renders_dir / f"{folder.name}.mp4"
             meta["folder"] = str(folder.relative_to(ROOT))
             meta["has_storyboard"] = (folder / "storyboard.md").exists()
-            meta["has_scene"] = (folder / "scene").exists()
+            meta["has_scene"] = (folder / "scene" / "index.html").exists()
+            meta["has_render"] = render.exists()
+            if render.exists():
+                meta["render_file"] = str(render.relative_to(ROOT))
+            else:
+                meta.pop("render_file", None)
             entries.append(meta)
     entries.sort(key=lambda item: int(item["id"]))
     manifest_path = PROBLEMS_DIR / "manifest.json"
     PROBLEMS_DIR.mkdir(parents=True, exist_ok=True)
     manifest_path.write_text(json.dumps(entries, indent=2) + "\n", encoding="utf-8")
     return manifest_path
+
+
+def sync_solved_list(session: str, csrf_token: str, delay: float) -> tuple[list[dict], list[dict]]:
+    """Fetch all AC problems from LeetCode and merge any new ones into solved.json."""
+    status_data = graphql_request(
+        USER_STATUS_QUERY,
+        {},
+        session,
+        csrf_token,
+        "https://leetcode.com/problemset/",
+    )
+    user_status = status_data.get("userStatus") or {}
+    if not user_status.get("isSignedIn"):
+        raise RuntimeError(
+            "Your LeetCode session in .env appears expired or signed out. "
+            "Refresh LEETCODE_SESSION and LEETCODE_CSRF_TOKEN in /home/john/dsa-prep/.env."
+        )
+    username = user_status.get("username") or ""
+    print(f"Signed in as: {username}")
+
+    remote_solved: list[dict] = []
+    skip = 0
+    limit = 100
+    total = None
+    while True:
+        data = graphql_request(
+            SOLVED_LIST_QUERY,
+            {"skip": skip, "limit": limit, "filters": {"status": "AC"}},
+            session,
+            csrf_token,
+            "https://leetcode.com/problemset/",
+        )
+        block = data.get("problemsetQuestionList") or {}
+        if total is None:
+            total = int(block.get("total") or 0)
+        batch = block.get("questions") or []
+        if not batch:
+            break
+        for q in batch:
+            remote_solved.append(
+                {
+                    "id": int(q["id"]),
+                    "title": q["title"].strip(),
+                    "slug": q["slug"],
+                    "difficulty": q["difficulty"],
+                }
+            )
+        skip += len(batch)
+        if len(remote_solved) >= total or len(batch) < limit:
+            break
+        time.sleep(delay)
+
+    print(f"LeetCode AC problems found: {len(remote_solved)} (reported total={total})")
+
+    # Also check recent AC submissions (catches newly added/contest questions that may lag in problemset filter)
+    recent_slugs: list[dict] = []
+    if username:
+        try:
+            recent_data = graphql_request(
+                RECENT_AC_QUERY,
+                {"username": username, "limit": 20},
+                session,
+                csrf_token,
+                f"https://leetcode.com/u/{username}/",
+            )
+            recent_slugs = recent_data.get("recentAcSubmissionList") or []
+        except RuntimeError:
+            recent_slugs = []
+
+    existing = json.loads(SOLVED_PATH.read_text(encoding="utf-8")) if SOLVED_PATH.exists() else []
+    existing_ids = {int(p["id"]) for p in existing}
+    existing_slugs = {p["slug"] for p in existing}
+
+    new_problems: list[dict] = []
+    seen_new_slugs: set[str] = set()
+    for p in remote_solved:
+        if p["id"] not in existing_ids and p["slug"] not in existing_slugs:
+            new_problems.append(p)
+            seen_new_slugs.add(p["slug"])
+
+    # Resolve any recent AC submission not yet in solved.json or remote_solved
+    for r in recent_slugs:
+        slug = r.get("titleSlug")
+        sub_id = r.get("id")
+        if not slug or slug in existing_slugs or slug in seen_new_slugs:
+            continue
+        time.sleep(delay)
+        detail_data = graphql_request(
+            SUBMISSION_DETAILS_QUERY,
+            {"submissionId": int(sub_id)},
+            session,
+            csrf_token,
+            f"https://leetcode.com/problems/{slug}/submissions/",
+        )
+        details = detail_data.get("submissionDetails") or {}
+        q = details.get("question") or {}
+        if not q.get("questionFrontendId"):
+            continue
+        qid = int(q["questionFrontendId"])
+        if qid in existing_ids:
+            continue
+        new_problems.append(
+            {
+                "id": qid,
+                "title": (q.get("title") or r.get("title") or slug).strip(),
+                "slug": slug,
+                "difficulty": q.get("difficulty") or "Easy",
+            }
+        )
+        seen_new_slugs.add(slug)
+
+    if new_problems:
+        # Sort newly added descending by recent order (or id desc for stability) and prepend
+        updated = new_problems + existing
+        SOLVED_PATH.write_text(json.dumps(updated, indent=2) + "\n", encoding="utf-8")
+        print(f"Added {len(new_problems)} new problem(s) to {SOLVED_PATH.relative_to(ROOT)}")
+        return updated, new_problems
+
+    print("No new problems found beyond src/data/solved.json.")
+    return existing, []
 
 
 def graphql_request(
@@ -286,12 +452,22 @@ def main() -> int:
     parser.add_argument("--limit", type=int, default=0, help="Max problems to fetch (0 = all).")
     parser.add_argument("--delay", type=float, default=1.5, help="Seconds to wait between requests.")
     parser.add_argument("--force", action="store_true", help="Overwrite existing solution files.")
+    parser.add_argument(
+        "--sync-new",
+        action="store_true",
+        help="Query LeetCode for newly accepted problems, update solved.json, and fetch their solutions.",
+    )
+    parser.add_argument(
+        "--refresh-cookies",
+        action="store_true",
+        help="Prompt to update LEETCODE_SESSION and LEETCODE_CSRF_TOKEN in .env before running.",
+    )
     args = parser.parse_args()
 
     load_dotenv(ENV_PATH)
     session = os.environ.get("LEETCODE_SESSION", "").strip()
     csrf_token = os.environ.get("LEETCODE_CSRF_TOKEN", "").strip()
-    if (not session or not csrf_token) and sys.stdin.isatty():
+    if (args.refresh_cookies or not session or not csrf_token) and sys.stdin.isatty():
         session, csrf_token = prompt_for_cookies()
     if not session or not csrf_token:
         print(
@@ -303,17 +479,29 @@ def main() -> int:
         )
         return 1
 
-    if not SOLVED_PATH.exists():
+    if not SOLVED_PATH.exists() and not args.sync_new:
         print(f"Could not find {SOLVED_PATH}", file=sys.stderr)
         return 1
 
-    problems = json.loads(SOLVED_PATH.read_text(encoding="utf-8"))
-    if args.problem is not None:
-        targets = [p for p in problems if int(p["id"]) == args.problem]
-    elif args.difficulty == "all":
-        targets = problems
+    if args.sync_new:
+        try:
+            problems, newly_added = sync_solved_list(session, csrf_token, args.delay)
+        except RuntimeError as exc:
+            print(f"STOPPED: {exc}", file=sys.stderr)
+            return 2
+        targets = newly_added
+        if not targets:
+            manifest_path = build_manifest()
+            print(f"Updated manifest: {manifest_path.relative_to(ROOT)}")
+            return 0
     else:
-        targets = [p for p in problems if p.get("difficulty") == args.difficulty]
+        problems = json.loads(SOLVED_PATH.read_text(encoding="utf-8"))
+        if args.problem is not None:
+            targets = [p for p in problems if int(p["id"]) == args.problem]
+        elif args.difficulty == "all":
+            targets = problems
+        else:
+            targets = [p for p in problems if p.get("difficulty") == args.difficulty]
 
     targets.sort(key=lambda p: int(p["id"]))
     if args.limit > 0:

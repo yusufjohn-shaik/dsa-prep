@@ -1,0 +1,14 @@
+{
+  "id": 2086,
+  "title": "Minimum Number of Food Buckets to Feed the Hamsters",
+  "slug": "minimum-number-of-food-buckets-to-feed-the-hamsters",
+  "difficulty": "Medium",
+  "submission_id": 2211505554,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "2 ms",
+  "memory": "12.9 MB",
+  "timestamp": 1796648013,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/minimum-number-of-food-buckets-to-feed-the-hamsters/"
+}

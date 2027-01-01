@@ -1,0 +1,14 @@
+{
+  "id": 3530,
+  "title": "Maximum Profit from Valid Topological Order in DAG",
+  "slug": "maximum-profit-from-valid-topological-order-in-dag",
+  "difficulty": "Hard",
+  "submission_id": 2227039485,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "528 ms",
+  "memory": "185.2 MB",
+  "timestamp": 1798512484,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/maximum-profit-from-valid-topological-order-in-dag/"
+}

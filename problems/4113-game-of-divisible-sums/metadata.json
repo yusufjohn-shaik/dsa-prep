@@ -1,0 +1,14 @@
+{
+  "id": 4113,
+  "title": "Game of Divisible Sums",
+  "slug": "game-of-divisible-sums",
+  "difficulty": "Medium",
+  "submission_id": 2196359828,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "403 ms",
+  "memory": "34.5 MB",
+  "timestamp": 1794714462,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/game-of-divisible-sums/"
+}

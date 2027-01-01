@@ -1,0 +1,14 @@
+{
+  "id": 2262,
+  "title": "Total Appeal of A String",
+  "slug": "total-appeal-of-a-string",
+  "difficulty": "Hard",
+  "submission_id": 2223298919,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "94 ms",
+  "memory": "19.9 MB",
+  "timestamp": 1798030135,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/total-appeal-of-a-string/"
+}

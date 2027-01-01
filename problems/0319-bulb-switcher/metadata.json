@@ -1,0 +1,14 @@
+{
+  "id": 319,
+  "title": "Bulb Switcher",
+  "slug": "bulb-switcher",
+  "difficulty": "Medium",
+  "submission_id": 2223969494,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "7.9 MB",
+  "timestamp": 1798114968,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/bulb-switcher/"
+}

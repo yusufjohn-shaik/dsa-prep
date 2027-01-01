@@ -1,0 +1,14 @@
+{
+  "id": 881,
+  "title": "Boats to Save People",
+  "slug": "boats-to-save-people",
+  "difficulty": "Medium",
+  "submission_id": 2195410501,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "53 ms",
+  "memory": "37.2 MB",
+  "timestamp": 1794586929,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/boats-to-save-people/"
+}

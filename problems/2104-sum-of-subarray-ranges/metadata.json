@@ -1,0 +1,14 @@
+{
+  "id": 2104,
+  "title": "Sum of Subarray Ranges",
+  "slug": "sum-of-subarray-ranges",
+  "difficulty": "Medium",
+  "submission_id": 2221307716,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "18 ms",
+  "memory": "14 MB",
+  "timestamp": 1797783117,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/sum-of-subarray-ranges/"
+}

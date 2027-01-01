@@ -1,0 +1,14 @@
+{
+  "id": 4111,
+  "title": "Count Consistent Subarrays I",
+  "slug": "count-consistent-subarrays-i",
+  "difficulty": "Easy",
+  "submission_id": 2196345247,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "2 ms",
+  "memory": "30.1 MB",
+  "timestamp": 1794713625,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/count-consistent-subarrays-i/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 3842,
+  "title": "Toggle Light Bulbs",
+  "slug": "toggle-light-bulbs",
+  "difficulty": "Easy",
+  "submission_id": 2225272703,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "2 ms",
+  "memory": "32.9 MB",
+  "timestamp": 1798298697,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/toggle-light-bulbs/"
+}

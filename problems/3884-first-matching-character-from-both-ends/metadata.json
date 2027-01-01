@@ -1,0 +1,14 @@
+{
+  "id": 3884,
+  "title": "First Matching Character From Both Ends",
+  "slug": "first-matching-character-from-both-ends",
+  "difficulty": "Easy",
+  "submission_id": 2209076996,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "8.8 MB",
+  "timestamp": 1796361268,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/first-matching-character-from-both-ends/"
+}

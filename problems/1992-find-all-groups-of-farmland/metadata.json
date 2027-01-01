@@ -1,0 +1,14 @@
+{
+  "id": 1992,
+  "title": "Find All Groups of Farmland",
+  "slug": "find-all-groups-of-farmland",
+  "difficulty": "Medium",
+  "submission_id": 2217747617,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "17 ms",
+  "memory": "60.7 MB",
+  "timestamp": 1797347024,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/find-all-groups-of-farmland/"
+}

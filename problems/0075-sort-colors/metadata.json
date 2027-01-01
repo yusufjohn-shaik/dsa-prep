@@ -1,0 +1,14 @@
+{
+  "id": 75,
+  "title": "Sort Colors",
+  "slug": "sort-colors",
+  "difficulty": "Medium",
+  "submission_id": 2201220536,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "11.5 MB",
+  "timestamp": 1795346101,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/sort-colors/"
+}

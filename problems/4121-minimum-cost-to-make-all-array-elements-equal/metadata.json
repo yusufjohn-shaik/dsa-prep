@@ -1,0 +1,14 @@
+{
+  "id": 4121,
+  "title": "Minimum Cost to Make All Array Elements Equal",
+  "slug": "minimum-cost-to-make-all-array-elements-equal",
+  "difficulty": "Medium",
+  "submission_id": 2200964439,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "206 ms",
+  "memory": "38.1 MB",
+  "timestamp": 1795317562,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/minimum-cost-to-make-all-array-elements-equal/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 2256,
+  "title": "Minimum Average Difference",
+  "slug": "minimum-average-difference",
+  "difficulty": "Medium",
+  "submission_id": 2212268764,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "5 ms",
+  "memory": "82 MB",
+  "timestamp": 1796727195,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/minimum-average-difference/"
+}

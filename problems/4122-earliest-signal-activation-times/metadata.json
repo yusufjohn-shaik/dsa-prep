@@ -1,0 +1,14 @@
+{
+  "id": 4122,
+  "title": "Earliest Signal Activation Times",
+  "slug": "earliest-signal-activation-times",
+  "difficulty": "Medium",
+  "submission_id": 2200975340,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "813 ms",
+  "memory": "80.1 MB",
+  "timestamp": 1795318057,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/earliest-signal-activation-times/"
+}

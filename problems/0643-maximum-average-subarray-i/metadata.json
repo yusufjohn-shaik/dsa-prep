@@ -1,0 +1,14 @@
+{
+  "id": 643,
+  "title": "Maximum Average Subarray I",
+  "slug": "maximum-average-subarray-i",
+  "difficulty": "Easy",
+  "submission_id": 2195978955,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "2 ms",
+  "memory": "113.6 MB",
+  "timestamp": 1794666334,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/maximum-average-subarray-i/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 3500,
+  "title": "Minimum Cost to Divide Array Into Subarrays",
+  "slug": "minimum-cost-to-divide-array-into-subarrays",
+  "difficulty": "Hard",
+  "submission_id": 2219557630,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "2000 ms",
+  "memory": "19.6 MB",
+  "timestamp": 1797569676,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/minimum-cost-to-divide-array-into-subarrays/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 4112,
+  "title": "Maximize Score After Zeroing Subtrees",
+  "slug": "maximize-score-after-zeroing-subtrees",
+  "difficulty": "Medium",
+  "submission_id": 2196354025,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "428 ms",
+  "memory": "49.7 MB",
+  "timestamp": 1794714118,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/maximize-score-after-zeroing-subtrees/"
+}

@@ -1,0 +1,14 @@
+{
+  "id": 209,
+  "title": "Minimum Size Subarray Sum",
+  "slug": "minimum-size-subarray-sum",
+  "difficulty": "Medium",
+  "submission_id": 2195996117,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "0 ms",
+  "memory": "41.8 MB",
+  "timestamp": 1794668164,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/minimum-size-subarray-sum/"
+}

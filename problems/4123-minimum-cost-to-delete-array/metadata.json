@@ -1,0 +1,14 @@
+{
+  "id": 4123,
+  "title": "Minimum Cost to Delete Array",
+  "slug": "minimum-cost-to-delete-array",
+  "difficulty": "Hard",
+  "submission_id": 2200982159,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "50 ms",
+  "memory": "34 MB",
+  "timestamp": 1795318399,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/minimum-cost-to-delete-array/"
+}

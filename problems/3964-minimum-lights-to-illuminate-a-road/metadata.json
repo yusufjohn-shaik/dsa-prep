@@ -1,0 +1,14 @@
+{
+  "id": 3964,
+  "title": "Minimum Lights to Illuminate a Road",
+  "slug": "minimum-lights-to-illuminate-a-road",
+  "difficulty": "Medium",
+  "submission_id": 2226608696,
+  "lang": "cpp",
+  "lang_verbose": "C++",
+  "runtime": "20 ms",
+  "memory": "277.8 MB",
+  "timestamp": 1798459448,
+  "solution_file": "solution.cpp",
+  "leetcode_url": "https://leetcode.com/problems/minimum-lights-to-illuminate-a-road/"
+}

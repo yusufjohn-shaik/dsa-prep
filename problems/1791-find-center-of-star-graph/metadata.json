@@ -1,0 +1,14 @@
+{
+  "id": 1791,
+  "title": "Find Center of Star Graph",
+  "slug": "find-center-of-star-graph",
+  "difficulty": "Easy",
+  "submission_id": 2228950571,
+  "lang": "rust",
+  "lang_verbose": "Rust",
+  "runtime": "6 ms",
+  "memory": "10.9 MB",
+  "timestamp": 1798729296,
+  "solution_file": "solution.rs",
+  "leetcode_url": "https://leetcode.com/problems/find-center-of-star-graph/"
+}

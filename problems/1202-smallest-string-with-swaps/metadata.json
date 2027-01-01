@@ -1,0 +1,14 @@
+{
+  "id": 1202,
+  "title": "Smallest String With Swaps",
+  "slug": "smallest-string-with-swaps",
+  "difficulty": "Medium",
+  "submission_id": 2208037833,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "86 ms",
+  "memory": "45.1 MB",
+  "timestamp": 1796227709,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/smallest-string-with-swaps/"
+}

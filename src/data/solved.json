@@ -1,5 +1,275 @@
 [
   {
+    "id": 75,
+    "title": "Sort Colors",
+    "slug": "sort-colors",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 80,
+    "title": "Remove Duplicates from Sorted Array II",
+    "slug": "remove-duplicates-from-sorted-array-ii",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 209,
+    "title": "Minimum Size Subarray Sum",
+    "slug": "minimum-size-subarray-sum",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 319,
+    "title": "Bulb Switcher",
+    "slug": "bulb-switcher",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 643,
+    "title": "Maximum Average Subarray I",
+    "slug": "maximum-average-subarray-i",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 672,
+    "title": "Bulb Switcher II",
+    "slug": "bulb-switcher-ii",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 881,
+    "title": "Boats to Save People",
+    "slug": "boats-to-save-people",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 977,
+    "title": "Squares of a Sorted Array",
+    "slug": "squares-of-a-sorted-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1201,
+    "title": "Ugly Number III",
+    "slug": "ugly-number-iii",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1202,
+    "title": "Smallest String With Swaps",
+    "slug": "smallest-string-with-swaps",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 1203,
+    "title": "Sort Items by Groups Respecting Dependencies",
+    "slug": "sort-items-by-groups-respecting-dependencies",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 1791,
+    "title": "Find Center of Star Graph",
+    "slug": "find-center-of-star-graph",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1844,
+    "title": "Replace All Digits with Characters",
+    "slug": "replace-all-digits-with-characters",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1961,
+    "title": "Check If String Is a Prefix of Array",
+    "slug": "check-if-string-is-a-prefix-of-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 1992,
+    "title": "Find All Groups of Farmland",
+    "slug": "find-all-groups-of-farmland",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 2053,
+    "title": "Kth Distinct String in an Array",
+    "slug": "kth-distinct-string-in-an-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2060,
+    "title": "Check if an Original String Exists Given Two Encoded Strings",
+    "slug": "check-if-an-original-string-exists-given-two-encoded-strings",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 2086,
+    "title": "Minimum Number of Food Buckets to Feed the Hamsters",
+    "slug": "minimum-number-of-food-buckets-to-feed-the-hamsters",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 2088,
+    "title": "Count Fertile Pyramids in a Land",
+    "slug": "count-fertile-pyramids-in-a-land",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 2097,
+    "title": "Valid Arrangement of Pairs",
+    "slug": "valid-arrangement-of-pairs",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 2104,
+    "title": "Sum of Subarray Ranges",
+    "slug": "sum-of-subarray-ranges",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 2124,
+    "title": "Check if All A's Appears Before All B's",
+    "slug": "check-if-all-as-appears-before-all-bs",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 2256,
+    "title": "Minimum Average Difference",
+    "slug": "minimum-average-difference",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 2262,
+    "title": "Total Appeal of A String",
+    "slug": "total-appeal-of-a-string",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 2295,
+    "title": "Replace Elements in an Array",
+    "slug": "replace-elements-in-an-array",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 2301,
+    "title": "Match Substring After Replacement",
+    "slug": "match-substring-after-replacement",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 2460,
+    "title": "Apply Operations to an Array",
+    "slug": "apply-operations-to-an-array",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3500,
+    "title": "Minimum Cost to Divide Array Into Subarrays",
+    "slug": "minimum-cost-to-divide-array-into-subarrays",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 3530,
+    "title": "Maximum Profit from Valid Topological Order in DAG",
+    "slug": "maximum-profit-from-valid-topological-order-in-dag",
+    "difficulty": "Hard"
+  },
+  {
+    "id": 3545,
+    "title": "Minimum Deletions for At Most K Distinct Characters",
+    "slug": "minimum-deletions-for-at-most-k-distinct-characters",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3561,
+    "title": "Resulting String After Adjacent Removals",
+    "slug": "resulting-string-after-adjacent-removals",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3732,
+    "title": "Maximum Product of Three Elements After One Replacement",
+    "slug": "maximum-product-of-three-elements-after-one-replacement",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3738,
+    "title": "Longest Non-Decreasing Subarray After Replacing at Most One Element",
+    "slug": "longest-non-decreasing-subarray-after-replacing-at-most-one-element",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3842,
+    "title": "Toggle Light Bulbs",
+    "slug": "toggle-light-bulbs",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3872,
+    "title": "Longest Arithmetic Sequence After Changing At Most One Element",
+    "slug": "longest-arithmetic-sequence-after-changing-at-most-one-element",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3884,
+    "title": "First Matching Character From Both Ends",
+    "slug": "first-matching-character-from-both-ends",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 3964,
+    "title": "Minimum Lights to Illuminate a Road",
+    "slug": "minimum-lights-to-illuminate-a-road",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 3983,
+    "title": "Subsequence After One Replacement",
+    "slug": "subsequence-after-one-replacement",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 4111,
+    "title": "Count Consistent Subarrays I",
+    "slug": "count-consistent-subarrays-i",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 4112,
+    "title": "Maximize Score After Zeroing Subtrees",
+    "slug": "maximize-score-after-zeroing-subtrees",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 4113,
+    "title": "Game of Divisible Sums",
+    "slug": "game-of-divisible-sums",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 4120,
+    "title": "Count Dominant Elements",
+    "slug": "count-dominant-elements",
+    "difficulty": "Easy"
+  },
+  {
+    "id": 4121,
+    "title": "Minimum Cost to Make All Array Elements Equal",
+    "slug": "minimum-cost-to-make-all-array-elements-equal",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 4122,
+    "title": "Earliest Signal Activation Times",
+    "slug": "earliest-signal-activation-times",
+    "difficulty": "Medium"
+  },
+  {
+    "id": 4123,
+    "title": "Minimum Cost to Delete Array",
+    "slug": "minimum-cost-to-delete-array",
+    "difficulty": "Hard"
+  },
+  {
     "id": 191,
     "title": "Number of 1 Bits",
     "slug": "number-of-1-bits",

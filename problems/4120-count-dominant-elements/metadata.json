@@ -1,0 +1,14 @@
+{
+  "id": 4120,
+  "title": "Count Dominant Elements",
+  "slug": "count-dominant-elements",
+  "difficulty": "Easy",
+  "submission_id": 2200959195,
+  "lang": "python3",
+  "lang_verbose": "Python3",
+  "runtime": "7 ms",
+  "memory": "19.2 MB",
+  "timestamp": 1795317326,
+  "solution_file": "solution.py",
+  "leetcode_url": "https://leetcode.com/problems/count-dominant-elements/"
+}

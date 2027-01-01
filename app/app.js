@@ -458,9 +458,9 @@
           <div class="progress-row">
             <div class="progress-meta">
               <span>Interactive Animations</span>
-              <strong>${anim} / ${hard} Hard (${hard ? Math.round((anim / hard) * 100) : 0}%)</strong>
+              <strong>${anim} / ${total} (${total ? Math.round((anim / total) * 100) : 0}%)</strong>
             </div>
-            <div class="bar"><span style="width:${hard ? (anim / hard) * 100 : 0}%;background:#58a6ff"></span></div>
+            <div class="bar"><span style="width:${total ? (anim / total) * 100 : 0}%;background:#58a6ff"></span></div>
           </div>
           <div class="progress-row">
             <div class="progress-meta">
@@ -578,11 +578,9 @@
               <option value="2">2×</option>
             </select>
           </div>
-          ${beats.length ? `
-            <div class="step-strip" id="stepStrip">
-              ${beats.map((b, i) => `<button class="step-pill" data-idx="${i}">${i + 1}. ${escapeHtml(b.label)}</button>`).join('')}
-            </div>
-          ` : ''}
+          <div class="step-strip" id="stepStrip" ${beats.length ? '' : 'style="display:none"'}>
+            ${beats.map((b, i) => `<button class="step-pill" data-idx="${i}">${i + 1}. ${escapeHtml(b.label)}</button>`).join('')}
+          </div>
         </section>
       ` : `
         <section class="card" style="margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
@@ -756,12 +754,37 @@
       drawAt(beats[next].t + 0.05, { fireCue: true });
     }
 
+    function bindBeatPills() {
+      const strip = document.getElementById('stepStrip');
+      if (!strip) return;
+      if (!player.beats.length) {
+        strip.style.display = 'none';
+        strip.innerHTML = '';
+        return;
+      }
+      strip.style.display = '';
+      strip.innerHTML = player.beats
+        .map((b, i) => `<button class="step-pill" data-idx="${i}">${i + 1}. ${escapeHtml(b.label)}</button>`)
+        .join('');
+      strip.querySelectorAll('.step-pill').forEach((el) => {
+        el.addEventListener('click', () => {
+          setPlaying(false);
+          const idx = Number(el.dataset.idx);
+          drawAt(player.beats[idx].t + 0.05, { fireCue: true });
+        });
+      });
+    }
+
     iframe.addEventListener('load', () => {
       player.iframe = iframe;
       player.win = iframe.contentWindow;
       const readyCheck = () => {
         if (player.win && player.win.__SCENE_READY) {
           player.duration = Number(player.win.SCENE_DURATION || 24);
+          if (Array.isArray(player.win.SCENE_BEATS) && player.win.SCENE_BEATS.length) {
+            player.beats = player.win.SCENE_BEATS;
+            bindBeatPills();
+          }
           scrubber.max = String(player.duration);
           player.lastBeatIdx = -1;
           drawAt(0.05, { fireCue: false });

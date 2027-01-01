@@ -95,7 +95,7 @@
     ctx.textAlign = 'right';
     ctx.fillStyle = muted;
     ctx.font = '600 20px "Adwaita Mono", "Source Code Pro", monospace';
-    ctx.fillText(`${tag}  •  ${lang}  •  NO VOICE`, W - 64, 64);
+    ctx.fillText(`${tag}  •  ${lang}`, W - 64, 64);
 
     // Subtle divider line
     ctx.strokeStyle = 'rgba(255,255,255,0.09)';

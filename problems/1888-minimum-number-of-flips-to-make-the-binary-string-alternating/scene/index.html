@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 1888 — Minimum Flips to Make Binary String Alternating</title>
+<style>html,body{margin:0;background:#051114;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Palette: Phosphor Oscilloscope Teal + Sky + Tangerine + Lime + Coral
+const PAL = {
+  bg0: '#051114',
+  bg1: '#0b2126',
+  glow: 'rgba(56,189,248,0.11)',
+  grid: 'rgba(94,234,212,0.035)',
+};
+const SKY = '#38bdf8';
+const ORANGE = '#fb923c';
+const LIME = '#4ade80';
+const CORAL = '#f43f5e';
+const TEAL = '#2dd4bf';
+
+window.SCENE_DURATION = 32;
+window.PREVIEW_TIME = 23.0;
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Double String s+s',  sfx: 'tick' },
+  { t: 4.0,  label: 'Window [0..4]',      sfx: 'step' },
+  { t: 8.6,  label: 'Slide to i=5',       sfx: 'step' },
+  { t: 12.6, label: 'Slide to i=6',       sfx: 'step' },
+  { t: 16.6, label: 'Slide to i=7',       sfx: 'step' },
+  { t: 20.6, label: 'Hit alt1 = 1!',      sfx: 'chime' },
+  { t: 25.0, label: 'Final Slide i=9',    sfx: 'step' },
+  { t: 28.4, label: 'Answer: 1 Flip',     sfx: 'solved' },
+];
+
+const CODE = [
+  'n = len(s)',
+  's = s + s',
+  'alt1 = alt2 = 0',
+  "res = float('inf')",
+  'for i in range(len(s)):',
+  "    if s[i] != '01'[i % 2]: alt1 += 1",
+  "    if s[i] != '10'[i % 2]: alt2 += 1",
+  '    if i >= n:',
+  "        if s[i-n] != '01'[(i-n)%2]: alt1 -= 1",
+  "        if s[i-n] != '10'[(i-n)%2]: alt2 -= 1",
+  '    if i >= n - 1:',
+  '        res = min(res, alt1, alt2)',
+  'return res',
+];
+
+const S = '11100';
+const SS = S + S; // '1110011100'
+const N = S.length; // 5
+const ALT1_TGT = '0101010101';
+const ALT2_TGT = '1010101010';
+
+// Exact precomputed trace matching user's code
+const TRACE = [];
+{
+  let alt1 = 0, alt2 = 0, res = Infinity;
+  for (let i = 0; i < SS.length; i++) {
+    const a1Add = SS[i] !== ALT1_TGT[i];
+    const a2Add = SS[i] !== ALT2_TGT[i];
+    if (a1Add) alt1++;
+    if (a2Add) alt2++;
+    let a1Sub = false, a2Sub = false;
+    if (i >= N) {
+      a1Sub = SS[i - N] !== ALT1_TGT[i - N];
+      a2Sub = SS[i - N] !== ALT2_TGT[i - N];
+      if (a1Sub) alt1--;
+      if (a2Sub) alt2--;
+    }
+    if (i >= N - 1) res = Math.min(res, alt1, alt2);
+    TRACE.push({ i, alt1, alt2, res: Number.isFinite(res) ? res : '∞', a1Add, a2Add, a1Sub, a2Sub });
+  }
+}
+
+function box(x, y, w, h, r, fill, stroke, lw = 2) {
+  K.roundRect(ctx, x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+
+function getStep(t) {
+  if (t < 3.4)  return { idx: -1, line: 1, cap: 'Double s="11100" → "1110011100" covers every rotation!' };
+  if (t < 8.0)  return { idx: 4,  line: 11, cap: 'Window [0..4] "11100": alt1=3, alt2=2 → res = 2' };
+  if (t < 12.0) return { idx: 5,  line: 8,  cap: 'i=5: enter s[5]=1, drop s[0]=1 → "11001" (alt1=2, alt2=3)' };
+  if (t < 16.0) return { idx: 6,  line: 8,  cap: 'i=6: enter s[6]=1, drop s[1]=1 → "10011" (alt1=3, alt2=2)' };
+  if (t < 20.0) return { idx: 7,  line: 8,  cap: 'i=7: enter s[7]=1, drop s[2]=1 → "00111" (alt1=2, alt2=3)' };
+  if (t < 24.4) return { idx: 8,  line: 11, cap: 'i=8: "01110" vs "01010" → ONLY 1 FLIP! (NEW BEST: res=1)' };
+  if (t < 28.2) return { idx: 9,  line: 11, cap: 'i=9: "11100" gives alt1=2, alt2=3 → res stays 1' };
+  return { idx: 8, line: 12, cap: 'Done! Rotate 4× + flip 1 bit = minimum 1 flip' };
+}
+
+function drawTracks(t, st) {
+  const x0 = 158, cw = 64, gap = 10, pitch = cw + gap;
+  const sRowY = 306;
+  const a1Y = 434;
+  const a2Y = 532;
+
+  // Section labels
+  ctx.save();
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = TEAL;
+  ctx.fillText('ORIGINAL  s  (0..4)', x0 + 2.5 * pitch - gap / 2, 240);
+  ctx.fillStyle = 'rgba(94,234,212,0.58)';
+  ctx.fillText('WRAP COPY  +s  (5..9)', x0 + 7.5 * pitch - gap / 2, 240);
+
+  // Dashed divider between s and +s
+  const divX = x0 + 5 * pitch - gap / 2;
+  ctx.strokeStyle = 'rgba(94,234,212,0.38)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 6]);
+  ctx.beginPath();
+  ctx.moveTo(divX, 256);
+  ctx.lineTo(divX, 616);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Compute smooth window position
+  let winL = 0;
+  let hasWin = st.idx >= 4;
+  if (hasWin) {
+    const winTarget = st.idx - (N - 1);
+    const prevTarget = Math.max(0, winTarget - 1);
+    let tEnter = 3.4;
+    if (st.idx === 5) tEnter = 8.0;
+    if (st.idx === 6) tEnter = 12.0;
+    if (st.idx === 7) tEnter = 16.0;
+    if (st.idx === 8) tEnter = (t >= 28.2 ? 28.2 : 20.0);
+    if (st.idx === 9) tEnter = 24.4;
+    const pSlide = K.easeInOut(K.seg(t, tEnter, tEnter + 0.8));
+    winL = st.idx === 4 ? 0 : (t >= 28.2 ? 4 : K.lerp(prevTarget, winTarget, pSlide));
+  }
+
+  // Sliding neon window band wrapping all 3 tracks
+  if (hasWin) {
+    const wx = x0 + winL * pitch - 8;
+    const ww = N * cw + (N - 1) * gap + 16;
+    const isBest = st.idx === 8;
+    box(wx, sRowY - 12, ww, 306, 16,
+      K.hexAlpha(isBest ? LIME : SKY, 0.08),
+      isBest ? LIME : SKY,
+      isBest ? 3.5 : 2.5);
+  }
+
+  // Row labels on left (strictly inside x >= 76)
+  ctx.save();
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText('s+s', x0 - 16, sRowY + 28);
+  ctx.fillStyle = SKY;
+  ctx.fillText('alt1', x0 - 16, a1Y + 24);
+  ctx.fillStyle = ORANGE;
+  ctx.fillText('alt2', x0 - 16, a2Y + 24);
+  ctx.restore();
+
+  const wLo = hasWin ? st.idx - N + 1 : -1;
+  const wHi = hasWin ? st.idx : -1;
+
+  for (let i = 0; i < SS.length; i++) {
+    const cx = x0 + i * pitch;
+    const inWin = (i >= wLo && i <= wHi);
+    const isDrop = (st.idx >= 5 && t < 28.2 && i === st.idx - N);
+    const isEnter = (st.idx >= 5 && t < 28.2 && i === st.idx);
+
+    // Index header
+    ctx.save();
+    ctx.fillStyle = isEnter ? LIME : (isDrop ? CORAL : (inWin ? '#f8fafc' : 'rgba(148,163,184,0.45)'));
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(i), cx + cw / 2, sRowY - 26);
+
+    // Enter / Drop badges
+    if (isDrop) {
+      ctx.fillStyle = CORAL;
+      ctx.fillText('OUT', cx + cw / 2, sRowY - 46);
+    } else if (isEnter) {
+      ctx.fillStyle = LIME;
+      ctx.fillText('IN', cx + cw / 2, sRowY - 46);
+    }
+    ctx.restore();
+
+    // Doubled string cell
+    box(cx, sRowY, cw, 56, 10,
+      inWin ? 'rgba(255,255,255,0.11)' : 'rgba(15,23,42,0.58)',
+      isEnter ? LIME : (isDrop ? CORAL : (inWin ? '#cbd5e1' : 'rgba(148,163,184,0.18)')),
+      inWin ? 2.2 : 1.2);
+    ctx.save();
+    ctx.fillStyle = inWin ? '#ffffff' : 'rgba(203,213,225,0.45)';
+    ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(SS[i], cx + cw / 2, sRowY + 29);
+    ctx.restore();
+
+    // Track alt1
+    const mm1 = SS[i] !== ALT1_TGT[i];
+    box(cx, a1Y, cw, 48, 8,
+      inWin ? (mm1 ? K.hexAlpha(CORAL, 0.28) : K.hexAlpha(LIME, 0.16)) : 'rgba(15,23,42,0.42)',
+      inWin ? (mm1 ? CORAL : LIME) : 'rgba(56,189,248,0.18)',
+      inWin ? 2 : 1);
+    ctx.save();
+    ctx.fillStyle = inWin ? (mm1 ? '#ffe4e6' : '#dcfce7') : 'rgba(148,163,184,0.38)';
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ALT1_TGT[i], cx + cw / 2, a1Y + 24);
+    if (inWin) {
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = mm1 ? CORAL : LIME;
+      ctx.fillText(mm1 ? '≠' : '=', cx + cw / 2, a1Y - 13);
+    }
+    ctx.restore();
+
+    // Track alt2
+    const mm2 = SS[i] !== ALT2_TGT[i];
+    box(cx, a2Y, cw, 48, 8,
+      inWin ? (mm2 ? K.hexAlpha(CORAL, 0.28) : K.hexAlpha(LIME, 0.16)) : 'rgba(15,23,42,0.42)',
+      inWin ? (mm2 ? CORAL : LIME) : 'rgba(251,146,60,0.18)',
+      inWin ? 2 : 1);
+    ctx.save();
+    ctx.fillStyle = inWin ? (mm2 ? '#ffe4e6' : '#dcfce7') : 'rgba(148,163,184,0.38)';
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ALT2_TGT[i], cx + cw / 2, a2Y + 24);
+    if (inWin) {
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = mm2 ? CORAL : LIME;
+      ctx.fillText(mm2 ? '≠' : '=', cx + cw / 2, a2Y - 13);
+    }
+    ctx.restore();
+  }
+
+  // Subtle legend beneath tracks
+  ctx.save();
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = LIME;
+  ctx.fillText('= match (0 flips)', 158, 626);
+  ctx.fillStyle = CORAL;
+  ctx.fillText('≠ mismatch (+1 flip)', 360, 626);
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText('n = 5 (odd length unlocks parity!)', 592, 626);
+  ctx.restore();
+}
+
+function drawDashboard(st) {
+  const tr = st.idx >= 0 ? TRACE[st.idx] : { alt1: 0, alt2: 0, res: '∞' };
+  const y = 666;
+  const h = 114;
+
+  // alt1 counter card
+  const isWin1 = st.idx === 8;
+  box(88, y, 252, h, 16,
+    isWin1 ? K.hexAlpha(LIME, 0.16) : 'rgba(11,33,38,0.88)',
+    isWin1 ? LIME : SKY, isWin1 ? 3 : 2);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = SKY;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('alt1 (01010)', 214, y + 30);
+  ctx.fillStyle = isWin1 ? LIME : '#f8fafc';
+  ctx.font = '700 50px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(String(tr.alt1), 214, y + 78);
+
+  // alt2 counter card
+  box(370, y, 252, h, 16, 'rgba(11,33,38,0.88)', ORANGE, 2);
+  ctx.fillStyle = ORANGE;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('alt2 (10101)', 496, y + 30);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 50px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(String(tr.alt2), 496, y + 78);
+
+  // res counter card
+  box(652, y, 258, h, 16,
+    tr.res === 1 ? K.hexAlpha(LIME, 0.18) : 'rgba(11,33,38,0.88)',
+    tr.res === 1 ? LIME : TEAL, tr.res === 1 ? 3 : 2);
+  ctx.fillStyle = tr.res === 1 ? LIME : TEAL;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('best res', 781, y + 30);
+  ctx.fillStyle = tr.res === 1 ? LIME : '#f8fafc';
+  ctx.font = '700 50px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(String(tr.res), 781, y + 78);
+  ctx.restore();
+
+  // Bottom transformation strip (y: 804..904)
+  box(88, 804, 822, 98, 16, 'rgba(5,17,20,0.9)',
+    tr.res === 1 ? K.hexAlpha(LIME, 0.55) : 'rgba(94,234,212,0.25)', 1.5);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (st.idx === 8) {
+    ctx.fillStyle = LIME;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('BEST ROTATION [4..8]  •  1 TYPE-2 FLIP AT INDEX 6', 499, 830);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('0 1 [1] 1 0   →   0 1 [0] 1 0   (alternating!)', 499, 868);
+  } else if (st.idx >= 4) {
+    const winStr = SS.slice(st.idx - N + 1, st.idx + 1).split('').join(' ');
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`CURRENT WINDOW [${st.idx - N + 1}..${st.idx}]`, 499, 830);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`${winStr}   →   min(${tr.alt1}, ${tr.alt2}) = ${Math.min(tr.alt1, tr.alt2)} flips`, 499, 868);
+  } else {
+    ctx.fillStyle = TEAL;
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('Each length-n slice of s+s = one cyclic Type-1 rotation of s', 499, 853);
+  }
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 1888,
+    title: 'Min Flips for Alternating Binary String',
+    tag: 'SLIDING WINDOW ON s+s',
+    lang: 'Python3',
+    accent: TEAL,
+  });
+
+  const st = getStep(t);
+  K.drawCaption(ctx, st.cap, st.idx === 8 ? LIME : TEAL);
+
+  drawTracks(t, st);
+  drawDashboard(st);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 520, CODE, st.line, TEAL, 'YOUR SOLUTION  •  solution.py');
+
+  // Insight bar below code panel (strictly inside x: 960..1856, y: 794..882)
+  box(960, 796, 896, 84, 16, 'rgba(5,17,20,0.9)', 'rgba(45,212,191,0.35)', 1.5);
+  ctx.save();
+  ctx.fillStyle = TEAL;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('WHY IT WORKS:', 990, 826);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 18px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText("Only 2 target waves exist ('0101...' and '1010...'). Slide in O(1) per step.", 990, 856);
+  ctx.restore();
+
+  const pOutro = K.easeInOut(K.seg(t, 28.2, 29.6));
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Min Flips = 1',
+    subtitle: 'Window "01110" matches "01010" with just 1 flip at index 6',
+    time: 'O(n)',
+    space: 'O(n)',
+    accent: TEAL,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, TEAL);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

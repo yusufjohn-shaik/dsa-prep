@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 2104 — Sum of Subarray Ranges</title>
+<style>html,body{margin:0;background:#0c090a;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#16100e',
+  bg1: '#0c090a',
+  glow: 'rgba(251,146,60,0.11)',
+  grid: 'rgba(255,220,190,0.03)',
+};
+const ACCENT = '#fb923c';
+const MAX_C = '#fb7185';
+const MIN_C = '#38bdf8';
+const SUM_C = '#facc15';
+const OK_C = '#34d399';
+const MUTED = '#a8a29e';
+
+const NUMS = [2, 5, 1, 4];
+const N = NUMS.length;
+
+const CODE = [
+  'long long subArrayRanges(vector<int>& nums) {',
+  '  int n = int(nums.size());',
+  '  long long answer = 0;',
+  '  for (int left = 0; left < n; ++left) {',
+  '    int minVal = nums[left];',
+  '    int maxVal = nums[left];',
+  '    for (int right = left; right < n; ++right) {',
+  '      maxVal = max(maxVal, nums[right]);',
+  '      minVal = min(minVal, nums[right]);',
+  '      answer += maxVal - minVal;',
+  '    }',
+  '  }',
+  '  return answer;',
+  '}',
+];
+
+// Precompute exact trace of user's nested loops
+const STEPS = [];
+let running = 0;
+for (let left = 0; left < N; left++) {
+  let lo = NUMS[left], hi = NUMS[left];
+  for (let right = left; right < N; right++) {
+    const prevLo = lo, prevHi = hi;
+    hi = Math.max(hi, NUMS[right]);
+    lo = Math.min(lo, NUMS[right]);
+    const rng = hi - lo;
+    running += rng;
+    STEPS.push({
+      left, right,
+      lo, hi, rng,
+      prevLo, prevHi,
+      loChanged: lo !== prevLo,
+      hiChanged: hi !== prevHi,
+      answer: running,
+      prevAnswer: running - rng,
+    });
+  }
+}
+
+window.SCENE_DURATION = 30;
+window.PREVIEW_TIME = 7.6; // left=0, right=2: [2,5,1] min=1, max=5, rng=4
+window.SCENE_BEATS = [
+  { t: 0.4, label: 'Init nums & answer', sfx: 'step' },
+  { t: 4.4, label: 'left=0: max->5', sfx: 'tick' },
+  { t: 6.4, label: 'left=0: min->1', sfx: 'chime' },
+  { t: 14.4, label: 'left=1: sum=19', sfx: 'step' },
+  { t: 18.4, label: 'left=2: min=1,max=4', sfx: 'tick' },
+  { t: 22.8, label: 'Final answer = 22', sfx: 'solved' },
+  { t: 26.4, label: 'Complexity summary', sfx: 'chime' },
+];
+
+// Step timing: 10 steps across t = [2.4 .. 22.4] (2.0s each)
+const TRACE_START = 2.4;
+const STEP_DUR = 2.0;
+const TRACE_END = TRACE_START + STEPS.length * STEP_DUR; // 22.4
+
+function drawElevationPanel(stepIdx, stepP, t) {
+  const px = 74, py = 226, pw = 846, ph = 332;
+  ctx.save();
+  K.roundRect(ctx, px, py, pw, ph, 18);
+  ctx.fillStyle = 'rgba(28,20,18,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(251,146,60,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Panel title
+  ctx.fillStyle = MUTED;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ELEVATION CALIPER  •  nums = [2, 5, 1, 4]', px + 22, py + 22);
+
+  // Axis & grid (values 0..5 mapped from baseY=488 up to topY=288)
+  const baseY = 488;
+  const unitH = 40;
+  for (let v = 0; v <= 5; v++) {
+    const gy = baseY - v * unitH;
+    ctx.strokeStyle = v === 0 ? 'rgba(255,255,255,0.24)' : 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = v === 0 ? 2 : 1;
+    ctx.setLineDash(v === 0 ? [] : [6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(px + 54, gy);
+    ctx.lineTo(px + pw - 96, gy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(214,211,209,0.55)';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(String(v), px + 44, gy);
+  }
+
+  const slotStartX = px + 132;
+  const slotStep = 172;
+  const barW = 104;
+
+  // Determine current active step state
+  const cur = stepIdx >= 0 ? STEPS[stepIdx] : null;
+  const prev = stepIdx > 0 ? STEPS[stepIdx - 1] : null;
+  const activeEase = K.easeOut(K.seg(stepP, 0, 0.35));
+
+  let dispLeft = -1, dispRight = -1, dispLo = 0, dispHi = 0;
+  if (cur) {
+    if (prev && prev.left === cur.left) {
+      dispLeft = cur.left;
+      dispRight = K.lerp(prev.right, cur.right, activeEase);
+      dispLo = K.lerp(prev.lo, cur.lo, activeEase);
+      dispHi = K.lerp(prev.hi, cur.hi, activeEase);
+    } else {
+      dispLeft = cur.left;
+      dispRight = cur.right;
+      dispLo = cur.lo;
+      dispHi = cur.hi;
+    }
+
+    // Translucent range band spanning [left..right] horizontally & [lo..hi] vertically
+    const xL = slotStartX + dispLeft * slotStep - barW / 2 - 14;
+    const xR = slotStartX + dispRight * slotStep + barW / 2 + 14;
+    const yTop = baseY - dispHi * unitH;
+    const yBot = baseY - dispLo * unitH;
+
+    if (yBot - yTop > 2) {
+      K.roundRect(ctx, xL, yTop, xR - xL, yBot - yTop, 10);
+      ctx.fillStyle = 'rgba(251,146,60,0.13)';
+      ctx.fill();
+    }
+
+    // Horizontal jaw lines extending right to the caliper ruler
+    const calX = px + pw - 74;
+    ctx.strokeStyle = MAX_C;
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.moveTo(xL, yTop);
+    ctx.lineTo(calX + 10, yTop);
+    ctx.stroke();
+
+    ctx.strokeStyle = MIN_C;
+    ctx.beginPath();
+    ctx.moveTo(xL, yBot);
+    ctx.lineTo(calX + 10, yBot);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Vertical caliper spine on right side of plot
+    ctx.strokeStyle = yBot - yTop > 2 ? SUM_C : 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(calX, yTop);
+    ctx.lineTo(calX, yBot);
+    ctx.stroke();
+
+    // End ticks on caliper
+    ctx.fillStyle = MAX_C;
+    ctx.beginPath();
+    ctx.arc(calX, yTop, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = MIN_C;
+    ctx.beginPath();
+    ctx.arc(calX, yBot, 7, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Range readout next to caliper
+    const midY = (yTop + yBot) / 2;
+    K.roundRect(ctx, calX - 28, midY - 19, 56, 38, 12);
+    ctx.fillStyle = '#1c1412';
+    ctx.fill();
+    ctx.strokeStyle = cur.rng > 0 ? SUM_C : 'rgba(255,255,255,0.3)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = cur.rng > 0 ? SUM_C : '#cbd5e1';
+    ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`+${cur.rng}`, calX, midY + 1);
+  }
+
+  // Draw bars
+  const intro = K.easeOut(K.seg(t, 0.2, 1.3));
+  for (let i = 0; i < N; i++) {
+    const cx = slotStartX + i * slotStep;
+    const inRange = cur && i >= cur.left && i <= cur.right;
+    const isMaxBar = cur && inRange && NUMS[i] === cur.hi;
+    const isMinBar = cur && inRange && NUMS[i] === cur.lo;
+    const bh = NUMS[i] * unitH * intro;
+    const bx = cx - barW / 2;
+    const by = baseY - bh;
+
+    let fill = 'rgba(120,113,108,0.28)';
+    let stroke = 'rgba(214,211,209,0.28)';
+    if (inRange) {
+      fill = 'rgba(251,146,60,0.28)';
+      stroke = ACCENT;
+    }
+    if (isMaxBar && cur.hi !== cur.lo) {
+      fill = 'rgba(251,113,133,0.36)';
+      stroke = MAX_C;
+    } else if (isMinBar && cur.hi !== cur.lo) {
+      fill = 'rgba(56,189,248,0.34)';
+      stroke = MIN_C;
+    } else if (isMaxBar && isMinBar) {
+      fill = 'rgba(251,146,60,0.36)';
+      stroke = ACCENT;
+    }
+
+    K.roundRect(ctx, bx, by, barW, bh, 12);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = inRange ? 3 : 1.5;
+    ctx.stroke();
+
+    // Value inside bar
+    ctx.fillStyle = inRange ? '#fff7ed' : '#d6d3d1';
+    ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(NUMS[i]), cx, Math.min(baseY - 22, by + bh / 2));
+
+    // Index below baseline
+    ctx.fillStyle = inRange ? ACCENT : 'rgba(168,162,158,0.75)';
+    ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`[${i}]`, cx, baseY + 20);
+
+    // Pointer tags below index
+    if (cur && (i === cur.left || i === cur.right)) {
+      const lbl = i === cur.left && i === cur.right ? 'L,R' : (i === cur.left ? 'left' : 'right');
+      const col = i === cur.left ? '#fde68a' : ACCENT;
+      K.roundRect(ctx, cx - 34, baseY + 34, 68, 22, 8);
+      ctx.fillStyle = K.hexAlpha(col, 0.22);
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(lbl, cx, baseY + 46);
+    }
+  }
+
+  ctx.restore();
+}
+
+function drawStatusPills(stepIdx, t) {
+  const cur = stepIdx >= 0 ? STEPS[stepIdx] : { lo: '-', hi: '-', answer: 0, loChanged: false, hiChanged: false };
+  const cy = 602;
+  const loLabel = `minVal = ${cur.lo}`;
+  const hiLabel = `maxVal = ${cur.hi}`;
+  const ansLabel = `answer = ${cur.answer}`;
+  K.drawPill(ctx, 204, cy, 240, 52, loLabel, MIN_C);
+  K.drawPill(ctx, 497, cy, 240, 52, hiLabel, MAX_C);
+  K.drawPill(ctx, 790, cy, 250, 52, ansLabel, t >= TRACE_END ? OK_C : SUM_C);
+}
+
+function drawMatrixPanel(stepIdx, t) {
+  const px = 74, py = 646, pw = 846, ph = 270;
+  ctx.save();
+  K.roundRect(ctx, px, py, pw, ph, 18);
+  ctx.fillStyle = 'rgba(28,20,18,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(251,146,60,0.20)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = MUTED;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('SUBARRAY RANGE MATRIX  (maxVal − minVal)', px + 22, py + 22);
+
+  const cellW = 128, cellH = 40, gap = 10;
+  const gridX = px + 148;
+  const gridY = py + 66;
+
+  // Column headers (right)
+  for (let r = 0; r < N; r++) {
+    const cx = gridX + r * (cellW + gap) + cellW / 2;
+    ctx.fillStyle = 'rgba(214,211,209,0.75)';
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`R=${r}`, cx, py + 48);
+  }
+  ctx.fillStyle = SUM_C;
+  ctx.fillText('row Σ', px + pw - 74, py + 48);
+
+  const stepLookup = new Map();
+  STEPS.forEach((s, idx) => stepLookup.set(`${s.left},${s.right}`, { s, idx }));
+
+  for (let l = 0; l < N; l++) {
+    const ry = gridY + l * (cellH + gap);
+    // Row header (left)
+    ctx.fillStyle = stepIdx >= 0 && STEPS[stepIdx].left === l ? ACCENT : 'rgba(214,211,209,0.75)';
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`L=${l} (${NUMS[l]})`, gridX - 18, ry + cellH / 2);
+
+    let rowSum = 0;
+    let rowVisited = false;
+
+    for (let r = 0; r < N; r++) {
+      const cx = gridX + r * (cellW + gap);
+      if (r < l) {
+        ctx.fillStyle = 'rgba(255,255,255,0.03)';
+        K.roundRect(ctx, cx, ry, cellW, cellH, 8);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(168,162,158,0.28)';
+        ctx.textAlign = 'center';
+        ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('·', cx + cellW / 2, ry + cellH / 2 + 1);
+        continue;
+      }
+
+      const entry = stepLookup.get(`${l},${r}`);
+      const visited = entry.idx <= stepIdx;
+      const isCur = entry.idx === stepIdx;
+      if (visited) {
+        rowSum += entry.s.rng;
+        rowVisited = true;
+      }
+
+      K.roundRect(ctx, cx, ry, cellW, cellH, 8);
+      if (isCur) {
+        ctx.fillStyle = 'rgba(251,146,60,0.34)';
+        ctx.strokeStyle = SUM_C;
+        ctx.lineWidth = 2.5;
+      } else if (visited) {
+        ctx.fillStyle = entry.s.rng === 0 ? 'rgba(120,113,108,0.20)' : entry.s.rng === 4 ? 'rgba(251,113,133,0.22)' : 'rgba(251,146,60,0.16)';
+        ctx.strokeStyle = entry.s.rng === 0 ? 'rgba(168,162,158,0.28)' : entry.s.rng === 4 ? 'rgba(251,113,133,0.55)' : 'rgba(251,146,60,0.45)';
+        ctx.lineWidth = 1.5;
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.03)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+        ctx.lineWidth = 1.2;
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      if (visited) {
+        ctx.fillStyle = isCur ? '#fef08a' : entry.s.rng === 0 ? '#a8a29e' : '#fff7ed';
+        ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(`${entry.s.hi}−${entry.s.lo} = ${entry.s.rng}`, cx + cellW / 2, ry + cellH / 2 + 1);
+      } else {
+        ctx.fillStyle = 'rgba(168,162,158,0.28)';
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('—', cx + cellW / 2, ry + cellH / 2 + 1);
+      }
+    }
+
+    // Row subtotal
+    ctx.textAlign = 'center';
+    ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = rowVisited ? (t >= TRACE_END ? OK_C : SUM_C) : 'rgba(168,162,158,0.32)';
+    ctx.fillText(rowVisited ? String(rowSum) : '—', px + pw - 74, ry + cellH / 2 + 1);
+  }
+
+  ctx.restore();
+}
+
+function drawLedgerCard(stepIdx, t) {
+  const x = 960, y = 788, w = 896, h = 128;
+  const cur = stepIdx >= 0 ? STEPS[stepIdx] : null;
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 18);
+  ctx.fillStyle = 'rgba(28,20,18,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = t >= TRACE_END ? 'rgba(52,211,153,0.45)' : 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = ACCENT;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ACTIVE SUBARRAY STEP', x + 24, y + 26);
+
+  if (!cur) {
+    ctx.fillStyle = '#e7e5e4';
+    ctx.font = '600 24px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('Fix left, sweep right, track minVal & maxVal live.', x + 24, y + 76);
+  } else {
+    const subStr = `[${NUMS.slice(cur.left, cur.right + 1).join(', ')}]`;
+    ctx.fillStyle = '#fef3c7';
+    ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`nums[${cur.left}..${cur.right}] = ${subStr}`, x + 24, y + 66);
+
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 20px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`range = ${cur.hi} − ${cur.lo} = ${cur.rng}   •   answer: ${cur.prevAnswer} + ${cur.rng} = ${cur.answer}`, x + 24, y + 100);
+
+    // Mini badge for updated bound
+    const badge = cur.left === cur.right ? 'INIT' : cur.hiChanged ? 'max ↑' : cur.loChanged ? 'min ↓' : 'KEEP';
+    const bcol = cur.hiChanged ? MAX_C : cur.loChanged ? MIN_C : MUTED;
+    K.roundRect(ctx, x + w - 134, y + 40, 108, 42, 12);
+    ctx.fillStyle = K.hexAlpha(bcol, 0.20);
+    ctx.fill();
+    ctx.strokeStyle = bcol;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = bcol;
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(badge, x + w - 80, y + 62);
+  }
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 2104,
+    title: 'Sum of Subarray Ranges',
+    tag: 'ARRAY • NESTED LOOP',
+    lang: 'C++',
+    accent: ACCENT,
+  });
+
+  let stepIdx = -1;
+  let stepP = 0;
+  if (t >= TRACE_START) {
+    const raw = (t - TRACE_START) / STEP_DUR;
+    stepIdx = Math.min(STEPS.length - 1, Math.floor(raw));
+    stepP = t >= TRACE_END ? 1 : raw - stepIdx;
+  }
+
+  let activeLine = 2;
+  let caption = 'Sum (max − min) across every contiguous subarray';
+  if (stepIdx >= 0 && t < TRACE_END) {
+    const s = STEPS[stepIdx];
+    const sub = `[${NUMS.slice(s.left, s.right + 1).join(',')}]`;
+    if (s.left === s.right) {
+      activeLine = stepP < 0.45 ? 4 : 5;
+      caption = `Start left=${s.left}: minVal=maxVal=${s.lo}, range=0`;
+    } else if (s.hiChanged && stepP < 0.6) {
+      activeLine = 7;
+      caption = `${sub}: new maxVal=${s.hi}, range=${s.hi}−${s.lo}=${s.rng}`;
+    } else if (s.loChanged && stepP < 0.6) {
+      activeLine = 8;
+      caption = `${sub}: new minVal=${s.lo}, range=${s.hi}−${s.lo}=${s.rng}`;
+    } else {
+      activeLine = 9;
+      caption = `${sub}: answer += ${s.hi}−${s.lo} (${s.rng}) → ${s.answer}`;
+    }
+  } else if (t >= TRACE_END && t < 26.4) {
+    activeLine = 12;
+    caption = 'All 10 subarrays summed: 11 + 8 + 3 + 0 = 22';
+  } else if (t >= 26.4) {
+    activeLine = 12;
+    caption = 'Return 22 — O(n²) running min/max scan';
+  }
+
+  K.drawCaption(ctx, caption, t >= TRACE_END ? OK_C : ACCENT, 1);
+
+  drawElevationPanel(stepIdx, stepP, t);
+  drawStatusPills(stepIdx, t);
+  drawMatrixPanel(stepIdx, t);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 514, CODE, activeLine, ACCENT, 'YOUR SOLUTION  •  C++');
+  drawLedgerCard(stepIdx, t);
+
+  const outroA = K.easeOut(K.seg(t, 26.4, 27.1));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'answer = 22',
+    subtitle: 'Running minVal & maxVal on [2, 5, 1, 4]',
+    time: 'O(n²)',
+    space: 'O(1)',
+    accent: ACCENT,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ACCENT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

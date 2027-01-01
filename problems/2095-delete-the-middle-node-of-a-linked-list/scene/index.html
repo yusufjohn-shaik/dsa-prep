@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 2095 — Delete the Middle Node of a Linked List</title>
+<style>html,body{margin:0;background:#04121b;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Deep Marine Teal + Electric Cyan + Amber + Soft Violet + Emerald + Rose palette
+const PAL = {
+  bg0: '#04121b',
+  bg1: '#092131',
+  glow: 'rgba(6,182,212,0.13)',
+  grid: 'rgba(103,232,249,0.032)',
+  accent: '#06b6d4', // fast pointer
+  amber: '#f59e0b',  // slow pointer
+  violet: '#c084fc', // dynamic .prev back-link
+  emerald: '#10b981',// splice bypass
+  rose: '#f43f5e',   // deleted middle node
+  nodeFill: 'rgba(12,35,51,0.94)',
+  muted: '#94a3b8',
+};
+
+window.SCENE_DURATION = 26;
+window.PREVIEW_TIME = 14.8;
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Load 5-node list',  sfx: 'step' },
+  { t: 3.0,  label: 'slow = fast = head',sfx: 'tick' },
+  { t: 5.0,  label: 'Attach 3.prev = 1', sfx: 'chime' },
+  { t: 7.4,  label: 'Step slow/fast x2', sfx: 'tick' },
+  { t: 9.8,  label: 'Attach 4.prev = 3', sfx: 'chime' },
+  { t: 14.2, label: 'fast.next is None', sfx: 'step' },
+  { t: 16.4, label: 'Splice 3.next -> 7',sfx: 'chime' },
+  { t: 22.5, label: 'Solved O(n)',       sfx: 'solved' },
+];
+
+const CODE = [
+  'def deleteMiddle(self, head):',
+  '    if not head or not head.next:',
+  '        return None',
+  '',
+  '    slow = fast = head',
+  '',
+  '    while fast and fast.next:',
+  '        slow.next.prev = slow',
+  '        slow = slow.next',
+  '        fast = fast.next.next',
+  '    slow.prev.next = slow.next',
+  '',
+  '    return head',
+];
+
+const VALS = [1, 3, 4, 7, 2]; // n=5, unique values -> delete idx 2 (val 4)
+const NW = 96, NH = 82, GAP = 44;
+const PITCH = NW + GAP; // 140
+const X0 = 92;          // node 0..4: 92..748; None cap: 792..888 (strictly inside 70..925!)
+const NY = 456;         // 456..538
+const NCY = NY + NH / 2; // 497
+
+function nodeCX(idx) {
+  if (idx >= 5) return X0 + 5 * PITCH + 48; // None box center = 840
+  return X0 + idx * PITCH + NW / 2;
+}
+
+function drawPrevArc(fromIdx, toIdx, prog, alpha = 1) {
+  // Curved violet .prev back-link underneath nodes fromIdx -> toIdx
+  const x1 = nodeCX(fromIdx) - 10;
+  const x2 = nodeCX(toIdx) + 10;
+  const y = NY + NH + 6;
+  const ctrlY = y + 66;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = PAL.violet;
+  ctx.lineWidth = 3.5;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  const steps = 36;
+  const maxS = Math.max(1, Math.floor(steps * K.clamp(prog)));
+  for (let s = 0; s <= maxS; s++) {
+    const u = s / steps;
+    const px = (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * ((x1 + x2) / 2) + u * u * x2;
+    const py = (1 - u) * (1 - u) * y + 2 * (1 - u) * u * ctrlY + u * u * y;
+    if (s === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+  if (prog > 0.85) {
+    K.drawArrow(ctx, x2 + 6, y + 14, x2, y, PAL.violet, 3.5, 10);
+  }
+  if (prog > 0.45) {
+    const mx = (x1 + x2) / 2;
+    K.roundRect(ctx, mx - 38, ctrlY - 26, 76, 26, 13);
+    ctx.fillStyle = 'rgba(25,14,44,0.95)';
+    ctx.fill();
+    ctx.strokeStyle = PAL.violet;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#f3e8ff';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('.prev', mx, ctrlY - 13);
+  }
+  ctx.restore();
+}
+
+function drawPointerBadge(x, y, label, color, above) {
+  ctx.save();
+  const w = Math.max(96, label.length * 11 + 30);
+  if (above) {
+    K.roundRect(ctx, x - w / 2, y - 48, w, 36, 18);
+    ctx.fillStyle = K.hexAlpha(color, 0.22);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, y - 29);
+    K.drawArrow(ctx, x, y - 10, x, y + 18, color, 3.5, 10);
+  } else {
+    K.roundRect(ctx, x - w / 2, y + 12, w, 36, 18);
+    ctx.fillStyle = K.hexAlpha(color, 0.22);
+    ctx.fill();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, x, y + 31);
+    K.drawArrow(ctx, x, y + 10, x, y - 18, color, 3.5, 10);
+  }
+  ctx.restore();
+}
+
+function drawWatchCard(st) {
+  // Right watch card below code panel: x:960..1856, y:748..872
+  const x = 960, y = 748, w = 896, h = 124;
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 18);
+  ctx.fillStyle = 'rgba(6,20,31,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(6,182,212,0.24)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const cells = [
+    { k: 'slow', v: st.slowText, col: PAL.amber, w: 170 },
+    { k: 'fast', v: st.fastText, col: PAL.accent, w: 170 },
+    { k: 'fast.next', v: st.fastNextText, col: st.fastNextText === 'None' ? PAL.rose : PAL.accent, w: 190 },
+    { k: 'attached .prev', v: st.prevMapText, col: PAL.violet, w: 320 },
+  ];
+  let cx = x + 22;
+  cells.forEach((c) => {
+    K.roundRect(ctx, cx, y + 18, c.w - 14, h - 36, 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    ctx.fill();
+    ctx.strokeStyle = K.hexAlpha(c.col, 0.38);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = PAL.muted;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(c.k, cx + 14, y + 44);
+    ctx.fillStyle = c.col;
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(c.v, cx + 14, y + 80);
+    cx += c.w;
+  });
+  ctx.restore();
+}
+
+function getState(t) {
+  let slowPos = -1, fastPos = -1;
+  let prev1 = 0, prev2 = 0; // progress 0..1 for 3.prev=1 and 4.prev=3
+  let spliceP = 0, dropP = 0, finalHighlight = false;
+  let activeLine = -1;
+  let caption = '';
+  let capColor = PAL.accent;
+  let showFast = true;
+  let slowText = '—', fastText = '—', fastNextText = '—', prevMapText = '{}';
+  let statusLine = 'Dynamic .prev links let slow unlink itself (no extra prev var).';
+
+  if (t < 2.6) {
+    caption = 'Goal: delete middle node (index 2, value 4)';
+    activeLine = 0;
+  } else if (t < 4.4) {
+    slowPos = 0; fastPos = 0;
+    caption = 'head & head.next exist → start slow = fast = head';
+    activeLine = t < 3.3 ? 1 : 4;
+    slowText = 'node(1)'; fastText = 'node(1)'; fastNextText = 'node(3)';
+  } else if (t < 6.4) {
+    slowPos = 0; fastPos = 0;
+    prev1 = K.easeInOut(K.seg(t, 4.6, 6.0));
+    caption = 'Iter 1: set 3.prev = 1 (back-link before stepping)';
+    capColor = PAL.violet;
+    activeLine = t < 4.7 ? 6 : 7;
+    slowText = 'node(1)'; fastText = 'node(1)'; fastNextText = 'node(3)';
+    prevMapText = prev1 > 0.3 ? '{3→1}' : '{}';
+  } else if (t < 9.2) {
+    prev1 = 1;
+    slowPos = K.easeInOut(K.seg(t, 6.5, 7.6));
+    fastPos = K.easeInOut(K.seg(t, 7.7, 9.0)) * 2;
+    caption = 'Iter 1: advance slow → 3, fast → 4';
+    capColor = PAL.accent;
+    activeLine = t < 7.7 ? 8 : 9;
+    slowText = slowPos > 0.5 ? 'node(3)' : 'node(1)';
+    fastText = fastPos > 1.5 ? 'node(4)' : 'node(1)';
+    fastNextText = fastPos > 1.5 ? 'node(7)' : 'node(3)';
+    prevMapText = '{3→1}';
+  } else if (t < 11.2) {
+    prev1 = 1; slowPos = 1; fastPos = 2;
+    prev2 = K.easeInOut(K.seg(t, 9.4, 10.8));
+    caption = 'Iter 2: set 4.prev = 3 (back-link before stepping)';
+    capColor = PAL.violet;
+    activeLine = t < 9.5 ? 6 : 7;
+    slowText = 'node(3)'; fastText = 'node(4)'; fastNextText = 'node(7)';
+    prevMapText = prev2 > 0.3 ? '{3→1, 4→3}' : '{3→1}';
+  } else if (t < 14.0) {
+    prev1 = 1; prev2 = 1;
+    slowPos = 1 + K.easeInOut(K.seg(t, 11.3, 12.4));
+    fastPos = 2 + K.easeInOut(K.seg(t, 12.5, 13.8)) * 2;
+    caption = 'Iter 2: advance slow → 4, fast → 2';
+    capColor = PAL.accent;
+    activeLine = t < 12.5 ? 8 : 9;
+    slowText = slowPos > 1.5 ? 'node(4)' : 'node(3)';
+    fastText = fastPos > 3.5 ? 'node(2)' : 'node(4)';
+    fastNextText = fastPos > 3.5 ? 'None' : 'node(7)';
+    prevMapText = '{3→1, 4→3}';
+  } else if (t < 16.0) {
+    prev1 = 1; prev2 = 1; slowPos = 2; fastPos = 4;
+    caption = 'fast.next is None → stop! slow sits at middle (4)';
+    capColor = PAL.amber;
+    activeLine = 6;
+    slowText = 'node(4)'; fastText = 'node(2)'; fastNextText = 'None';
+    prevMapText = '{3→1, 4→3}';
+    statusLine = 'Loop exits because fast.next is None. slow.prev points to node(3)!';
+  } else if (t < 19.6) {
+    prev1 = 1; prev2 = 1; slowPos = 2; fastPos = 4;
+    showFast = false;
+    spliceP = K.easeInOut(K.seg(t, 16.1, 17.6));
+    dropP = K.easeInOut(K.seg(t, 17.7, 19.2));
+    caption = 'Splice: slow.prev.next = slow.next (3.next → 7)';
+    capColor = PAL.emerald;
+    activeLine = 10;
+    slowText = 'node(4)'; fastText = 'node(2)'; fastNextText = 'None';
+    prevMapText = '{3→1, 4→3}';
+    statusLine = 'Bypass node(4): node(3).next now links straight to node(7)!';
+  } else {
+    prev1 = 1; prev2 = 1; slowPos = -1; fastPos = -1;
+    showFast = false;
+    spliceP = 1; dropP = 1; finalHighlight = true;
+    caption = 'Return head → [1 → 3 → 7 → 2]';
+    capColor = PAL.emerald;
+    activeLine = 12;
+    slowText = 'deleted'; fastText = 'node(2)'; fastNextText = 'None';
+    prevMapText = '2 links';
+    statusLine = 'Notice: adding .prev to n//2 nodes uses O(n) extra space!';
+  }
+
+  return {
+    slowPos, fastPos, prev1, prev2, spliceP, dropP, finalHighlight,
+    activeLine, caption, capColor, showFast,
+    slowText, fastText, fastNextText, prevMapText, statusLine,
+  };
+}
+
+window.renderFrame = function (t) {
+  const dur = window.SCENE_DURATION;
+  const st = getState(t);
+
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 2095,
+    title: 'Delete the Middle Node',
+    tag: 'FAST/SLOW + .PREV',
+    lang: 'Python3',
+    accent: PAL.accent,
+  });
+  K.drawCaption(ctx, st.caption, st.capColor, 1);
+
+  // Legend pills strictly inside x:[70..925]
+  ctx.save();
+  const leg = [
+    { col: PAL.accent, txt: 'fast (×2)' },
+    { col: PAL.amber, txt: 'slow (×1)' },
+    { col: PAL.violet, txt: '.prev back-link' },
+    { col: PAL.emerald, txt: 'bypass .next' },
+  ];
+  let lx = 118;
+  leg.forEach((it) => {
+    ctx.fillStyle = it.col;
+    ctx.beginPath();
+    ctx.arc(lx, 246, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 17px "Adwaita Sans", "Inter", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(it.txt, lx + 14, 246);
+    lx += ctx.measureText(it.txt).width + 46;
+  });
+
+  // .next forward arrows (normal arrows 0->1, 3->4, 4->None; faded/broken for 1->2 and 2->3 during splice)
+  for (let i = 0; i < 5; i++) {
+    const x1 = X0 + i * PITCH + NW + 2;
+    const x2 = (i === 4 ? X0 + 5 * PITCH : X0 + (i + 1) * PITCH) - 4;
+    const isRemovedEdge = i === 1 || i === 2;
+    if (isRemovedEdge && st.spliceP > 0) {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.12, 1 - st.spliceP);
+      K.drawArrow(ctx, x1, NCY, x2, NCY, '#64748b', 3, 10);
+      ctx.restore();
+    } else {
+      K.drawArrow(
+        ctx, x1, NCY, x2, NCY,
+        st.finalHighlight ? PAL.emerald : '#64748b',
+        3.5, 11
+      );
+    }
+  }
+
+  // Bypass splice arc: node 1 -> node 3 over deleted node 2
+  if (st.spliceP > 0) {
+    const sx = nodeCX(1) + 12;
+    const ex = nodeCX(3) - 12;
+    const y = NY - 6;
+    const ctrlY = y - 102;
+    ctx.save();
+    ctx.strokeStyle = PAL.emerald;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    const steps = 40;
+    const maxS = Math.max(1, Math.floor(steps * st.spliceP));
+    for (let s = 0; s <= maxS; s++) {
+      const u = s / steps;
+      const px = (1 - u) * (1 - u) * sx + 2 * (1 - u) * u * ((sx + ex) / 2) + u * u * ex;
+      const py = (1 - u) * (1 - u) * y + 2 * (1 - u) * u * ctrlY + u * u * y;
+      if (s === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    if (st.spliceP > 0.85) {
+      K.drawArrow(ctx, ex - 6, y - 18, ex, y, PAL.emerald, 5, 12);
+    }
+    if (st.spliceP > 0.45) {
+      K.roundRect(ctx, nodeCX(2) - 102, ctrlY + 18, 204, 34, 17);
+      ctx.fillStyle = 'rgba(6,40,30,0.95)';
+      ctx.fill();
+      ctx.strokeStyle = PAL.emerald;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#d1fae5';
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('slow.prev.next', nodeCX(2), ctrlY + 36);
+    }
+    ctx.restore();
+  }
+
+  // Draw dynamic .prev arcs underneath nodes
+  if (st.prev1 > 0) drawPrevArc(1, 0, st.prev1, st.finalHighlight ? 0.35 : 1);
+  if (st.prev2 > 0) drawPrevArc(2, 1, st.prev2, st.dropP > 0 ? Math.max(0.15, 1 - st.dropP) : 1);
+
+  // Draw 5 linked list nodes
+  for (let i = 0; i < 5; i++) {
+    const isMid = i === 2;
+    const x = X0 + i * PITCH;
+    const dropOff = isMid ? st.dropP * 112 : 0;
+    const alpha = isMid ? Math.max(0.18, 1 - st.dropP * 0.82) : 1;
+    const y = NY + dropOff;
+
+    const isSlowHere = Math.abs(st.slowPos - i) < 0.35;
+    const isFastHere = st.showFast && Math.abs(st.fastPos - i) < 0.35;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    K.roundRect(ctx, x, y, NW, NH, 16);
+    if (isMid && st.spliceP > 0) {
+      ctx.fillStyle = K.hexAlpha(PAL.rose, 0.20);
+      ctx.strokeStyle = PAL.rose;
+      ctx.lineWidth = 3;
+    } else if (st.finalHighlight && !isMid) {
+      ctx.fillStyle = K.hexAlpha(PAL.emerald, 0.16);
+      ctx.strokeStyle = PAL.emerald;
+      ctx.lineWidth = 3;
+    } else {
+      ctx.fillStyle = PAL.nodeFill;
+      ctx.strokeStyle = isSlowHere ? PAL.amber : (isFastHere ? PAL.accent : 'rgba(148,163,184,0.34)');
+      ctx.lineWidth = (isSlowHere || isFastHere) ? 3 : 2;
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    // Node index tag
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = isMid && st.spliceP > 0 ? PAL.rose : PAL.muted;
+    ctx.fillText(i === 0 ? 'head' : `i=${i}`, x + NW / 2, y + 18);
+
+    // Value
+    ctx.font = '700 34px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(String(VALS[i]), x + NW / 2, y + 52);
+
+    // Strikethrough X on deleted middle node
+    if (isMid && st.dropP > 0.25) {
+      ctx.strokeStyle = PAL.rose;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x + 12, y + 12); ctx.lineTo(x + NW - 12, y + NH - 12);
+      ctx.moveTo(x + NW - 12, y + 12); ctx.lineTo(x + 12, y + NH - 12);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Terminal None cap box at x:792..888 (96x56)
+  K.roundRect(ctx, X0 + 5 * PITCH, NY + 13, 96, 56, 12);
+  ctx.fillStyle = 'rgba(15,23,42,0.75)';
+  ctx.fill();
+  ctx.strokeStyle = st.fastPos >= 3.8 ? PAL.rose : 'rgba(148,163,184,0.30)';
+  ctx.lineWidth = st.fastPos >= 3.8 ? 2.5 : 1.5;
+  ctx.setLineDash([5, 5]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = st.fastPos >= 3.8 ? PAL.rose : PAL.muted;
+  ctx.fillText('None', X0 + 5 * PITCH + 48, NY + 42);
+
+  // Moving fast pointer above nodes
+  if (st.showFast && st.fastPos >= 0) {
+    const fx = X0 + st.fastPos * PITCH + NW / 2;
+    drawPointerBadge(fx, NY - 28, 'fast', PAL.accent, true);
+  }
+
+  // Moving slow pointer below .prev arcs
+  if (st.slowPos >= 0 && st.dropP < 0.15) {
+    const sx = X0 + st.slowPos * PITCH + NW / 2;
+    drawPointerBadge(sx, NY + NH + 128, 'slow', PAL.amber, false);
+  }
+
+  // Bottom insight bar inside left stage (x:92..888, y:776..876)
+  K.roundRect(ctx, 92, 776, 796, 94, 18);
+  ctx.fillStyle = 'rgba(6,20,31,0.90)';
+  ctx.fill();
+  ctx.strokeStyle = st.finalHighlight ? PAL.emerald : K.hexAlpha(PAL.violet, 0.42);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = st.finalHighlight ? PAL.emerald : PAL.violet;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('KEY DETAIL OF YOUR SOLUTION', 122, 804);
+
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 20px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(st.statusLine, 122, 840);
+  ctx.restore();
+
+  // Right code panel: 13 lines -> h=472 (y:250..722)
+  K.drawCodePanel(ctx, 960, 250, 896, 472, CODE, st.activeLine, PAL.accent, 'SOLUTION.PY  •  FAST/SLOW + .PREV');
+  drawWatchCard(st);
+
+  K.drawProgress(ctx, t, dur, PAL.accent);
+
+  const outroA = K.seg(t, 22.4, 23.1);
+  K.drawOutroBadge(ctx, outroA, {
+    title: '[1 → 3 → 7 → 2]',
+    subtitle: 'Deleted middle node 4 via dynamic .prev back-link',
+    time: 'O(n)',
+    space: 'O(n)',
+    accent: PAL.accent,
+  });
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

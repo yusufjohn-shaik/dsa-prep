@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 1992 — Find All Groups of Farmland</title>
+<style>html,body{margin:0;background:#071310;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Deep Pine Forest + Harvest Amber + Lime Sage + Teal study palette
+const PAL = {
+  bg0: '#071310',
+  bg1: '#0f231c',
+  glow: 'rgba(132,204,22,0.12)',
+  grid: 'rgba(163,230,53,0.036)',
+  accent: '#a3e635',
+  amber: '#fbbf24',
+  teal: '#2dd4bf',
+  terra: '#f97316',
+  forest: 'rgba(14,32,26,0.92)',
+  land: 'rgba(77,124,15,0.52)',
+  muted: '#94a3b8',
+};
+
+window.SCENE_DURATION = 30;
+window.PREVIEW_TIME = 12.6;
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Load 4x5 farm',     sfx: 'step' },
+  { t: 3.0,  label: 'Corner (0,0)',      sfx: 'chime' },
+  { t: 6.1,  label: 'Log [0,0,1,0]',     sfx: 'tick' },
+  { t: 9.4,  label: 'Corner (0,3)',      sfx: 'chime' },
+  { t: 13.1, label: 'Log [0,3,1,4]',     sfx: 'tick' },
+  { t: 15.6, label: 'Skip interior 1s',  sfx: 'step' },
+  { t: 19.2, label: 'Corner (3,0)',      sfx: 'chime' },
+  { t: 22.9, label: 'Log [3,0,3,2]',     sfx: 'tick' },
+  { t: 26.5, label: '3 groups found',    sfx: 'solved' },
+];
+
+const CODE = [
+  'int m = land.size(), n = land[0].size();',
+  'vector<vector<int>> ans;',
+  'for (int r = 0; r < m; r++)',
+  '  for (int c = 0; c < n; c++) {',
+  '    if (land[r][c] == 1 &&',
+  '        (r == 0 || land[r-1][c] == 0) &&',
+  '        (c == 0 || land[r][c-1] == 0)) {',
+  '      int bottom = r, right = c;',
+  '      while (bottom+1<m && land[bottom+1][c]==1)',
+  '        bottom++;',
+  '      while (right+1<n && land[r][right+1]==1)',
+  '        right++;',
+  '      ans.push_back({r, c, bottom, right});',
+  '    }',
+  '  }',
+  'return ans;',
+];
+
+const LAND = [
+  [1, 0, 0, 1, 1],
+  [1, 0, 0, 1, 1],
+  [0, 0, 0, 0, 0],
+  [1, 1, 1, 0, 0],
+];
+const M = 4, N = 5;
+const GROUPS = [
+  { r: 0, c: 0, b: 1, rt: 0, label: '[0, 0, 1, 0]' },
+  { r: 0, c: 3, b: 1, rt: 4, label: '[0, 3, 1, 4]' },
+  { r: 3, c: 0, b: 3, rt: 2, label: '[3, 0, 3, 2]' },
+];
+
+// Left stage strictly x:[70..925], y:[215..920]
+const CELL = 82;
+const GAP = 12;
+const PITCH = CELL + GAP; // 94
+const GX = 186; // 186..644 (grid width 5*82 + 4*12 = 458)
+const GY = 306; // 306..670 (grid height 4*82 + 3*12 = 364)
+
+function cellRect(r, c) {
+  return { x: GX + c * PITCH, y: GY + r * PITCH, w: CELL, h: CELL };
+}
+
+function drawCornerBrackets(r1, c1, r2, c2, color, lw = 4, pad = 6) {
+  const tl = cellRect(r1, c1);
+  const br = cellRect(r2, c2);
+  const x1 = tl.x - pad, y1 = tl.y - pad;
+  const x2 = br.x + br.w + pad, y2 = br.y + br.h + pad;
+  const s = 18;
+  ctx.save();
+  K.roundRect(ctx, x1, y1, x2 - x1, y2 - y1, 14);
+  ctx.fillStyle = K.hexAlpha(color, 0.12);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  // Four surveyor L-brackets
+  const corners = [
+    [[x1, y1 + s], [x1, y1], [x1 + s, y1]],
+    [[x2 - s, y1], [x2, y1], [x2, y1 + s]],
+    [[x1, y2 - s], [x1, y2], [x1 + s, y2]],
+    [[x2 - s, y2], [x2, y2], [x2, y2 - s]],
+  ];
+  corners.forEach((pts) => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    ctx.lineTo(pts[1][0], pts[1][1]);
+    ctx.lineTo(pts[2][0], pts[2][1]);
+    ctx.stroke();
+  });
+  ctx.restore();
+}
+
+function drawProbeCard(state) {
+  // Compact live probe readout at x:678..914, y:306..670
+  const x = 678, y = 306, w = 236, h = 364;
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 16);
+  ctx.fillStyle = 'rgba(10,24,19,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(163,230,53,0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = PAL.accent;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('CORNER RADAR', x + 18, y + 26);
+
+  const rows = [
+    { k: '(r, c)', v: state.rcText, c: PAL.amber },
+    { k: 'land[r][c]', v: state.valText, c: state.valCol },
+    { k: 'UP clear?', v: state.upText, c: state.upCol },
+    { k: 'LEFT clear?', v: state.leftText, c: state.leftCol },
+    { k: 'bottom', v: state.botText, c: PAL.teal },
+    { k: 'right', v: state.rightText, c: PAL.teal },
+  ];
+
+  rows.forEach((row, idx) => {
+    const ry = y + 66 + idx * 48;
+    ctx.fillStyle = PAL.muted;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(row.k, x + 18, ry);
+    ctx.fillStyle = row.c;
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(row.v, x + w - 18, ry);
+    if (idx < rows.length - 1) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 16, ry + 24);
+      ctx.lineTo(x + w - 16, ry + 24);
+      ctx.stroke();
+    }
+  });
+  ctx.restore();
+}
+
+function getTimelineState(t) {
+  let activeLine = -1;
+  let caption = '';
+  let capColor = PAL.accent;
+  let curR = -1, curC = -1;
+  let foundCount = 0;
+  let measure = null; // { r, c, bot, rt, botProg, rtProg }
+  let probeKind = 'none'; // 'corner' | 'skip' | 'forest'
+  let skipped = []; // cells marked skipped
+
+  if (t < 2.6) {
+    caption = 'Scan row-major for top-left corners of farmland rectangles';
+    activeLine = t > 1.2 ? 1 : 0;
+  } else if (t < 4.0) {
+    curR = 0; curC = 0; probeKind = 'corner';
+    caption = 'Check (0,0): UP & LEFT are out-of-bounds → corner!';
+    capColor = PAL.amber;
+    activeLine = t < 3.1 ? 4 : (t < 3.55 ? 5 : 6);
+  } else if (t < 6.0) {
+    curR = 0; curC = 0; probeKind = 'corner';
+    const bp = K.easeOut(K.seg(t, 4.1, 5.2));
+    measure = { r: 0, c: 0, bot: bp > 0.5 ? 1 : 0, rt: 0, botProg: bp, rtProg: 0, maxB: 1, maxR: 0 };
+    caption = 'Measure (0,0): bottom → 1, right stops at 0';
+    capColor = PAL.teal;
+    activeLine = t < 4.5 ? 7 : (t < 5.35 ? 9 : 10);
+  } else if (t < 7.0) {
+    curR = 0; curC = 0; foundCount = 1; probeKind = 'corner';
+    caption = 'Push [0, 0, 1, 0] to ans';
+    capColor = PAL.accent;
+    activeLine = 12;
+  } else if (t < 9.0) {
+    foundCount = 1;
+    const step = t < 8.0 ? 1 : 2;
+    curR = 0; curC = step; probeKind = 'forest';
+    caption = 'Scan (0,1)=0, (0,2)=0 → land on (0,3)';
+    capColor = PAL.muted;
+    activeLine = 3;
+  } else if (t < 10.6) {
+    foundCount = 1; curR = 0; curC = 3; probeKind = 'corner';
+    caption = 'Check (0,3): UP is out, LEFT is 0 → corner!';
+    capColor = PAL.amber;
+    activeLine = t < 9.5 ? 4 : (t < 10.0 ? 5 : 6);
+  } else if (t < 13.0) {
+    foundCount = 1; curR = 0; curC = 3; probeKind = 'corner';
+    const bp = K.easeOut(K.seg(t, 10.8, 11.7));
+    const rp = K.easeOut(K.seg(t, 11.8, 12.7));
+    measure = { r: 0, c: 3, bot: bp > 0.5 ? 1 : 0, rt: rp > 0.5 ? 4 : 3, botProg: bp, rtProg: rp, maxB: 1, maxR: 4 };
+    caption = 'Measure (0,3): bottom → 1, right → 4';
+    capColor = PAL.teal;
+    activeLine = t < 11.8 ? 9 : 11;
+  } else if (t < 14.0) {
+    foundCount = 2; curR = 0; curC = 3; probeKind = 'corner';
+    caption = 'Push [0, 3, 1, 4] to ans';
+    capColor = PAL.accent;
+    activeLine = 12;
+  } else if (t < 15.2) {
+    foundCount = 2; curR = 0; curC = 4; probeKind = 'skip';
+    skipped = [[0, 4]];
+    caption = 'Check (0,4): LEFT is 1 → not a corner, skip';
+    capColor = PAL.terra;
+    activeLine = 6;
+  } else if (t < 18.8) {
+    foundCount = 2;
+    const p = K.seg(t, 15.2, 18.8);
+    if (p < 0.28) { curR = 1; curC = 0; probeKind = 'skip'; skipped = [[0, 4], [1, 0]]; activeLine = 5; }
+    else if (p < 0.52) { curR = 1; curC = 3; probeKind = 'skip'; skipped = [[0, 4], [1, 0], [1, 3]]; activeLine = 5; }
+    else if (p < 0.76) { curR = 1; curC = 4; probeKind = 'skip'; skipped = [[0, 4], [1, 0], [1, 3], [1, 4]]; activeLine = 5; }
+    else { curR = 2; curC = 2; probeKind = 'forest'; skipped = [[0, 4], [1, 0], [1, 3], [1, 4]]; activeLine = 2; }
+    caption = 'Row 1: all 1s have UP == 1 → skip interior cells';
+    capColor = PAL.terra;
+  } else if (t < 20.4) {
+    foundCount = 2; curR = 3; curC = 0; probeKind = 'corner';
+    skipped = [[0, 4], [1, 0], [1, 3], [1, 4]];
+    caption = 'Check (3,0): UP is 0, LEFT is out → corner!';
+    capColor = PAL.amber;
+    activeLine = t < 19.3 ? 4 : (t < 19.8 ? 5 : 6);
+  } else if (t < 22.8) {
+    foundCount = 2; curR = 3; curC = 0; probeKind = 'corner';
+    skipped = [[0, 4], [1, 0], [1, 3], [1, 4]];
+    const rp = K.easeOut(K.seg(t, 20.8, 22.4));
+    const rt = rp < 0.35 ? 0 : (rp < 0.72 ? 1 : 2);
+    measure = { r: 3, c: 0, bot: 3, rt, botProg: 0, rtProg: rp, maxB: 3, maxR: 2 };
+    caption = 'Measure (3,0): bottom stays 3, right → 2';
+    capColor = PAL.teal;
+    activeLine = t < 20.9 ? 8 : 11;
+  } else if (t < 25.0) {
+    foundCount = 3; probeKind = t < 23.8 ? 'corner' : 'skip';
+    curR = 3; curC = t < 23.8 ? 0 : (t < 24.4 ? 1 : 2);
+    skipped = [[0, 4], [1, 0], [1, 3], [1, 4], [3, 1], [3, 2]];
+    caption = 'Push [3, 0, 3, 2] to ans; skip (3,1) & (3,2)';
+    capColor = t < 23.8 ? PAL.accent : PAL.terra;
+    activeLine = t < 23.8 ? 12 : 6;
+  } else {
+    foundCount = 3;
+    skipped = [[0, 4], [1, 0], [1, 3], [1, 4], [3, 1], [3, 2]];
+    caption = 'All 3 farmland rectangles found!';
+    capColor = PAL.accent;
+    activeLine = 15;
+  }
+
+  // Build radar readout text
+  let rcText = '—', valText = '—', valCol = PAL.muted;
+  let upText = '—', upCol = PAL.muted, leftText = '—', leftCol = PAL.muted;
+  let botText = '—', rightText = '—';
+  if (curR >= 0 && curC >= 0) {
+    rcText = `(${curR}, ${curC})`;
+    const v = LAND[curR][curC];
+    valText = String(v);
+    valCol = v === 1 ? PAL.accent : PAL.muted;
+    if (curR === 0) { upText = 'OUT ✓'; upCol = PAL.accent; }
+    else if (LAND[curR - 1][curC] === 0) { upText = '0 ✓'; upCol = PAL.accent; }
+    else { upText = '1 ✗'; upCol = PAL.terra; }
+    if (curC === 0) { leftText = 'OUT ✓'; leftCol = PAL.accent; }
+    else if (LAND[curR][curC - 1] === 0) { leftText = '0 ✓'; leftCol = PAL.accent; }
+    else { leftText = '1 ✗'; leftCol = PAL.terra; }
+  }
+  if (measure) {
+    botText = String(measure.bot);
+    rightText = String(measure.rt);
+  } else if (probeKind === 'corner' && foundCount > 0 && curR === GROUPS[foundCount - 1].r && curC === GROUPS[foundCount - 1].c) {
+    botText = String(GROUPS[foundCount - 1].b);
+    rightText = String(GROUPS[foundCount - 1].rt);
+  }
+
+  return {
+    activeLine, caption, capColor, curR, curC, foundCount, measure, probeKind, skipped,
+    radar: { rcText, valText, valCol, upText, upCol, leftText, leftCol, botText, rightText },
+  };
+}
+
+window.renderFrame = function (t) {
+  const dur = window.SCENE_DURATION;
+  const st = getTimelineState(t);
+
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 1992,
+    title: 'Find All Groups of Farmland',
+    tag: 'CORNER SCAN',
+    lang: 'C++',
+    accent: PAL.accent,
+  });
+  K.drawCaption(ctx, st.caption, st.capColor, 1);
+
+  // Top legend inside left stage y:236
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = PAL.muted;
+  ctx.fillText('m = 4, n = 5', 102, 240);
+
+  // Compact color legend pills
+  const legend = [
+    { col: PAL.accent, txt: '1 = farmland' },
+    { col: '#475569', txt: '0 = forest' },
+    { col: PAL.amber, txt: '★ = corner' },
+    { col: PAL.terra, txt: '× = interior' },
+  ];
+  let lx = 286;
+  legend.forEach((it) => {
+    ctx.fillStyle = it.col;
+    ctx.beginPath();
+    ctx.arc(lx, 240, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 15px "Adwaita Sans", "Inter", sans-serif';
+    ctx.fillText(it.txt, lx + 14, 240);
+    lx += ctx.measureText(it.txt).width + 38;
+  });
+
+  // Column indices
+  ctx.textAlign = 'center';
+  ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+  for (let c = 0; c < N; c++) {
+    const rc = cellRect(0, c);
+    ctx.fillStyle = st.curC === c ? PAL.amber : PAL.muted;
+    ctx.fillText(`c=${c}`, rc.x + rc.w / 2, GY - 20);
+  }
+  // Row indices
+  ctx.textAlign = 'right';
+  for (let r = 0; r < M; r++) {
+    const rc = cellRect(r, 0);
+    ctx.fillStyle = st.curR === r ? PAL.amber : PAL.muted;
+    ctx.fillText(`r=${r}`, GX - 20, rc.y + rc.h / 2);
+  }
+
+  // Draw cells
+  const skipSet = new Set(st.skipped.map(([r, c]) => `${r},${c}`));
+  for (let r = 0; r < M; r++) {
+    for (let c = 0; c < N; c++) {
+      const box = cellRect(r, c);
+      const v = LAND[r][c];
+      const isCur = st.curR === r && st.curC === c;
+      const isSkip = skipSet.has(`${r},${c}`);
+
+      K.roundRect(ctx, box.x, box.y, box.w, box.h, 12);
+      if (v === 1) {
+        ctx.fillStyle = isSkip ? 'rgba(124,45,18,0.40)' : PAL.land;
+        ctx.strokeStyle = isSkip ? K.hexAlpha(PAL.terra, 0.72) : K.hexAlpha(PAL.accent, 0.65);
+        ctx.lineWidth = 2;
+      } else {
+        ctx.fillStyle = PAL.forest;
+        ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+        ctx.lineWidth = 1.5;
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      // Subtle forest pine or crop stripe texture
+      if (v === 1) {
+        ctx.strokeStyle = K.hexAlpha(PAL.accent, 0.16);
+        ctx.lineWidth = 2;
+        for (let k = 18; k < box.h - 10; k += 16) {
+          ctx.beginPath();
+          ctx.moveTo(box.x + 12, box.y + k);
+          ctx.lineTo(box.x + box.w - 12, box.y + k);
+          ctx.stroke();
+        }
+      }
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 30px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = v === 1 ? '#f7fee7' : 'rgba(100,116,139,0.52)';
+      ctx.fillText(String(v), box.x + box.w / 2, box.y + box.h / 2 + 1);
+
+      if (isSkip) {
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillStyle = PAL.terra;
+        ctx.fillText('×', box.x + box.w - 15, box.y + 15);
+      }
+
+      if (isCur) {
+        K.roundRect(ctx, box.x - 3, box.y - 3, box.w + 6, box.h + 6, 14);
+        ctx.strokeStyle = st.probeKind === 'skip' ? PAL.terra : PAL.amber;
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Draw already-discovered rectangle brackets + corner star
+  for (let i = 0; i < st.foundCount; i++) {
+    const g = GROUPS[i];
+    drawCornerBrackets(g.r, g.c, g.b, g.rt, PAL.accent, 3.5, 5);
+    const tl = cellRect(g.r, g.c);
+    ctx.fillStyle = PAL.amber;
+    ctx.font = '700 19px "Adwaita Sans", "Inter", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('★', tl.x + 16, tl.y + 17);
+  }
+
+  // Active measuring tape rays (bottom++ and right++)
+  if (st.measure) {
+    const m = st.measure;
+    const tl = cellRect(m.r, m.c);
+    const startX = tl.x + tl.w / 2;
+    const startY = tl.y + tl.h / 2;
+    if (m.botProg > 0 && m.maxB > m.r) {
+      const target = cellRect(m.maxB, m.c);
+      const ey = K.lerp(startY, target.y + target.h / 2, m.botProg);
+      K.drawArrow(ctx, startX, startY + 20, startX, ey, PAL.teal, 5, 13);
+    }
+    if (m.rtProg > 0 && m.maxR > m.c) {
+      const target = cellRect(m.r, m.maxR);
+      const ex = K.lerp(startX, target.x + target.w / 2, m.rtProg);
+      K.drawArrow(ctx, startX + 20, startY, ex, startY, PAL.teal, 5, 13);
+    }
+    // Live expanding frame preview
+    drawCornerBrackets(m.r, m.c, m.bot, m.rt, PAL.amber, 3.5, 5);
+    ctx.fillStyle = PAL.amber;
+    ctx.font = '700 19px "Adwaita Sans", "Inter", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('★', tl.x + 16, tl.y + 17);
+  }
+
+  // UP and LEFT probe mini-arrows around active cell when checking a '1'
+  if (st.curR >= 0 && st.curC >= 0 && !st.measure && st.probeKind !== 'forest') {
+    const cur = cellRect(st.curR, st.curC);
+    const cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2;
+    const upOk = st.curR === 0 || LAND[st.curR - 1][st.curC] === 0;
+    const leftOk = st.curC === 0 || LAND[st.curR][st.curC - 1] === 0;
+    K.drawArrow(ctx, cx, cur.y + 2, cx, cur.y - 26, upOk ? PAL.accent : PAL.terra, 3.5, 9);
+    K.drawArrow(ctx, cur.x + 2, cy, cur.x - 26, cy, leftOk ? PAL.accent : PAL.terra, 3.5, 9);
+  }
+
+  // Right-side Corner Radar watch card inside left visual region (x:678..914)
+  drawProbeCard(st.radar);
+
+  // Survey Ledger (ans) at bottom of left stage (y:718..886, x:98..894)
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = PAL.accent;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('SURVEY LEDGER   ans = [ r1, c1, bottom, right ]', 102, 728);
+
+  const cardW = 248, cardGap = 24, startX = 102, cardY = 758, cardH = 112;
+  for (let i = 0; i < 3; i++) {
+    const cx = startX + i * (cardW + cardGap);
+    const unlocked = i < st.foundCount;
+    const g = GROUPS[i];
+    K.roundRect(ctx, cx, cardY, cardW, cardH, 16);
+    ctx.fillStyle = unlocked ? K.hexAlpha(PAL.accent, 0.14) : 'rgba(15,28,23,0.72)';
+    ctx.fill();
+    ctx.strokeStyle = unlocked ? PAL.accent : 'rgba(148,163,184,0.22)';
+    ctx.lineWidth = unlocked ? 2.5 : 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = unlocked ? PAL.amber : PAL.muted;
+    ctx.fillText(`GROUP #${i}`, cx + cardW / 2, cardY + 30);
+
+    ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = unlocked ? '#f8fafc' : 'rgba(148,163,184,0.35)';
+    ctx.fillText(unlocked ? g.label : '[ ?, ?, ?, ? ]', cx + cardW / 2, cardY + 72);
+  }
+  ctx.restore();
+
+  // Right code panel: 16 lines -> h=560 (y:250..810)
+  K.drawCodePanel(ctx, 960, 250, 896, 560, CODE, st.activeLine, PAL.accent, 'SOLUTION.CPP  •  TOP-LEFT CORNER SCAN');
+
+  K.drawProgress(ctx, t, dur, PAL.accent);
+
+  const outroA = K.seg(t, 26.4, 27.1);
+  K.drawOutroBadge(ctx, outroA, {
+    title: '3 Farmland Groups',
+    subtitle: '[[0,0,1,0], [0,3,1,4], [3,0,3,2]]',
+    time: 'O(m·n)',
+    space: 'O(1) aux',
+    accent: PAL.accent,
+  });
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

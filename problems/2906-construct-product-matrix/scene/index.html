@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 2906 — Construct Product Matrix</title>
+<style>html,body{margin:0;background:#0d0906;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Obsidian & Burnished Brass Foundry palette
+const AMBER = '#f59e0b';
+const GOLD = '#fbbf24';
+const STEEL = '#38bdf8';
+const COPPER = '#fb7185';
+const EMERALD = '#34d399';
+const MUTED = '#a8a29e';
+const INK = '#f8fafc';
+const CARD = 'rgba(24,18,13,0.92)';
+
+const MOD = 12345;
+const GRID = [[10, 30], [50, 2]];
+const ARR = [10, 30, 50, 2];
+const PREFIX = [1, 10, 300, 2655]; // prefix[3] = (300 * 50) % 12345 = 15000 % 12345
+const SUFFIX = [3000, 100, 2, 1];
+const RESULT = [3000, 1000, 600, 2655];
+const ANS = [[3000, 1000], [600, 2655]];
+
+const CODE = [
+  'MOD = 12345',
+  'n, m = len(grid), len(grid[0])',
+  'arr = [x for row in grid for x in row]',
+  'size = len(arr)',
+  'prefix = [1] * size',
+  'for i in range(1, size):',
+  '  prefix[i] = (prefix[i-1] * arr[i-1]) % MOD',
+  'suffix = [1] * size',
+  'for i in range(size-2, -1, -1):',
+  '  suffix[i] = (suffix[i+1] * arr[i+1]) % MOD',
+  'result = [(prefix[i] * suffix[i]) % MOD',
+  '          for i in range(size)]',
+  'ans, idx = [], 0',
+  'for i in range(n):  # fill m cols, idx += 1',
+  '  ans.append(result[idx:idx+m]); idx += m',
+  'return ans',
+];
+
+window.SCENE_DURATION = 32;
+window.PREVIEW_TIME = 22.6;
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Load 2×2 grid',   sfx: 'tick' },
+  { t: 2.5,  label: 'Flatten to arr',  sfx: 'step' },
+  { t: 6.0,  label: 'Prefix sweep →',  sfx: 'step' },
+  { t: 10.7, label: 'Mod 12345 wrap!', sfx: 'chime' },
+  { t: 13.0, label: '← Suffix sweep',  sfx: 'step' },
+  { t: 19.8, label: 'Multiply p × s',  sfx: 'chime' },
+  { t: 25.0, label: 'Reshape 2D ans',  sfx: 'step' },
+  { t: 28.4, label: 'Matrix complete', sfx: 'solved' },
+];
+
+// Layout geometry (all strictly inside x:[70..925], y:[215..920])
+const COL_X = [312, 472, 632, 792];
+const BOX_W = 140;
+const BOX_H = 70;
+const ROW_Y = { arr: 434, pre: 532, suf: 630, res: 728 };
+
+function gridCellCenter(r, c, baseX) {
+  return { x: baseX + 26 + c * 102 + 46, y: 262 + r * 52 + 22 };
+}
+
+function drawMatrixCard(x, y, w, h, title, data, filledCount, accent, highlightIdx = -1, showModTag = false) {
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 14);
+  ctx.fillStyle = CARD;
+  ctx.fill();
+  ctx.strokeStyle = filledCount > 0 ? K.hexAlpha(accent, 0.65) : 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.fillStyle = accent;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, x + w / 2, y + 17);
+
+  for (let r = 0; r < 2; r++) {
+    for (let c = 0; c < 2; c++) {
+      const idx = r * 2 + c;
+      const cx = x + 26 + c * 102;
+      const cy = y + 32 + r * 52;
+      const active = idx === highlightIdx;
+      const filled = idx < filledCount;
+      K.roundRect(ctx, cx, cy, 92, 44, 9);
+      ctx.fillStyle = active
+        ? K.hexAlpha(accent, 0.28)
+        : filled
+          ? 'rgba(255,255,255,0.06)'
+          : 'rgba(255,255,255,0.02)';
+      ctx.fill();
+      ctx.strokeStyle = active ? accent : filled ? K.hexAlpha(accent, 0.55) : 'rgba(255,255,255,0.10)';
+      ctx.lineWidth = active ? 2.5 : 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = filled ? INK : 'rgba(168,162,158,0.35)';
+      ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(filled ? String(data[r][c]) : '·', cx + 46, cy + 23);
+
+      if (showModTag && filled && idx === 3) {
+        ctx.fillStyle = AMBER;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('*', cx + 82, cy + 12);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawRailCell(cx, y, val, opts = {}) {
+  const {
+    visible = true,
+    active = false,
+    accent = AMBER,
+    fillAlpha = 0.07,
+    sub = '',
+    subColor = MUTED,
+    dim = false,
+    pulse = 0,
+  } = opts;
+  ctx.save();
+  const x = cx - BOX_W / 2;
+  const expand = pulse * 3;
+  K.roundRect(ctx, x - expand, y - expand, BOX_W + expand * 2, BOX_H + expand * 2, 12);
+  if (active) {
+    ctx.fillStyle = K.hexAlpha(accent, 0.24);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 3;
+  } else if (visible) {
+    ctx.fillStyle = dim ? 'rgba(255,255,255,0.03)' : K.hexAlpha(accent, fillAlpha);
+    ctx.strokeStyle = dim ? 'rgba(255,255,255,0.10)' : K.hexAlpha(accent, 0.55);
+    ctx.lineWidth = 2;
+  } else {
+    ctx.fillStyle = 'rgba(255,255,255,0.02)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+    ctx.lineWidth = 1.5;
+  }
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (visible) {
+    ctx.fillStyle = active ? '#ffffff' : dim ? 'rgba(248,250,252,0.55)' : INK;
+    ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(String(val), cx, sub ? y + 28 : y + BOX_H / 2 + 1);
+    if (sub) {
+      ctx.fillStyle = subColor;
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(sub, cx, y + 54);
+    }
+  } else {
+    ctx.fillStyle = 'rgba(168,162,158,0.30)';
+    ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('·', cx, y + BOX_H / 2 + 1);
+  }
+  ctx.restore();
+}
+
+function drawFlyingToken(x0, y0, x1, y1, prog, val, color) {
+  if (prog <= 0 || prog >= 1) return;
+  const p = K.easeInOut(prog);
+  const mx = (x0 + x1) / 2;
+  const my = Math.min(y0, y1) - 46;
+  const x = (1 - p) * (1 - p) * x0 + 2 * (1 - p) * p * mx + p * p * x1;
+  const y = (1 - p) * (1 - p) * y0 + 2 * (1 - p) * p * my + p * p * y1;
+  ctx.save();
+  ctx.globalAlpha = Math.sin(Math.PI * p);
+  K.roundRect(ctx, x - 40, y - 20, 80, 40, 10);
+  ctx.fillStyle = K.hexAlpha(color, 0.92);
+  ctx.fill();
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#0d0906';
+  ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(val), x, y + 1);
+  ctx.restore();
+}
+
+function drawFormulaBar(line1, line2, accent) {
+  ctx.save();
+  K.roundRect(ctx, 84, 822, 826, 74, 14);
+  ctx.fillStyle = 'rgba(20,15,10,0.94)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(accent, 0.65);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = INK;
+  ctx.font = '700 21px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(line1, 497, line2 ? 847 : 860);
+  if (line2) {
+    ctx.fillStyle = accent;
+    ctx.font = '600 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(line2, 497, 875);
+  }
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  const ct = K.clamp(t, 0, window.SCENE_DURATION);
+  K.drawBg(ctx, {
+    bg0: '#0d0906',
+    bg1: '#1a120b',
+    glow: 'rgba(245,158,11,0.12)',
+    grid: 'rgba(251,191,36,0.032)',
+  });
+
+  K.drawHeader(ctx, {
+    lc: 2906,
+    title: 'Construct Product Matrix',
+    tag: 'PREFIX × SUFFIX',
+    lang: 'Python3',
+    accent: AMBER,
+    muted: MUTED,
+  });
+
+  // Determine animation phase
+  let caption = '';
+  let capAccent = AMBER;
+  let activeLine = 0;
+
+  let arrCount = 0;
+  let preCount = 0;
+  let sufCount = 0; // how many from right (index 3,2,1,0)
+  let resCount = 0;
+  let ansCount = 0;
+
+  let hiGrid = -1;
+  let hiArr = -1;
+  let hiPre = -1;
+  let hiSuf = -1;
+  let hiRes = -1;
+  let hiAns = -1;
+
+  let formula1 = 'No division allowed: 12345 = 3 × 5 × 823';
+  let formula2 = 'Split every product into (left prefix) × (right suffix)';
+  let formulaAcc = AMBER;
+  let showPreArc = -1;
+  let showSufArc = -1;
+  let showMulCol = -1;
+  let modWrapGlow = 0;
+
+  const flyingTokens = [];
+
+  if (ct < 2.2) {
+    activeLine = 0;
+    capAccent = AMBER;
+    caption = '12345 is composite → avoid division via prefix × suffix';
+  } else if (ct < 5.5) {
+    activeLine = 2;
+    capAccent = AMBER;
+    const local = ct - 2.2;
+    const step = Math.min(3, Math.floor(local / 0.8));
+    const frac = (local - step * 0.8) / 0.8;
+    arrCount = step + (frac > 0.72 ? 1 : 0);
+    hiGrid = step;
+    hiArr = step;
+    const r = Math.floor(step / 2), c = step % 2;
+    const src = gridCellCenter(r, c, 92);
+    flyingTokens.push({ x0: src.x, y0: src.y, x1: COL_X[step], y1: ROW_Y.arr + BOX_H / 2, p: frac / 0.75, val: ARR[step], col: AMBER });
+    caption = `Flatten grid row-by-row: grid[${r}][${c}] → arr[${step}] = ${ARR[step]}`;
+    formula1 = `arr = [${ARR.slice(0, arrCount).join(', ')}${arrCount < 4 ? ', ...' : ''}]`;
+    formula2 = `Step 1 / 5: map 2D grid (2×2) onto 1D rail (size = 4)`;
+  } else if (ct < 12.5) {
+    arrCount = 4;
+    capAccent = STEEL;
+    formulaAcc = STEEL;
+    const starts = [5.5, 6.8, 8.4, 10.2];
+    const ends = [6.8, 8.4, 10.2, 12.5];
+    let idx = 0;
+    for (let i = 0; i < 4; i++) if (ct >= starts[i]) idx = i;
+    preCount = idx + 1;
+    hiPre = idx;
+    if (idx === 0) {
+      activeLine = 4;
+      caption = 'Seed exclusive prefix[0] = 1 (nothing to the left)';
+      formula1 = 'prefix[0] = 1   (identity before index 0)';
+      formula2 = 'Each prefix[i] holds product of arr[0..i-1] mod 12345';
+    } else {
+      activeLine = 6;
+      hiArr = idx - 1;
+      showPreArc = idx;
+      if (idx === 1) {
+        caption = 'prefix[1] = (1 × 10) % 12345 = 10';
+        formula1 = 'prefix[1] = (1 × 10) % 12345 = 10';
+        formula2 = 'Formula: (prefix[0] × arr[0]) % MOD  •  sweep →';
+      } else if (idx === 2) {
+        caption = 'prefix[2] = (10 × 30) % 12345 = 300';
+        formula1 = 'prefix[2] = (10 × 30) % 12345 = 300';
+        formula2 = 'Formula: (prefix[1] × arr[1]) % MOD  •  below 12345';
+      } else {
+        modWrapGlow = Math.sin(K.seg(ct, 10.4, 12.4) * Math.PI);
+        caption = 'prefix[3] = (300 × 50) % 12345 = 15000 % 12345 = 2655!';
+        formula1 = 'prefix[3] = (300 × 50) % 12345 = 2655';
+        formula2 = '★ Modulo fires: 15000 % 12345 = 2655 (15000 − 12345)';
+      }
+    }
+  } else if (ct < 19.5) {
+    arrCount = 4;
+    preCount = 4;
+    capAccent = COPPER;
+    formulaAcc = COPPER;
+    const starts = [12.5, 13.8, 15.6, 17.5];
+    let step = 0; // 0->i=3, 1->i=2, 2->i=1, 3->i=0
+    for (let k = 0; k < 4; k++) if (ct >= starts[k]) step = k;
+    const idx = 3 - step;
+    sufCount = step + 1;
+    hiSuf = idx;
+    if (idx === 3) {
+      activeLine = 7;
+      caption = 'Seed exclusive suffix[3] = 1 (nothing to the right)';
+      formula1 = 'suffix[3] = 1   (identity after index 3)';
+      formula2 = 'Each suffix[i] holds product of arr[i+1..3] mod 12345';
+    } else {
+      activeLine = 9;
+      hiArr = idx + 1;
+      showSufArc = idx;
+      const raw = SUFFIX[idx + 1] * ARR[idx + 1];
+      caption = `suffix[${idx}] = (${SUFFIX[idx + 1]} × ${ARR[idx + 1]}) % 12345 = ${SUFFIX[idx]}`;
+      formula1 = `suffix[${idx}] = (${SUFFIX[idx + 1]} × ${ARR[idx + 1]}) % 12345 = ${SUFFIX[idx]}`;
+      formula2 = `Formula: (suffix[${idx + 1}] × arr[${idx + 1}]) % MOD  (raw = ${raw})`;
+    }
+  } else if (ct < 24.8) {
+    arrCount = 4;
+    preCount = 4;
+    sufCount = 4;
+    capAccent = GOLD;
+    formulaAcc = GOLD;
+    activeLine = 10;
+    const local = ct - 19.5;
+    const idx = Math.min(3, Math.floor(local / 1.32));
+    resCount = idx + 1;
+    hiPre = idx;
+    hiSuf = idx;
+    hiRes = idx;
+    showMulCol = idx;
+    caption = `result[${idx}] = (${PREFIX[idx]} × ${SUFFIX[idx]}) % 12345 = ${RESULT[idx]}`;
+    formula1 = `result[${idx}] = (${PREFIX[idx]} × ${SUFFIX[idx]}) % 12345 = ${RESULT[idx]}`;
+    formula2 = idx === 3
+      ? 'prefix[3] already wrapped 15000 → 2655  •  excludes arr[3]'
+      : `prefix[${idx}] × suffix[${idx}]  •  excludes arr[${idx}] = ${ARR[idx]}`;
+  } else if (ct < 28.4) {
+    arrCount = 4;
+    preCount = 4;
+    sufCount = 4;
+    resCount = 4;
+    capAccent = EMERALD;
+    formulaAcc = EMERALD;
+    activeLine = ct < 27.6 ? 14 : 15;
+    const local = ct - 24.8;
+    const step = Math.min(3, Math.floor(local / 0.7));
+    const frac = Math.min(1, (local - step * 0.7) / 0.7);
+    ansCount = local >= 2.8 ? 4 : step + (frac > 0.72 ? 1 : 0);
+    if (local < 2.8) {
+      hiRes = step;
+      hiAns = step;
+      const r = Math.floor(step / 2), c = step % 2;
+      const dst = gridCellCenter(r, c, 650);
+      flyingTokens.push({ x0: COL_X[step], y0: ROW_Y.res + BOX_H / 2, x1: dst.x, y1: dst.y, p: frac / 0.75, val: RESULT[step], col: EMERALD });
+      caption = `Reshape result[${step}] = ${RESULT[step]} → ans[${r}][${c}]`;
+      formula1 = `ans[${r}][${c}] = result[${step}] = ${RESULT[step]}`;
+      formula2 = 'Step 5 / 5: fold 1D result back into 2×2 matrix';
+    } else {
+      caption = 'Done! ans = [[3000, 1000], [600, 2655]]';
+      formula1 = 'return [[3000, 1000], [600, 2655]]';
+      formula2 = 'Every cell excludes itself — zero divisions used!';
+    }
+  } else {
+    arrCount = 4;
+    preCount = 4;
+    sufCount = 4;
+    resCount = 4;
+    ansCount = 4;
+    activeLine = 15;
+    capAccent = EMERALD;
+    formulaAcc = EMERALD;
+    caption = 'Done! ans = [[3000, 1000], [600, 2655]]';
+    formula1 = 'return [[3000, 1000], [600, 2655]]';
+    formula2 = 'Verified: 15000 mod 12345 = 2655';
+  }
+
+  K.drawCaption(ctx, caption, capAccent, 1);
+
+  // Top 2D Matrix Cards
+  drawMatrixCard(92, 232, 252, 146, 'grid  (2×2)', GRID, 4, AMBER, hiGrid, false);
+  drawMatrixCard(650, 232, 252, 146, 'ans  (2×2)', ANS, ansCount, EMERALD, hiAns, true);
+
+  // Center bridge arrows + MOD pill
+  K.drawArrow(ctx, 354, 305, 380, 305, K.hexAlpha(AMBER, 0.75), 2.5, 9);
+  K.drawPill(ctx, 497, 305, 226, 48, 'MOD = 12345', AMBER);
+  K.drawArrow(ctx, 614, 305, 642, 305, K.hexAlpha(EMERALD, ansCount > 0 ? 0.9 : 0.45), 2.5, 9);
+
+  // Subtle horizontal divider above the 1D rail
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(84, 396);
+  ctx.lineTo(910, 396);
+  ctx.stroke();
+  ctx.restore();
+
+  // Column index labels
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  for (let i = 0; i < 4; i++) {
+    const activeCol = (i === hiArr || i === hiPre || i === hiSuf || i === hiRes);
+    ctx.fillStyle = activeCol ? GOLD : 'rgba(168,162,158,0.68)';
+    ctx.fillText(`i = ${i}`, COL_X[i], 415);
+  }
+  ctx.restore();
+
+  // Left rail labels (x: 80..224)
+  const labels = [
+    { txt: 'arr',      y: ROW_Y.arr + 35, col: AMBER,   sub: 'flattened' },
+    { txt: 'prefix →', y: ROW_Y.pre + 35, col: STEEL,   sub: 'left prod' },
+    { txt: '← suffix', y: ROW_Y.suf + 35, col: COPPER,  sub: 'right prod' },
+    { txt: 'result',   y: ROW_Y.res + 35, col: GOLD,    sub: '(p×s) % MOD' },
+  ];
+  ctx.save();
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  labels.forEach((lb) => {
+    ctx.fillStyle = lb.col;
+    ctx.font = '700 21px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(lb.txt, 224, lb.y - 9);
+    ctx.fillStyle = 'rgba(168,162,158,0.68)';
+    ctx.font = '600 15px "Adwaita Sans", "Inter", sans-serif';
+    ctx.fillText(lb.sub, 224, lb.y + 15);
+  });
+  ctx.restore();
+
+  // Draw the 4 rails
+  for (let i = 0; i < 4; i++) {
+    drawRailCell(COL_X[i], ROW_Y.arr, ARR[i], {
+      visible: i < arrCount,
+      active: i === hiArr,
+      accent: AMBER,
+      dim: ct >= 19.5 && ct < 28.4,
+    });
+    const preVis = i < preCount;
+    drawRailCell(COL_X[i], ROW_Y.pre, PREFIX[i], {
+      visible: preVis,
+      active: i === hiPre,
+      accent: STEEL,
+      sub: (i === 3 && preVis) ? '15000 mod' : '',
+      subColor: modWrapGlow > 0.1 ? GOLD : AMBER,
+      pulse: i === 3 ? modWrapGlow : 0,
+    });
+    const sufVis = (3 - i) < sufCount;
+    drawRailCell(COL_X[i], ROW_Y.suf, SUFFIX[i], {
+      visible: sufVis,
+      active: i === hiSuf,
+      accent: COPPER,
+    });
+    drawRailCell(COL_X[i], ROW_Y.res, RESULT[i], {
+      visible: i < resCount,
+      active: i === hiRes,
+      accent: GOLD,
+      fillAlpha: 0.12,
+    });
+  }
+
+  // Animated arrows for active prefix step
+  if (showPreArc > 0) {
+    const xL = COL_X[showPreArc - 1];
+    const xR = COL_X[showPreArc];
+    K.drawArrow(ctx, xL + 46, ROW_Y.pre + 35, xR - 72, ROW_Y.pre + 35, STEEL, 3.5, 11);
+    K.drawArrow(ctx, xL + 34, ROW_Y.arr + BOX_H + 2, xR - 46, ROW_Y.pre - 2, AMBER, 3, 10);
+  }
+
+  // Animated arrows for active suffix step
+  if (showSufArc >= 0 && showSufArc < 3) {
+    const xR = COL_X[showSufArc + 1];
+    const xL = COL_X[showSufArc];
+    K.drawArrow(ctx, xR - 46, ROW_Y.suf + 35, xL + 72, ROW_Y.suf + 35, COPPER, 3.5, 11);
+    // Dashed long hop from arr[idx+1] down to suffix[idx]
+    ctx.save();
+    ctx.strokeStyle = AMBER;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.moveTo(xR + 30, ROW_Y.arr + BOX_H + 2);
+    ctx.quadraticCurveTo(xR + 58, ROW_Y.pre + 36, xL + 72, ROW_Y.suf + 12);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    K.drawArrow(ctx, xL + 84, ROW_Y.suf + 10, xL + 72, ROW_Y.suf + 12, AMBER, 3, 10);
+  }
+
+  // Vertical multiplication beam during Step 4
+  if (showMulCol >= 0) {
+    const cx = COL_X[showMulCol];
+    ctx.save();
+    K.roundRect(ctx, cx - BOX_W / 2 - 8, ROW_Y.pre - 10, BOX_W + 16, (ROW_Y.res + BOX_H) - ROW_Y.pre + 20, 16);
+    ctx.fillStyle = K.hexAlpha(GOLD, 0.08);
+    ctx.fill();
+    ctx.strokeStyle = K.hexAlpha(GOLD, 0.72);
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // × badge between prefix & suffix
+    ctx.beginPath();
+    ctx.arc(cx, (ROW_Y.pre + BOX_H + ROW_Y.suf) / 2, 16, 0, Math.PI * 2);
+    ctx.fillStyle = GOLD;
+    ctx.fill();
+    ctx.fillStyle = '#0d0906';
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('×', cx, (ROW_Y.pre + BOX_H + ROW_Y.suf) / 2 + 1);
+
+    // Down arrow into result
+    K.drawArrow(ctx, cx, ROW_Y.suf + BOX_H + 2, cx, ROW_Y.res - 2, GOLD, 3.5, 10);
+    ctx.restore();
+  }
+
+  // Flying tokens (flatten / reshape)
+  flyingTokens.forEach((ft) => drawFlyingToken(ft.x0, ft.y0, ft.x1, ft.y1, ft.p, ft.val, ft.col));
+
+  // Bottom formula readout bar
+  drawFormulaBar(formula1, formula2, formulaAcc);
+
+  // Right-hand code panel
+  K.drawCodePanel(ctx, 960, 250, 896, 600, CODE, activeLine, AMBER, 'YOUR SOLUTION  •  PYTHON 3');
+
+  // Subtle mod note beneath code panel
+  ctx.save();
+  ctx.fillStyle = 'rgba(168,162,158,0.75)';
+  ctx.font = '600 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('Example: grid = [[10, 30], [50, 2]]   •   * 15000 % 12345 = 2655', 1408, 880);
+  ctx.restore();
+
+  // Outro overlay
+  const outro = K.easeOut(K.seg(ct, 28.4, 29.2));
+  K.drawOutroBadge(ctx, outro, {
+    title: '[[3000, 1000], [600, 2655]]',
+    subtitle: 'Prefix × Suffix avoids division mod 12345',
+    time: 'O(n·m)',
+    space: 'O(n·m)',
+    accent: AMBER,
+  });
+
+  K.drawProgress(ctx, ct, window.SCENE_DURATION, AMBER);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

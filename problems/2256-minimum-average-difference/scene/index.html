@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 2256 — Minimum Average Difference</title>
+<style>html,body{margin:0;background:#070e15;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#07171c',
+  bg1: '#070e15',
+  glow: 'rgba(45,212,191,0.10)',
+  grid: 'rgba(180,245,235,0.03)',
+};
+const LEFT_C = '#2dd4bf';   // mint-teal prefix
+const RIGHT_C = '#a78bfa';  // lavender suffix
+const BEST_C = '#fbbf24';   // brass-gold minimum
+const REJ_C = '#fb7185';    // coral tie/larger
+const SLATE = '#94a3b8';
+
+const NUMS = [2, 5, 3, 9, 5, 3];
+const N = NUMS.length;
+const TOTAL = NUMS.reduce((a, b) => a + b, 0); // 27
+
+const CODE = [
+  'long long pref = 0;',
+  'long long suff = accumulate(nums.begin(),',
+  '                              nums.end(), 0LL);',
+  'long long mini = LLONG_MAX; int res = 0;',
+  'int n = nums.size();',
+  'for (int i = 0; i < n; i++) {',
+  '  pref += nums[i]; suff -= nums[i];',
+  '  int np = i + 1, ns = n - i - 1;',
+  '  long long right = 0;',
+  '  if (ns > 0) right = suff / ns;',
+  '  long long diff = abs(pref / np - right);',
+  '  if (diff < mini) {',
+  '    mini = diff; res = i;',
+  '  }',
+  '}',
+  'return res;',
+];
+
+// Exact trace matching user's solution.cpp
+const STEPS = [];
+let pref = 0, suff = TOTAL, mini = Infinity, res = 0;
+for (let i = 0; i < N; i++) {
+  pref += NUMS[i];
+  suff -= NUMS[i];
+  const np = i + 1;
+  const ns = N - i - 1;
+  const leftAvg = Math.floor(pref / np);
+  const rightAvg = ns > 0 ? Math.floor(suff / ns) : 0;
+  const diff = Math.abs(leftAvg - rightAvg);
+  const updated = diff < mini;
+  const prevMini = mini;
+  if (updated) {
+    mini = diff;
+    res = i;
+  }
+  STEPS.push({
+    i, pref, suff, np, ns,
+    leftAvg, rightAvg, diff,
+    updated, prevMini, mini, res,
+  });
+}
+
+const TRACE_START = 2.6;
+const STEP_DUR = 3.0;
+const TRACE_END = TRACE_START + N * STEP_DUR; // 20.6
+
+window.SCENE_DURATION = 28;
+window.PREVIEW_TIME = 13.8; // i=3 equilibrium: 4 vs 4 => diff=0, mini=0, res=3
+window.SCENE_BEATS = [
+  { t: 0.4, label: 'suff = sum = 27', sfx: 'step' },
+  { t: 2.6, label: 'i=0: |2-5| = 3', sfx: 'tick' },
+  { t: 5.6, label: 'i=1: |3-5| = 2', sfx: 'tick' },
+  { t: 8.6, label: 'i=2: tie 2, keep 1', sfx: 'error' },
+  { t: 11.6, label: 'i=3: |4-4| = 0 BEST', sfx: 'chime' },
+  { t: 17.6, label: 'i=5: ns=0 -> right=0', sfx: 'tick' },
+  { t: 24.4, label: 'Return index 3', sfx: 'solved' },
+];
+
+function drawPartitionTrack(stepIdx, stepP, t) {
+  const px = 74, py = 224, pw = 846, ph = 180;
+  ctx.save();
+  K.roundRect(ctx, px, py, pw, ph, 18);
+  ctx.fillStyle = 'rgba(10,24,30,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(45,212,191,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = SLATE;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('PREFIX / SUFFIX SPLIT  •  sum(nums) = 27', px + 22, py + 22);
+
+  const cur = stepIdx >= 0 ? STEPS[stepIdx] : null;
+  const prev = stepIdx > 0 ? STEPS[stepIdx - 1] : null;
+  const slide = K.easeInOut(K.seg(stepP, 0, 0.30));
+
+  const boxW = 104, gap = 16;
+  const startX = px + (pw - (N * boxW + (N - 1) * gap)) / 2;
+  const boxY = py + 72;
+  const boxH = 68;
+
+  for (let idx = 0; idx < N; idx++) {
+    const bx = startX + idx * (boxW + gap);
+    const isLeft = cur && idx <= cur.i;
+    const isActive = cur && idx === cur.i;
+
+    K.roundRect(ctx, bx, boxY, boxW, boxH, 12);
+    if (!cur) {
+      ctx.fillStyle = 'rgba(167,139,250,0.16)';
+      ctx.strokeStyle = 'rgba(167,139,250,0.45)';
+      ctx.lineWidth = 1.8;
+    } else if (isLeft) {
+      ctx.fillStyle = isActive ? 'rgba(45,212,191,0.34)' : 'rgba(45,212,191,0.20)';
+      ctx.strokeStyle = LEFT_C;
+      ctx.lineWidth = isActive ? 3 : 2;
+    } else {
+      ctx.fillStyle = 'rgba(167,139,250,0.18)';
+      ctx.strokeStyle = 'rgba(167,139,250,0.60)';
+      ctx.lineWidth = 2;
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    // Index above
+    ctx.fillStyle = isActive ? BEST_C : SLATE;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(isActive ? `i=${idx}` : `${idx}`, bx + boxW / 2, boxY - 16);
+
+    // Value
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 30px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(String(NUMS[idx]), bx + boxW / 2, boxY + boxH / 2 + 1);
+  }
+
+  // Animated vertical cut divider
+  const cutBase = cur
+    ? (prev ? K.lerp(prev.i, cur.i, slide) : cur.i)
+    : -1;
+  const cutX = startX + (cutBase + 1) * (boxW + gap) - gap / 2;
+
+  ctx.strokeStyle = BEST_C;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(cutX, boxY - 26);
+  ctx.lineTo(cutX, boxY + boxH + 14);
+  ctx.stroke();
+
+  // Bottom partition summaries
+  if (cur) {
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = LEFT_C;
+    ctx.fillText(`pref = ${cur.pref}  (np = ${cur.np})`, px + 28, py + ph - 22);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = cur.ns === 0 ? BEST_C : RIGHT_C;
+    ctx.fillText(`suff = ${cur.suff}  (ns = ${cur.ns})`, px + pw - 28, py + ph - 22);
+  } else {
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = RIGHT_C;
+    ctx.fillText('Initially:  pref = 0   •   suff = 27   •   mini = ∞', px + pw / 2, py + ph - 22);
+  }
+
+  ctx.restore();
+}
+
+function drawFulcrumPanel(stepIdx, stepP) {
+  const px = 74, py = 420, pw = 846, ph = 256;
+  ctx.save();
+  K.roundRect(ctx, px, py, pw, ph, 18);
+  ctx.fillStyle = 'rgba(10,24,30,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(45,212,191,0.20)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = SLATE;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('FLOOR AVERAGE BALANCE  •  | ⌊pref/np⌋ − right |', px + 22, py + 22);
+
+  const cur = stepIdx >= 0 ? STEPS[stepIdx] : { leftAvg: 0, rightAvg: 0, diff: 0, np: 1, ns: 6, pref: 0, suff: TOTAL, i: -1 };
+  const prev = stepIdx > 0 ? STEPS[stepIdx - 1] : { leftAvg: 0, rightAvg: 4 };
+  const p = stepIdx >= 0 ? K.easeOut(K.seg(stepP, 0, 0.35)) : 1;
+
+  const lVal = stepIdx >= 0 ? K.lerp(prev.leftAvg, cur.leftAvg, p) : 0;
+  const rVal = stepIdx >= 0 ? K.lerp(prev.rightAvg, cur.rightAvg, p) : 0;
+
+  const baseY = py + ph - 48;
+  const unitH = 26;
+  const towerW = 148;
+  const lCx = px + 210;
+  const rCx = px + pw - 210;
+
+  // Baseline
+  ctx.strokeStyle = 'rgba(255,255,255,0.20)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(px + 60, baseY);
+  ctx.lineTo(px + pw - 60, baseY);
+  ctx.stroke();
+
+  // Horizontal scale ticks 0..5
+  for (let v = 0; v <= 5; v++) {
+    const gy = baseY - v * unitH;
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(px + 60, gy);
+    ctx.lineTo(px + pw - 60, gy);
+    ctx.stroke();
+  }
+
+  // Left tower
+  const lH = lVal * unitH;
+  const lTop = baseY - lH;
+  K.roundRect(ctx, lCx - towerW / 2, lTop, towerW, Math.max(4, lH), 12);
+  ctx.fillStyle = 'rgba(45,212,191,0.32)';
+  ctx.fill();
+  ctx.strokeStyle = LEFT_C;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Right tower
+  const rH = rVal * unitH;
+  const rTop = baseY - rH;
+  K.roundRect(ctx, rCx - towerW / 2, rTop, towerW, Math.max(4, rH), 12);
+  ctx.fillStyle = stepIdx >= 0 && cur.ns === 0 ? 'rgba(251,191,36,0.20)' : 'rgba(167,139,250,0.32)';
+  ctx.fill();
+  ctx.strokeStyle = stepIdx >= 0 && cur.ns === 0 ? BEST_C : RIGHT_C;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // Balance beam line connecting tops + center fulcrum diamond
+  const beamColor = stepIdx >= 0 && cur.diff === 0 ? BEST_C : 'rgba(226,232,240,0.55)';
+  ctx.strokeStyle = beamColor;
+  ctx.lineWidth = stepIdx >= 0 && cur.diff === 0 ? 4 : 2.5;
+  ctx.beginPath();
+  ctx.moveTo(lCx, lTop);
+  ctx.lineTo(rCx, rTop);
+  ctx.stroke();
+
+  // Center diff badge
+  const midX = (lCx + rCx) / 2;
+  const midY = Math.min(baseY - 46, (lTop + rTop) / 2);
+  const diffCol = stepIdx < 0 ? SLATE : cur.diff === 0 ? BEST_C : cur.updated ? LEFT_C : REJ_C;
+
+  // Vertical delta bracket between lTop and rTop
+  if (stepIdx >= 0) {
+    ctx.strokeStyle = diffCol;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(lCx + towerW / 2, lTop);
+    ctx.lineTo(midX, lTop);
+    ctx.moveTo(rCx - towerW / 2, rTop);
+    ctx.lineTo(midX, rTop);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const lbl = `diff = ${cur.diff}`;
+    K.drawPill(ctx, midX, Math.max(py + 64, midY - 12), 184, 46, lbl, diffCol);
+
+    if (cur.diff === 0) {
+      ctx.fillStyle = BEST_C;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('PERFECT BALANCE!', midX, Math.max(py + 104, midY + 28));
+    } else if (cur.ns === 0) {
+      ctx.fillStyle = BEST_C;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('ns == 0 → right = 0', rCx, rTop - 56);
+    }
+  }
+
+  // Labels above/below towers
+  ctx.textAlign = 'center';
+  if (stepIdx >= 0) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(String(cur.leftAvg), lCx, Math.max(py + 58, lTop - 22));
+    ctx.fillText(String(cur.rightAvg), rCx, Math.max(py + 58, rTop - 22));
+
+    ctx.fillStyle = LEFT_C;
+    ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`⌊${cur.pref} / ${cur.np}⌋`, lCx, baseY + 24);
+
+    ctx.fillStyle = cur.ns === 0 ? BEST_C : RIGHT_C;
+    ctx.fillText(cur.ns > 0 ? `⌊${cur.suff} / ${cur.ns}⌋` : 'guard: 0', rCx, baseY + 24);
+  } else {
+    ctx.fillStyle = SLATE;
+    ctx.font = '600 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('left avg', lCx, baseY + 24);
+    ctx.fillText('right avg', rCx, baseY + 24);
+  }
+
+  ctx.restore();
+}
+
+function drawDiffStrip(stepIdx, t) {
+  const px = 74, py = 692, pw = 846, ph = 224;
+  ctx.save();
+  K.roundRect(ctx, px, py, pw, ph, 18);
+  ctx.fillStyle = 'rgba(10,24,30,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(45,212,191,0.20)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = SLATE;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('MINIMUM DIFF TRACKER  (strict diff < mini)', px + 22, py + 22);
+
+  const cur = stepIdx >= 0 ? STEPS[stepIdx] : null;
+  ctx.textAlign = 'right';
+  ctx.fillStyle = BEST_C;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(cur ? `mini = ${cur.mini}   res = ${cur.res}` : 'mini = ∞   res = 0', px + pw - 22, py + 22);
+
+  const slotW = 104, gap = 16;
+  const startX = px + (pw - (N * slotW + (N - 1) * gap)) / 2;
+  const baseY = py + ph - 44;
+  const maxBarH = 84;
+
+  for (let i = 0; i < N; i++) {
+    const s = STEPS[i];
+    const cx = startX + i * (slotW + gap) + slotW / 2;
+    const visited = i <= stepIdx;
+    const isBest = cur && cur.res === i;
+    const isCur = i === stepIdx;
+
+    if (visited) {
+      const h = s.diff === 0 ? 14 : (s.diff / 4) * maxBarH;
+      const by = baseY - h;
+      K.roundRect(ctx, cx - 34, by, 68, h, 10);
+      ctx.fillStyle = isBest
+        ? 'rgba(251,191,36,0.34)'
+        : isCur
+          ? 'rgba(251,113,133,0.28)'
+          : 'rgba(148,163,184,0.22)';
+      ctx.fill();
+      ctx.strokeStyle = isBest ? BEST_C : isCur ? REJ_C : 'rgba(148,163,184,0.45)';
+      ctx.lineWidth = isBest || isCur ? 3 : 1.5;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isBest ? BEST_C : '#f8fafc';
+      ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(String(s.diff), cx, by - 16);
+
+      if (isBest) {
+        ctx.fillStyle = BEST_C;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('BEST', cx, baseY + 26);
+      } else {
+        ctx.fillStyle = SLATE;
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(`i=${i}`, cx, baseY + 26);
+      }
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 28, baseY);
+      ctx.lineTo(cx + 28, baseY);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(148,163,184,0.45)';
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`i=${i}`, cx, baseY + 26);
+    }
+  }
+
+  // Highlight verdict banner when evaluating current step
+  if (cur && stepIdx >= 0 && t < TRACE_END) {
+    const vText = cur.i === 2
+      ? '2 < 2 false → keep res = 1'
+      : cur.updated
+        ? `${cur.diff} < ${cur.prevMini === Infinity ? '∞' : cur.prevMini} true → res = ${cur.res}`
+        : `${cur.diff} < ${cur.mini} false → keep res = ${cur.res}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = cur.updated ? BEST_C : REJ_C;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(vText, px + pw / 2, py + 45);
+  }
+  ctx.restore();
+}
+
+function drawRightReadout(stepIdx, t) {
+  const y = 858;
+  const cur = stepIdx >= 0 ? STEPS[stepIdx] : { diff: '-', mini: '∞', res: 0 };
+  K.drawPill(ctx, 1110, y, 240, 52, `diff = ${cur.diff}`, LEFT_C);
+  K.drawPill(ctx, 1408, y, 250, 52, `mini = ${cur.mini === Infinity ? '∞' : cur.mini}`, BEST_C);
+  K.drawPill(ctx, 1712, y, 240, 52, `res = ${cur.res}`, t >= TRACE_END ? LEFT_C : RIGHT_C);
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 2256,
+    title: 'Minimum Average Difference',
+    tag: 'PREFIX / SUFFIX SUM',
+    lang: 'C++',
+    accent: LEFT_C,
+  });
+
+  let stepIdx = -1, stepP = 0;
+  if (t >= TRACE_START) {
+    const raw = (t - TRACE_START) / STEP_DUR;
+    stepIdx = Math.min(N - 1, Math.floor(raw));
+    stepP = t >= TRACE_END ? 1 : raw - stepIdx;
+  }
+
+  let activeLine = 1;
+  let caption = 'Precompute suff = 27 so each split updates in O(1)';
+  if (t >= 1.3 && t < TRACE_START) {
+    activeLine = 3;
+    caption = 'Initialize pref = 0, mini = LLONG_MAX, res = 0';
+  } else if (stepIdx >= 0 && t < TRACE_END) {
+    const s = STEPS[stepIdx];
+    if (stepP < 0.25) {
+      activeLine = 6;
+      caption = `i=${s.i}: move ${NUMS[s.i]} → pref=${s.pref}, suff=${s.suff}`;
+    } else if (s.ns === 0 && stepP < 0.55) {
+      activeLine = 8;
+      caption = `i=5: ns == 0 so guard keeps right = 0`;
+    } else if (stepP < 0.60) {
+      activeLine = 10;
+      caption = `i=${s.i}: |${s.leftAvg} − ${s.rightAvg}| = ${s.diff}`;
+    } else if (s.updated) {
+      activeLine = 12;
+      caption = `New min! ${s.diff} < ${s.prevMini === Infinity ? '∞' : s.prevMini} → mini=${s.diff}, res=${s.i}`;
+    } else if (s.i === 2) {
+      activeLine = 11;
+      caption = `Tie: diff=2 is NOT < mini=2, keep earliest res=1`;
+    } else {
+      activeLine = 11;
+      caption = `diff=${s.diff} >= mini=${s.mini}, keep res=${s.res}`;
+    }
+  } else if (t >= TRACE_END) {
+    activeLine = 15;
+    caption = 'Return res = 3 (minimum average diff is 0)';
+  }
+
+  K.drawCaption(ctx, caption, stepIdx >= 0 && STEPS[stepIdx].diff === 0 ? BEST_C : LEFT_C, 1);
+
+  drawPartitionTrack(stepIdx, stepP, t);
+  drawFulcrumPanel(stepIdx, stepP);
+  drawDiffStrip(stepIdx, t);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 558, CODE, activeLine, LEFT_C, 'YOUR SOLUTION  •  C++');
+  drawRightReadout(stepIdx, t);
+
+  const outroA = K.easeOut(K.seg(t, 24.4, 25.1));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'return res = 3',
+    subtitle: 'Optimal split [2,5,3,9] | [5,3] → |4 − 4| = 0',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: LEFT_C,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, LEFT_C);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

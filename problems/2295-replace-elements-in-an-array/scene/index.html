@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 2295 — Replace Elements in an Array</title>
+<style>html,body{margin:0;background:#080a14;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#0f1224',
+  bg1: '#080a14',
+  glow: 'rgba(52,211,153,0.09)',
+  grid: 'rgba(192,132,252,0.03)',
+};
+const ACCENT = '#34d399';   // emerald
+const REV_C = '#c084fc';    // orchid reverse pass
+const HIT_C = '#fbbf24';    // gold chain compression
+const MISS_C = '#64748b';   // slate unchanged
+
+const INIT_NUMS = [1, 2, 3, 6];
+const OPS = [[1, 4], [2, 5], [4, 7], [7, 9]];
+
+const CODE = [
+  'unordered_map<int, int> sub;',
+  'for (int i=operations.size()-1; i>=0; --i) {',
+  '  int oldVal = operations[i][0];',
+  '  int newVal = operations[i][1];',
+  '  if (sub.count(newVal)) {',
+  '    sub[oldVal] = sub[newVal];',
+  '  } else {',
+  '    sub[oldVal] = newVal;',
+  '  }',
+  '}',
+  'for (int i = 0; i < nums.size(); ++i) {',
+  '  if (sub.count(nums[i])) {',
+  '    nums[i] = sub[nums[i]];',
+  '  }',
+  '}',
+  'return nums;',
+];
+
+// Build exact reverse-pass trace
+const REV_STEPS = [];
+const subState = {};
+for (let i = OPS.length - 1; i >= 0; i--) {
+  const [oldVal, newVal] = OPS[i];
+  const hit = Object.prototype.hasOwnProperty.call(subState, newVal);
+  const finalVal = hit ? subState[newVal] : newVal;
+  subState[oldVal] = finalVal;
+  REV_STEPS.push({
+    opIdx: i, oldVal, newVal, hit, finalVal,
+    entries: Object.entries(subState).map(([k, v]) => [Number(k), v]),
+  });
+}
+// Order rows nicely by insertion order during reverse pass: [7->9], [4->9], [2->5], [1->9]
+const FINAL_MAP = { ...subState };
+
+// Build exact forward-pass trace
+const FWD_STEPS = [];
+const curNums = INIT_NUMS.slice();
+for (let i = 0; i < INIT_NUMS.length; i++) {
+  const orig = INIT_NUMS[i];
+  const hit = Object.prototype.hasOwnProperty.call(FINAL_MAP, orig);
+  const next = hit ? FINAL_MAP[orig] : orig;
+  curNums[i] = next;
+  FWD_STEPS.push({ idx: i, orig, hit, next, snapshot: curNums.slice() });
+}
+
+const REV_START = 2.4;
+const REV_DUR = 2.8;
+const REV_END = REV_START + REV_STEPS.length * REV_DUR; // 13.6
+const FWD_START = 14.6;
+const FWD_DUR = 2.2;
+const FWD_END = FWD_START + FWD_STEPS.length * FWD_DUR; // 23.4
+
+window.SCENE_DURATION = 28;
+window.PREVIEW_TIME = 12.6; // op[0]=[1,4] compressing 1 -> 4 -> 9 into sub[1]=9
+window.SCENE_BEATS = [
+  { t: 0.4, label: 'Reverse scan start', sfx: 'step' },
+  { t: 2.4, label: 'op[3]: 7 -> 9', sfx: 'tick' },
+  { t: 5.2, label: 'op[2]: 4->7->9!', sfx: 'chime' },
+  { t: 8.0, label: 'op[1]: 2 -> 5', sfx: 'tick' },
+  { t: 10.8, label: 'op[0]: 1->4->9!', sfx: 'chime' },
+  { t: 14.6, label: 'Apply sub to nums', sfx: 'step' },
+  { t: 24.4, label: 'Result [9,5,3,6]', sfx: 'solved' },
+];
+
+function drawOpsRail(revIdx, revP, t) {
+  const px = 74, py = 224, pw = 846, ph = 148;
+  ctx.save();
+  K.roundRect(ctx, px, py, pw, ph, 18);
+  ctx.fillStyle = 'rgba(18,22,42,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(192,132,252,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = REV_C;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('PHASE 1  •  SCAN operations RIGHT → LEFT', px + 22, py + 22);
+
+  const cw = 172, gap = 24;
+  const startX = px + (pw - (OPS.length * cw + (OPS.length - 1) * gap)) / 2;
+  const cy = py + 54;
+  const ch = 66;
+
+  // Direction arrow
+  if (t < FWD_START) {
+    K.drawArrow(ctx, px + pw - 26, py + 22, px + pw - 96, py + 22, REV_C, 2.5, 9);
+  }
+
+  for (let i = 0; i < OPS.length; i++) {
+    const x = startX + i * (cw + gap);
+    const doneOrder = OPS.length - 1 - i;
+    const done = doneOrder < revIdx || t >= REV_END;
+    const active = revIdx >= 0 && t < REV_END && doneOrder === revIdx;
+
+    K.roundRect(ctx, x, cy, cw, ch, 12);
+    if (active) {
+      const hit = REV_STEPS[revIdx].hit;
+      ctx.fillStyle = hit ? 'rgba(251,191,36,0.24)' : 'rgba(192,132,252,0.28)';
+      ctx.strokeStyle = hit ? HIT_C : REV_C;
+      ctx.lineWidth = 3;
+    } else if (done) {
+      ctx.fillStyle = 'rgba(52,211,153,0.12)';
+      ctx.strokeStyle = 'rgba(52,211,153,0.40)';
+      ctx.lineWidth = 1.6;
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+      ctx.lineWidth = 1.4;
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = active ? (REV_STEPS[revIdx].hit ? HIT_C : REV_C) : '#94a3b8';
+    ctx.fillText(active ? `i = ${i} ◀` : `op[${i}]`, x + cw / 2, cy - 14);
+
+    ctx.font = '700 26px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = done && !active ? '#94a3b8' : '#f8fafc';
+    ctx.fillText(`${OPS[i][0]} → ${OPS[i][1]}`, x + cw / 2, cy + ch / 2 + 1);
+
+    if (done && !active) {
+      ctx.fillStyle = ACCENT;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('✓ mapped', x + cw / 2, cy + ch + 14);
+    }
+  }
+  ctx.restore();
+}
+
+function drawSubMap(revIdx, revP, fwdIdx, t) {
+  const px = 74, py = 388, pw = 846, ph = 304;
+  ctx.save();
+  K.roundRect(ctx, px, py, pw, ph, 18);
+  ctx.fillStyle = 'rgba(18,22,42,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(52,211,153,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = HIT_C;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('sub  HASH MAP  •  PATH-COMPRESSED REDIRECTS', px + 22, py + 22);
+
+  // Ordered insertion list
+  const visibleCount = t >= REV_END ? REV_STEPS.length : Math.max(0, revIdx + 1);
+  const rowH = 54, rowGap = 10;
+  const startY = py + 48;
+
+  // Map lookup highlight during forward phase
+  const fwdKey = fwdIdx >= 0 && t >= FWD_START && t < FWD_END ? FWD_STEPS[fwdIdx].orig : null;
+
+  if (visibleCount === 0) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(148,163,184,0.65)';
+    ctx.font = '600 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('{ empty map }', px + pw / 2, py + ph / 2 + 12);
+    ctx.restore();
+    return;
+  }
+
+  for (let r = 0; r < visibleCount; r++) {
+    const step = REV_STEPS[r];
+    const ry = startY + r * (rowH + rowGap);
+    const isBuilding = r === revIdx && t < REV_END;
+    const isQueried = fwdKey !== null && step.oldVal === fwdKey;
+
+    const anim = isBuilding ? K.easeOut(K.seg(revP, 0, 0.30)) : 1;
+    ctx.save();
+    ctx.globalAlpha = anim;
+
+    K.roundRect(ctx, px + 24, ry, pw - 48, rowH, 12);
+    if (isQueried) {
+      ctx.fillStyle = 'rgba(52,211,153,0.22)';
+      ctx.strokeStyle = ACCENT;
+      ctx.lineWidth = 2.5;
+    } else if (isBuilding) {
+      ctx.fillStyle = step.hit ? 'rgba(251,191,36,0.16)' : 'rgba(192,132,252,0.16)';
+      ctx.strokeStyle = step.hit ? HIT_C : REV_C;
+      ctx.lineWidth = 2.5;
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.04)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.11)';
+      ctx.lineWidth = 1.4;
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    // Key chip (oldVal)
+    const kx = px + 96, cy = ry + rowH / 2;
+    K.roundRect(ctx, kx - 36, cy - 19, 72, 38, 10);
+    ctx.fillStyle = 'rgba(192,132,252,0.22)';
+    ctx.fill();
+    ctx.strokeStyle = isQueried ? ACCENT : REV_C;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(String(step.oldVal), kx, cy + 1);
+
+    // Direct or compressed chain visualization
+    const fx = px + 474;
+    if (step.hit) {
+      const mx = px + 286;
+      const showDetour = !isBuilding || revP < 0.72;
+      if (showDetour) {
+        // Dashed detour oldVal -> newVal -> finalVal
+        K.drawArrow(ctx, kx + 40, cy, mx - 34, cy, 'rgba(251,191,36,0.7)', 2.5, 9);
+        K.roundRect(ctx, mx - 28, cy - 16, 56, 32, 8);
+        ctx.fillStyle = 'rgba(251,191,36,0.18)';
+        ctx.fill();
+        ctx.strokeStyle = HIT_C;
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = HIT_C;
+        ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(String(step.newVal), mx, cy + 1);
+        K.drawArrow(ctx, mx + 32, cy, fx - 42, cy, HIT_C, 2.5, 9);
+      } else {
+        // Snapped direct golden arrow!
+        K.drawArrow(ctx, kx + 42, cy, fx - 42, cy, HIT_C, 3.5, 11);
+        ctx.fillStyle = HIT_C;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(`via sub[${step.newVal}]`, mx, cy - 14);
+      }
+    } else {
+      K.drawArrow(ctx, kx + 42, cy, fx - 42, cy, ACCENT, 3, 10);
+    }
+
+    // Final value chip
+    K.roundRect(ctx, fx - 36, cy - 19, 72, 38, 10);
+    ctx.fillStyle = 'rgba(52,211,153,0.24)';
+    ctx.fill();
+    ctx.strokeStyle = step.hit ? HIT_C : ACCENT;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(String(step.finalVal), fx, cy + 1);
+
+    // Status tag on right
+    ctx.textAlign = 'left';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    if (isQueried) {
+      ctx.fillStyle = ACCENT;
+      ctx.fillText(`HIT! return ${step.finalVal}`, fx + 62, cy + 1);
+    } else if (step.hit) {
+      ctx.fillStyle = HIT_C;
+      ctx.fillText(`compressed (${step.newVal}→${step.finalVal})`, fx + 62, cy + 1);
+    } else {
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(`direct insert`, fx + 62, cy + 1);
+    }
+
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawNumsRail(fwdIdx, fwdP, t) {
+  const px = 74, py = 708, pw = 846, ph = 208;
+  ctx.save();
+  K.roundRect(ctx, px, py, pw, ph, 18);
+  ctx.fillStyle = 'rgba(18,22,42,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = t >= FWD_START ? 'rgba(52,211,153,0.34)' : 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = t >= FWD_START ? ACCENT : '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('PHASE 2  •  SINGLE PASS OVER nums', px + 22, py + 22);
+
+  const bw = 148, gap = 38;
+  const startX = px + (pw - (INIT_NUMS.length * bw + (INIT_NUMS.length - 1) * gap)) / 2;
+  const by = py + 72, bh = 86;
+
+  for (let i = 0; i < INIT_NUMS.length; i++) {
+    const bx = startX + i * (bw + gap);
+    const fs = FWD_STEPS[i];
+    const processed = t >= FWD_END || (fwdIdx >= 0 && i < fwdIdx) || (i === fwdIdx && fwdP > 0.45);
+    const active = t >= FWD_START && t < FWD_END && i === fwdIdx;
+    const val = processed ? fs.next : fs.orig;
+
+    K.roundRect(ctx, bx, by, bw, bh, 14);
+    if (active) {
+      ctx.fillStyle = fs.hit ? 'rgba(52,211,153,0.28)' : 'rgba(100,116,139,0.28)';
+      ctx.strokeStyle = fs.hit ? ACCENT : '#cbd5e1';
+      ctx.lineWidth = 3;
+    } else if (processed && fs.hit) {
+      ctx.fillStyle = 'rgba(52,211,153,0.16)';
+      ctx.strokeStyle = ACCENT;
+      ctx.lineWidth = 2;
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.05)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 1.6;
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    // Top index
+    ctx.textAlign = 'center';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = active ? ACCENT : '#94a3b8';
+    ctx.fillText(active ? `i = ${i} ▼` : `[${i}]`, bx + bw / 2, by - 16);
+
+    // Value
+    ctx.font = '700 34px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = processed && fs.hit ? ACCENT : '#f8fafc';
+    ctx.fillText(String(val), bx + bw / 2, by + bh / 2 + 1);
+
+    // Sub label below
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    if (processed) {
+      ctx.fillStyle = fs.hit ? ACCENT : MISS_C;
+      ctx.fillText(fs.hit ? `${fs.orig} → ${fs.next}` : 'unchanged', bx + bw / 2, by + bh + 22);
+    } else {
+      ctx.fillStyle = 'rgba(148,163,184,0.45)';
+      ctx.fillText('waiting', bx + bw / 2, by + bh + 22);
+    }
+  }
+  ctx.restore();
+}
+
+function drawPhaseStrip(t, revIdx, fwdIdx) {
+  const y = 858;
+  const pLabel = t < REV_END ? 'PASS 1: BUILD sub' : t < FWD_END ? 'PASS 2: APPLY sub' : 'DONE: [9,5,3,6]';
+  const pCol = t < REV_END ? REV_C : ACCENT;
+  K.drawPill(ctx, 1185, y, 360, 52, pLabel, pCol);
+  const subLen = t >= REV_END ? 4 : Math.max(0, revIdx + 1);
+  K.drawPill(ctx, 1630, y, 310, 52, `sub.size() = ${subLen}`, HIT_C);
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 2295,
+    title: 'Replace Elements in an Array',
+    tag: 'HASH MAP • REVERSE PASS',
+    lang: 'C++',
+    accent: ACCENT,
+  });
+
+  let revIdx = -1, revP = 0;
+  if (t >= REV_START) {
+    const raw = (t - REV_START) / REV_DUR;
+    revIdx = Math.min(REV_STEPS.length - 1, Math.floor(raw));
+    revP = t >= REV_END ? 1 : raw - revIdx;
+  }
+
+  let fwdIdx = -1, fwdP = 0;
+  if (t >= FWD_START) {
+    const raw = (t - FWD_START) / FWD_DUR;
+    fwdIdx = Math.min(FWD_STEPS.length - 1, Math.floor(raw));
+    fwdP = t >= FWD_END ? 1 : raw - fwdIdx;
+  }
+
+  let activeLine = 0;
+  let caption = 'Walk operations backwards to collapse replacement chains';
+  if (revIdx >= 0 && t < REV_END) {
+    const s = REV_STEPS[revIdx];
+    if (revP < 0.25) {
+      activeLine = 2;
+      caption = `op[${s.opIdx}]: oldVal=${s.oldVal}, newVal=${s.newVal}`;
+    } else if (s.hit) {
+      activeLine = 5;
+      caption = `${s.newVal} ∈ sub! Compress sub[${s.oldVal}] = sub[${s.newVal}] = ${s.finalVal}`;
+    } else {
+      activeLine = 7;
+      caption = `${s.newVal} ∉ sub → store sub[${s.oldVal}] = ${s.newVal}`;
+    }
+  } else if (t >= REV_END && t < FWD_START) {
+    activeLine = 10;
+    caption = 'Map complete: {7→9, 4→9, 2→5, 1→9} — rewrite nums once';
+  } else if (fwdIdx >= 0 && t < FWD_END) {
+    const f = FWD_STEPS[fwdIdx];
+    activeLine = f.hit ? 12 : 11;
+    caption = f.hit
+      ? `nums[${f.idx}]=${f.orig} in sub → replace with ${f.next}`
+      : `nums[${f.idx}]=${f.orig} not in sub → keep ${f.orig}`;
+  } else if (t >= FWD_END) {
+    activeLine = 15;
+    caption = 'Final array: [9, 5, 3, 6] in O(n + m) time';
+  }
+
+  K.drawCaption(ctx, caption, t < REV_END && revIdx >= 0 && REV_STEPS[revIdx].hit ? HIT_C : t < REV_END ? REV_C : ACCENT, 1);
+
+  drawOpsRail(revIdx, revP, t);
+  drawSubMap(revIdx, revP, fwdIdx, t);
+  drawNumsRail(fwdIdx, fwdP, t);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 558, CODE, activeLine, ACCENT, 'YOUR SOLUTION  •  C++');
+  drawPhaseStrip(t, revIdx, fwdIdx);
+
+  const outroA = K.easeOut(K.seg(t, 24.4, 25.1));
+  K.drawOutroBadge(ctx, outroA, {
+    title: '[9, 5, 3, 6]',
+    subtitle: 'Reverse-compressed sub map • single pass over nums',
+    time: 'O(n+m)',
+    space: 'O(m)',
+    accent: ACCENT,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ACCENT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

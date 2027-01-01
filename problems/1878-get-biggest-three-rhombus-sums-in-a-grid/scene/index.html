@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 1878 — Get Biggest Three Rhombus Sums in a Grid</title>
+<style>html,body{margin:0;background:#0c0814;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Palette: Velvet Plum-Obsidian + Rose Gold + Gold + Jade + Sky
+const PAL = {
+  bg0: '#0b0714',
+  bg1: '#180f28',
+  glow: 'rgba(244,114,182,0.11)',
+  grid: 'rgba(216,180,254,0.032)',
+};
+const ROSE = '#f472b6';
+const GOLD = '#fbbf24';
+const JADE = '#34d399';
+const SKY = '#38bdf8';
+const CORAL = '#fb7185';
+const EDGE_COLORS = [SKY, GOLD, CORAL, JADE]; // T->R, R->B, B->L, L->T
+
+window.SCENE_DURATION = 34;
+window.PREVIEW_TIME = 21.8;
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: '5x5 Grid Input',    sfx: 'tick' },
+  { t: 4.0,  label: 'k=0 Center Cell',   sfx: 'step' },
+  { t: 7.4,  label: 'Walk k=1 (79)',     sfx: 'step' },
+  { t: 11.4, label: 'Walk k=2 (51)',     sfx: 'step' },
+  { t: 15.8, label: 'Center (1,2): 210', sfx: 'step' },
+  { t: 19.8, label: 'Top Sum: 228',      sfx: 'chime' },
+  { t: 23.8, label: '2nd Sum: 216',      sfx: 'chime' },
+  { t: 26.8, label: '3rd Sum: 211',      sfx: 'chime' },
+  { t: 30.4, label: 'Answer [228,216,211]', sfx: 'solved' },
+];
+
+const CODE = [
+  'm, n, res = len(grid), len(grid[0]), set()',
+  'for r in range(m):',
+  '  for c in range(n):',
+  '    res.add(grid[r][c])          # k = 0',
+  '    k = 1',
+  '    while r-k>=0 and r+k<m and c-k>=0 and c+k<n:',
+  '      total, x, y = 0, r - k, c',
+  '      for _ in range(k):  # top -> right',
+  '        total+=grid[x][y]; x+=1; y+=1',
+  '      for _ in range(k):  # right -> bot',
+  '        total+=grid[x][y]; x+=1; y-=1',
+  '      for _ in range(k):  # bot -> left',
+  '        total+=grid[x][y]; x-=1; y-=1',
+  '      for _ in range(k):  # left -> top',
+  '        total+=grid[x][y]; x-=1; y+=1',
+  '      res.add(total); k += 1',
+];
+
+const GRID = [
+  [3,  4,   5,  1,  3],
+  [3,  3,   4,  2,  3],
+  [20, 30, 200, 40, 10],
+  [1,  5,   5,  4,  1],
+  [4,  3,   2,  2,  5],
+];
+
+// Build exact clockwise border path matching the user's 4 loops
+function rhombusPath(r, c, k) {
+  if (k === 0) return [{ x: r, y: c, edge: -1, val: GRID[r][c] }];
+  const pts = [];
+  let x = r - k, y = c;
+  for (let i = 0; i < k; i++) { pts.push({ x, y, edge: 0, val: GRID[x][y] }); x += 1; y += 1; }
+  for (let i = 0; i < k; i++) { pts.push({ x, y, edge: 1, val: GRID[x][y] }); x += 1; y -= 1; }
+  for (let i = 0; i < k; i++) { pts.push({ x, y, edge: 2, val: GRID[x][y] }); x -= 1; y -= 1; }
+  for (let i = 0; i < k; i++) { pts.push({ x, y, edge: 3, val: GRID[x][y] }); x -= 1; y += 1; }
+  return pts;
+}
+
+const STAGES = [
+  { t0: 0.0,  t1: 3.4,  r: -1, c: -1, k: -1, top3: [],             line: 0,  cap: 'Find the top 3 distinct rhombus border sums in a 5×5 grid' },
+  { t0: 3.4,  t1: 6.8,  r: 2,  c: 2,  k: 0,  top3: [200, 40, 30],  line: 3,  cap: 'k = 0 rhombus is a single cell → (2,2) adds 200 to res' },
+  { t0: 6.8,  t1: 10.8, r: 2,  c: 2,  k: 1,  top3: [200, 79, 40],  line: 8,  cap: 'Center (2,2), k=1: walk 4 edges 4+40+5+30 = 79 (no center!)' },
+  { t0: 10.8, t1: 15.2, r: 2,  c: 2,  k: 2,  top3: [200, 79, 51],  line: 10, cap: 'Center (2,2), k=2: 2 steps/edge border walk sums to 51' },
+  { t0: 15.2, t1: 19.2, r: 1,  c: 2,  k: 1,  top3: [210, 200, 79], line: 12, cap: 'Center (1,2), k=1: 5+2+200+3 = 210 hits #1 in set!' },
+  { t0: 19.2, t1: 23.2, r: 2,  c: 1,  k: 1,  top3: [228, 210, 200],line: 15, cap: 'Center (2,1), k=1: 3+200+5+20 = 228 → NEW #1 SUM!' },
+  { t0: 23.2, t1: 26.4, r: 2,  c: 3,  k: 1,  top3: [228, 216, 210],line: 15, cap: 'Center (2,3), k=1: 2+10+4+200 = 216 → takes #2 slot!' },
+  { t0: 26.4, t1: 30.2, r: 3,  c: 2,  k: 1,  top3: [228, 216, 211],line: 15, cap: 'Center (3,2), k=1: 200+4+2+5 = 211 bumps 210 out of top 3!' },
+  { t0: 30.2, t1: 34.0, r: 2,  c: 1,  k: 1,  top3: [228, 216, 211],line: 15, cap: 'sorted(res, reverse=True)[:3] → [228, 216, 211]' },
+];
+
+function box(x, y, w, h, r, fill, stroke, lw = 2) {
+  K.roundRect(ctx, x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+
+const GX = 216, GY = 246, CW = 104, CH = 82, GAP = 10;
+const cellCenter = (r, c) => ({
+  x: GX + c * (CW + GAP) + CW / 2,
+  y: GY + r * (CH + GAP) + CH / 2,
+});
+
+function getStage(t) {
+  for (let i = STAGES.length - 1; i >= 0; i--) {
+    if (t >= STAGES[i].t0) return STAGES[i];
+  }
+  return STAGES[0];
+}
+
+function drawGridAndRhombus(t, st) {
+  // Subtle frame header
+  ctx.save();
+  ctx.fillStyle = ROSE;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('CLOCKWISE BORDER WALK  •  TOP → RIGHT → BOTTOM → LEFT', 88, 210);
+  ctx.restore();
+
+  // Column & Row headers
+  ctx.save();
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = 'rgba(216,180,254,0.58)';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let c = 0; c < 5; c++) ctx.fillText(`c${c}`, GX + c * (CW + GAP) + CW / 2, GY - 12);
+  ctx.textAlign = 'right';
+  for (let r = 0; r < 5; r++) ctx.fillText(`r${r}`, GX - 16, GY + r * (CH + GAP) + CH / 2);
+  ctx.restore();
+
+  // Build active rhombus path & animation progress
+  const hasRh = st.r >= 0;
+  const path = hasRh ? rhombusPath(st.r, st.c, st.k) : [];
+  const pWalk = hasRh ? K.clamp((t - st.t0) / Math.min(2.2, (st.t1 - st.t0) * 0.68)) : 0;
+  const litCount = hasRh ? Math.max(1, Math.min(path.length, Math.ceil(pWalk * path.length + 0.001))) : 0;
+  const litMap = new Map();
+  let runSum = 0;
+  for (let i = 0; i < litCount; i++) {
+    litMap.set(`${path[i].x},${path[i].y}`, path[i].edge);
+    runSum += path[i].val;
+  }
+
+  // Draw cells
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 5; c++) {
+      const cx = GX + c * (CW + GAP);
+      const cy = GY + r * (CH + GAP);
+      const key = `${r},${c}`;
+      const isCenter = (hasRh && r === st.r && c === st.c);
+      const edgeIdx = litMap.has(key) ? litMap.get(key) : null;
+      const val = GRID[r][c];
+
+      let fill = 'rgba(20,14,34,0.85)';
+      let stroke = 'rgba(196,181,253,0.16)';
+      let lw = 1.5;
+
+      if (val === 200 && edgeIdx === null && !isCenter) {
+        fill = 'rgba(244,114,182,0.12)';
+        stroke = 'rgba(244,114,182,0.45)';
+      }
+      if (edgeIdx !== null) {
+        const ec = edgeIdx === -1 ? ROSE : EDGE_COLORS[edgeIdx];
+        fill = K.hexAlpha(ec, 0.25);
+        stroke = ec;
+        lw = 3;
+      } else if (isCenter && st.k > 0) {
+        fill = 'rgba(251,191,36,0.08)';
+        stroke = 'rgba(251,191,36,0.45)';
+        lw = 2;
+      }
+
+      box(cx, cy, CW, CH, 12, fill, stroke, lw);
+
+      ctx.save();
+      ctx.fillStyle = edgeIdx !== null ? '#ffffff' : (val === 200 ? '#fce7f3' : '#cbd5e1');
+      ctx.font = `700 ${val >= 100 ? 28 : 26}px "Adwaita Mono", "Source Code Pro", monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(val), cx + CW / 2, cy + CH / 2);
+
+      // Tiny center dot marker for (r, c) when k >= 1
+      if (isCenter && st.k > 0) {
+        ctx.fillStyle = GOLD;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(`ctr`, cx + CW / 2, cy + CH - 12);
+      }
+      ctx.restore();
+    }
+  }
+
+  // Draw glowing diamond perimeter polyline + directional arrows
+  if (hasRh && st.k >= 1 && path.length > 0) {
+    ctx.save();
+    for (let i = 0; i < litCount; i++) {
+      const a = path[i];
+      const b = path[(i + 1) % path.length];
+      if (i < litCount - 1 || pWalk >= 0.99) {
+        const pa = cellCenter(a.x, a.y);
+        const pb = cellCenter(b.x, b.y);
+        const ec = EDGE_COLORS[a.edge];
+        K.drawArrow(ctx, pa.x, pa.y, pb.x, pb.y, ec, 3.5, 11);
+      }
+    }
+    // Pulsing tracer dot at current vertex
+    const activePt = path[Math.min(path.length - 1, litCount - 1)];
+    const ap = cellCenter(activePt.x, activePt.y);
+    ctx.beginPath();
+    ctx.arc(ap.x, ap.y, 10, 0, Math.PI * 2);
+    ctx.fillStyle = EDGE_COLORS[activePt.edge];
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Left vertical edge legend (strictly inside x: 75..200)
+  const legendItems = [
+    { lbl: 'T→R', col: SKY,   desc: '+1,+1' },
+    { lbl: 'R→B', col: GOLD,  desc: '+1,-1' },
+    { lbl: 'B→L', col: CORAL, desc: '-1,-1' },
+    { lbl: 'L→T', col: JADE,  desc: '-1,+1' },
+  ];
+  legendItems.forEach((it, idx) => {
+    const ly = 320 + idx * 72;
+    box(76, ly, 106, 54, 10, K.hexAlpha(it.col, 0.14), it.col, 2);
+    ctx.save();
+    ctx.fillStyle = it.col;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(it.lbl, 129, ly + 18);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(it.desc, 129, ly + 39);
+    ctx.restore();
+  });
+
+  // Live center/sum readout card (bottom half x: 78..918, y: 718..906)
+  box(78, 720, 840, 184, 18, 'rgba(12,8,22,0.92)', 'rgba(244,114,182,0.3)', 1.5);
+
+  if (hasRh) {
+    const expr = path.slice(0, litCount).map((p) => p.val).join(' + ');
+    ctx.save();
+    ctx.fillStyle = ROSE;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`CENTER (${st.r}, ${st.c})   k = ${st.k}   BORDER STEPS = ${path.length}`, 106, 750);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = `700 ${expr.length > 28 ? 18 : 22}px "Adwaita Mono", "Source Code Pro", monospace`;
+    ctx.fillText(`${expr}  =  ${runSum}`, 106, 786);
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('Every cell (r, c) tests k = 0, then expands k = 1, 2, ...', 106, 764);
+    ctx.restore();
+  }
+
+  // Top-3 Unique Sums (`res` set) podium cards inside y: 814..892
+  ctx.save();
+  ctx.fillStyle = GOLD;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('TOP 3 IN res:', 106, 852);
+  ctx.restore();
+
+  const ranks = ['#1', '#2', '#3'];
+  const rankCols = [GOLD, '#cbd5e1', '#d97706'];
+  for (let i = 0; i < 3; i++) {
+    const px = 278 + i * 212;
+    const val = st.top3[i] !== undefined ? st.top3[i] : '—';
+    const isFresh = (i === 0 && st.r === 2 && st.c === 1) ||
+                    (i === 1 && st.r === 2 && st.c === 3) ||
+                    (i === 2 && st.r === 3 && st.c === 2);
+    box(px, 822, 184, 62, 12,
+      isFresh ? K.hexAlpha(rankCols[i], 0.24) : 'rgba(255,255,255,0.05)',
+      isFresh ? rankCols[i] : 'rgba(255,255,255,0.2)',
+      isFresh ? 3 : 1.5);
+    ctx.save();
+    ctx.fillStyle = rankCols[i];
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ranks[i], px + 18, 853);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(String(val), px + 166, 854);
+    ctx.restore();
+  }
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 1878,
+    title: 'Get Biggest Three Rhombus Sums',
+    tag: 'GEOMETRIC BORDER WALK',
+    lang: 'Python3',
+    accent: ROSE,
+  });
+
+  const st = getStage(t);
+  K.drawCaption(ctx, st.cap, st.r === 2 && st.c === 1 ? GOLD : ROSE);
+
+  drawGridAndRhombus(t, st);
+
+  // Code panel cleanly aligned at right (16 lines <= 16, lines <= 52 chars)
+  const activeLine = st.line === 8
+    ? (8 + (Math.floor((t - st.t0) * 1.4) % 4) * 2)
+    : st.line;
+  K.drawCodePanel(ctx, 960, 250, 896, 560, CODE, activeLine, ROSE, 'YOUR SOLUTION  •  solution.py');
+
+  // Compact footer badge inside x: 960..1856, y: 826..882
+  box(960, 826, 896, 56, 14, 'rgba(12,8,22,0.88)', 'rgba(251,191,36,0.38)', 1.5);
+  ctx.save();
+  ctx.fillStyle = GOLD;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('SET res AUTOMATICALLY DEDUPLICATES  •  10 DIAMONDS (k≥1) + 25 CELLS (k=0)', 1408, 855);
+  ctx.restore();
+
+  const pOutro = K.easeInOut(K.seg(t, 30.2, 31.6));
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Answer: [228, 216, 211]',
+    subtitle: 'Border-only k-step walks around 200 beat interior cell 200',
+    time: 'O(mn·min(m,n)²)',
+    space: 'O(mn·min(m,n))',
+    accent: ROSE,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ROSE);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

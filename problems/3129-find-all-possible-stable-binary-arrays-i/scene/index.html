@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3129 — Find All Possible Stable Binary Arrays I</title>
+<style>html,body{margin:0;background:#0d0914;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Charcoal Plum & Electric Orchid palette
+const ORCHID = '#c084fc';
+const CYAN = '#38bdf8';     // dp0: ends in 0
+const PINK = '#f472b6';     // dp1: ends in 1
+const MINT = '#4ade80';     // valid / base
+const CRIMSON = '#f87171';  // blocked run > limit
+const MUTED = '#a1a1aa';
+const INK = '#f8fafc';
+const PLUM_CARD = 'rgba(21,14,34,0.92)';
+
+const ZERO = 3;
+const ONE = 2;
+const LIMIT = 2;
+
+// Exact DP tables computed via user's exact recurrence
+const DP0 = [
+  [1, 0, 0],
+  [1, 1, 1],
+  [1, 2, 3],
+  [0, 2, 5],
+];
+const DP1 = [
+  [1, 1, 1],
+  [0, 1, 2],
+  [0, 1, 3],
+  [0, 0, 2],
+];
+
+// All permutations of 3 zeros and 2 ones
+const VALID_ARRS = [
+  { s: '00101', end: 1 },
+  { s: '00110', end: 0 },
+  { s: '01001', end: 1 },
+  { s: '01010', end: 0 },
+  { s: '01100', end: 0 },
+  { s: '10010', end: 0 },
+  { s: '10100', end: 0 },
+];
+const BLOCKED_ARRS = ['00011', '10001', '11000'];
+
+const CODE = [
+  'MOD = 10**9 + 7',
+  'dp0 = [[0]*(one+1) for _ in range(zero+1)]',
+  'dp1 = [[0]*(one+1) for _ in range(zero+1)]',
+  'dp0[0][0] = dp1[0][0] = 1',
+  'for z in range(zero+1):',
+  '  for o in range(one+1):',
+  '    if z > 0:',
+  '      for k in range(1, min(limit, z)+1):',
+  '        dp0[z][o] = (dp0[z][o]+dp1[z-k][o])%MOD',
+  '    if o > 0:',
+  '      for k in range(1, min(limit, o)+1):',
+  '        dp1[z][o] = (dp1[z][o]+dp0[z][o-k])%MOD',
+  'return (dp0[zero][one] + dp1[zero][one]) % MOD',
+];
+
+window.SCENE_DURATION = 35;
+window.PREVIEW_TIME = 24.4;
+window.SCENE_BEATS = [
+  { t: 0.5,  label: 'Seed dp[0][0]=1',      sfx: 'tick' },
+  { t: 3.2,  label: 'Row z=0 pure 1s',      sfx: 'step' },
+  { t: 6.8,  label: 'Row z=1 mix',          sfx: 'step' },
+  { t: 13.0, label: 'dp[2][2]: 3 & 3',      sfx: 'chime' },
+  { t: 16.0, label: 'z=3,o=0: 000 blocked', sfx: 'error' },
+  { t: 23.0, label: 'dp0[3][2]=3+2=5',      sfx: 'chime' },
+  { t: 28.0, label: 'dp1[3][2]=2+0=2',      sfx: 'chime' },
+  { t: 31.4, label: 'Return 5+2 = 7',       sfx: 'solved' },
+];
+
+// Schedule of cell reveals matching exact z-outer, o-inner loop
+const FRAMES = [
+  { t0: 0.0,  t1: 2.6,  z: 0, o: 0, mode: 'seed' },
+  { t0: 2.6,  t1: 4.4,  z: 0, o: 1, mode: 'dp1' },
+  { t0: 4.4,  t1: 6.2,  z: 0, o: 2, mode: 'dp1' },
+  { t0: 6.2,  t1: 7.4,  z: 1, o: 0, mode: 'dp0' },
+  { t0: 7.4,  t1: 8.6,  z: 1, o: 1, mode: 'both' },
+  { t0: 8.6,  t1: 9.8,  z: 1, o: 2, mode: 'both' },
+  { t0: 9.8,  t1: 11.2, z: 2, o: 0, mode: 'dp0' },
+  { t0: 11.2, t1: 12.6, z: 2, o: 1, mode: 'both' },
+  { t0: 12.6, t1: 15.2, z: 2, o: 2, mode: 'both' },
+  { t0: 15.2, t1: 19.2, z: 3, o: 0, mode: 'blocked' }, // 000 blocked!
+  { t0: 19.2, t1: 22.4, z: 3, o: 1, mode: 'both' },
+  { t0: 22.4, t1: 27.6, z: 3, o: 2, mode: 'hero0' },   // dp0[3][2] = 3 + 2 = 5
+  { t0: 27.6, t1: 30.0, z: 3, o: 2, mode: 'hero1' },   // dp1[3][2] = 2 + 0 = 2
+];
+
+// Dual matrix geometry (strictly inside x:[70..925], y:[215..920])
+const X0 = 122; // dp0 left edge (row labels at x=114 right-aligned)
+const X1 = 576; // dp1 left edge (row labels at x=568 right-aligned)
+const Y0 = 352;
+const CW = 102;
+const CH = 64;
+const G = 8;
+
+function cellPos(baseX, z, o) {
+  return {
+    x: baseX + o * (CW + G),
+    y: Y0 + z * (CH + G),
+    cx: baseX + o * (CW + G) + CW / 2,
+    cy: Y0 + z * (CH + G) + CH / 2,
+  };
+}
+
+function drawTable(title, baseX, data, accent, filledMap, targetCell, sourceCells, showSeed) {
+  ctx.save();
+  // Title badge
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = accent;
+  ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(title, baseX + (3 * CW + 2 * G) / 2, 304);
+
+  // Col headers o=0..2
+  ctx.fillStyle = MUTED;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  for (let o = 0; o < 3; o++) {
+    ctx.fillText(`o=${o}`, baseX + o * (CW + G) + CW / 2, 333);
+  }
+  // Row headers z=0..3
+  ctx.textAlign = 'right';
+  for (let z = 0; z < 4; z++) {
+    ctx.fillText(`z=${z}`, baseX - 10, Y0 + z * (CH + G) + CH / 2 + 1);
+  }
+
+  for (let z = 0; z < 4; z++) {
+    for (let o = 0; o < 3; o++) {
+      const p = cellPos(baseX, z, o);
+      const isFilled = filledMap[z][o];
+      const isTgt = targetCell && targetCell.z === z && targetCell.o === o;
+      const isSrc = sourceCells.some((sc) => sc.z === z && sc.o === o);
+      const isSeed = showSeed && z === 0 && o === 0;
+      const isBlocked0 = accent === CYAN && z === 3 && o === 0 && isFilled;
+
+      K.roundRect(ctx, p.x, p.y, CW, CH, 11);
+      if (isTgt) {
+        ctx.fillStyle = K.hexAlpha(isBlocked0 ? CRIMSON : accent, 0.28);
+        ctx.strokeStyle = isBlocked0 ? CRIMSON : accent;
+        ctx.lineWidth = 3.5;
+      } else if (isSrc) {
+        ctx.fillStyle = K.hexAlpha(MINT, 0.22);
+        ctx.strokeStyle = MINT;
+        ctx.lineWidth = 3;
+      } else if (isSeed) {
+        ctx.fillStyle = K.hexAlpha(MINT, 0.16);
+        ctx.strokeStyle = K.hexAlpha(MINT, 0.85);
+        ctx.lineWidth = 2.5;
+      } else if (isFilled) {
+        ctx.fillStyle = isBlocked0 ? K.hexAlpha(CRIMSON, 0.12) : K.hexAlpha(accent, 0.10);
+        ctx.strokeStyle = isBlocked0 ? K.hexAlpha(CRIMSON, 0.72) : K.hexAlpha(accent, 0.48);
+        ctx.lineWidth = 1.8;
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.02)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+        ctx.lineWidth = 1.4;
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isFilled
+        ? (isBlocked0 ? CRIMSON : (isTgt || isSrc ? '#ffffff' : INK))
+        : 'rgba(161,161,170,0.28)';
+      ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(isFilled ? String(data[z][o]) : '·', p.cx, p.cy + 1);
+
+      // Tiny `k=3 ✗` mark on dp0[3][0] once reached
+      if (accent === CYAN && z === 3 && o === 0 && isFilled) {
+        ctx.fillStyle = CRIMSON;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('✗', p.x + CW - 14, p.y + 15);
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawCrossArc(srcX, srcY, dstX, dstY, color, kLabel, bendOffset = 0) {
+  const midX = (srcX + dstX) / 2;
+  const midY = (srcY + dstY) / 2 + bendOffset;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(srcX, srcY);
+  ctx.quadraticCurveTo(midX, midY, dstX, dstY);
+  ctx.stroke();
+
+  // Arrowhead tangent at end of quadratic bezier
+  const ang = Math.atan2(dstY - midY, dstX - midX);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(dstX, dstY);
+  ctx.lineTo(dstX - 12 * Math.cos(ang - Math.PI / 6), dstY - 12 * Math.sin(ang - Math.PI / 6));
+  ctx.lineTo(dstX - 12 * Math.cos(ang + Math.PI / 6), dstY - 12 * Math.sin(ang + Math.PI / 6));
+  ctx.closePath();
+  ctx.fill();
+
+  // Small k badge near curve midpoint
+  const bx = 0.25 * srcX + 0.5 * midX + 0.25 * dstX;
+  const by = 0.25 * srcY + 0.5 * midY + 0.25 * dstY;
+  K.roundRect(ctx, bx - 24, by - 12, 48, 24, 12);
+  ctx.fillStyle = '#0d0914';
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.fillStyle = INK;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(kLabel, bx, by + 1);
+  ctx.restore();
+}
+
+function drawInspector(line1, line2, pills, accent) {
+  ctx.save();
+  K.roundRect(ctx, 84, 658, 826, 154, 16);
+  ctx.fillStyle = PLUM_CARD;
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(accent, 0.65);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = accent;
+  ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(line1, 497, 690);
+
+  ctx.fillStyle = INK;
+  ctx.font = '700 21px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(line2, 497, 728);
+
+  // Run-length visual chips
+  const chipW = 228;
+  const gap = 22;
+  const totalW = pills.length * chipW + (pills.length - 1) * gap;
+  let sx = 497 - totalW / 2;
+  pills.forEach((pl) => {
+    K.roundRect(ctx, sx, 756, chipW, 38, 19);
+    ctx.fillStyle = K.hexAlpha(pl.col, 0.16);
+    ctx.fill();
+    ctx.strokeStyle = pl.col;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(pl.txt, sx + chipW / 2, 776);
+    sx += chipW + gap;
+  });
+  ctx.restore();
+}
+
+function drawAllPermutationsCard(lit) {
+  ctx.save();
+  K.roundRect(ctx, 960, 758, 896, 124, 18);
+  ctx.fillStyle = 'rgba(18,12,30,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = lit > 0.5 ? K.hexAlpha(ORCHID, 0.65) : 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = lit > 0.5 ? ORCHID : MUTED;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('ALL 10 PERMUTATIONS (3 zeros, 2 ones)   •   7 VALID   •   3 BLOCKED (run > 2)', 1408, 782);
+
+  // Row 1: 7 valid arrays
+  const vw = 100, vg = 16;
+  let vx = 1408 - (7 * vw + 6 * vg) / 2;
+  VALID_ARRS.forEach((it) => {
+    const col = it.end === 0 ? CYAN : PINK;
+    K.roundRect(ctx, vx, 800, vw, 30, 8);
+    ctx.fillStyle = K.hexAlpha(col, lit > 0.5 ? 0.20 : 0.08);
+    ctx.fill();
+    ctx.strokeStyle = K.hexAlpha(col, lit > 0.5 ? 0.85 : 0.35);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = lit > 0.5 ? INK : 'rgba(248,250,252,0.58)';
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(it.s, vx + vw / 2, 816);
+    vx += vw + vg;
+  });
+
+  // Row 2: 3 blocked arrays
+  ctx.textAlign = 'right';
+  ctx.fillStyle = lit > 0.5 ? CRIMSON : 'rgba(248,113,113,0.55)';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('BLOCKED (000 > limit):', 1298, 858);
+
+  ctx.textAlign = 'center';
+  let bx = 1316;
+  BLOCKED_ARRS.forEach((s) => {
+    K.roundRect(ctx, bx, 843, 100, 30, 8);
+    ctx.fillStyle = K.hexAlpha(CRIMSON, lit > 0.5 ? 0.16 : 0.06);
+    ctx.fill();
+    ctx.strokeStyle = K.hexAlpha(CRIMSON, lit > 0.5 ? 0.78 : 0.32);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = lit > 0.5 ? '#fecaca' : 'rgba(254,202,202,0.45)';
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(s, bx + 50, 859);
+    // Strikethrough
+    ctx.strokeStyle = CRIMSON;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(bx + 12, 858);
+    ctx.lineTo(bx + 88, 858);
+    ctx.stroke();
+    bx += 116;
+  });
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  const ct = K.clamp(t, 0, window.SCENE_DURATION);
+  K.drawBg(ctx, {
+    bg0: '#0d0914',
+    bg1: '#191127',
+    glow: 'rgba(192,132,252,0.12)',
+    grid: 'rgba(192,132,252,0.032)',
+  });
+
+  K.drawHeader(ctx, {
+    lc: 3129,
+    title: 'Stable Binary Arrays I',
+    tag: '2-STATE DP',
+    lang: 'Python3',
+    accent: ORCHID,
+    muted: MUTED,
+  });
+
+  // Filled cell masks
+  const filled0 = Array.from({ length: 4 }, () => [false, false, false]);
+  const filled1 = Array.from({ length: 4 }, () => [false, false, false]);
+  filled0[0][0] = true;
+  filled1[0][0] = true;
+
+  let activeFrame = FRAMES[0];
+  for (let i = 0; i < FRAMES.length; i++) {
+    const f = FRAMES[i];
+    if (ct >= f.t1) {
+      filled0[f.z][f.o] = true;
+      filled1[f.z][f.o] = true;
+    } else if (ct >= f.t0) {
+      activeFrame = f;
+      if (f.mode === 'hero0') {
+        filled0[f.z][f.o] = true;
+      } else if (f.mode === 'hero1') {
+        filled0[f.z][f.o] = true;
+        filled1[f.z][f.o] = true;
+      } else if (f.mode !== 'seed') {
+        filled0[f.z][f.o] = true;
+        filled1[f.z][f.o] = true;
+      }
+      break;
+    }
+  }
+  if (ct >= 30.0) {
+    for (let z = 0; z < 4; z++) for (let o = 0; o < 3; o++) {
+      filled0[z][o] = true;
+      filled1[z][o] = true;
+    }
+    activeFrame = { z: 3, o: 2, mode: 'done' };
+  }
+
+  const { z, o, mode } = activeFrame;
+  let activeLine = 3;
+  let caption = 'Seed base case: dp0[0][0] = dp1[0][0] = 1';
+  let capCol = MINT;
+  let ins1 = 'Base Case: empty prefix allows appending 0s or 1s';
+  let ins2 = 'dp0[0][0] = 1   •   dp1[0][0] = 1';
+  let insCol = MINT;
+  let pills = [
+    { txt: 'dp0 = ends in 0', col: CYAN },
+    { txt: 'dp1 = ends in 1', col: PINK },
+    { txt: 'run ≤ limit (2)', col: MINT },
+  ];
+
+  let tgt0 = null, tgt1 = null;
+  let src0 = [], src1 = [];
+  const arcs = [];
+
+  if (mode === 'seed') {
+    activeLine = 3;
+  } else if (mode === 'blocked') {
+    activeLine = 8;
+    tgt0 = { z, o };
+    src1 = [{ z: 2, o: 0 }, { z: 1, o: 0 }];
+    caption = '(3,0): k=1,2 hit 0 — run "000" exceeds limit 2!';
+    capCol = CRIMSON;
+    ins1 = 'dp0[3][0] = dp1[2][0] + dp1[1][0]   (k ∈ 1..min(2,3))';
+    ins2 = '= 0 + 0 = 0   •   k=3 ("000") is NOT allowed!';
+    insCol = CRIMSON;
+    pills = [
+      { txt: 'k=1: +0 (ok)', col: CYAN },
+      { txt: 'k=2: +00 (ok)', col: CYAN },
+      { txt: 'k=3: +000 ✗', col: CRIMSON },
+    ];
+    const d = cellPos(X0, 3, 0);
+    const s1 = cellPos(X1, 2, 0);
+    const s2 = cellPos(X1, 1, 0);
+    arcs.push({ x0: s1.x + 2, y0: s1.cy, x1: d.x + CW - 2, y1: d.cy - 10, col: CRIMSON, lbl: 'k=1', bend: -16 });
+    arcs.push({ x0: s2.x + 2, y0: s2.cy, x1: d.x + CW - 2, y1: d.cy + 12, col: CRIMSON, lbl: 'k=2', bend: 20 });
+  } else if (mode === 'hero0') {
+    activeLine = 8;
+    tgt0 = { z: 3, o: 2 };
+    src1 = [{ z: 2, o: 2 }, { z: 1, o: 2 }];
+    caption = 'dp0[3][2] = dp1[2][2](3) + dp1[1][2](2) = 5!';
+    capCol = CYAN;
+    ins1 = 'dp0[3][2] = Σ dp1[3−k][2]   for k ∈ 1..min(2, 3)';
+    ins2 = '= dp1[2][2] (3)  +  dp1[1][2] (2)  =  5';
+    insCol = CYAN;
+    pills = [
+      { txt: 'k=1: [..1]+0 (3)', col: CYAN },
+      { txt: 'k=2: [..1]+00 (2)', col: CYAN },
+      { txt: 'k=3: blocked', col: CRIMSON },
+    ];
+    const d = cellPos(X0, 3, 2);
+    const s1 = cellPos(X1, 2, 2);
+    const s2 = cellPos(X1, 1, 2);
+    arcs.push({ x0: s1.x + 2, y0: s1.cy, x1: d.x + CW - 2, y1: d.cy - 10, col: CYAN, lbl: 'k=1', bend: -26 });
+    arcs.push({ x0: s2.x + 2, y0: s2.cy, x1: d.x + CW - 2, y1: d.cy + 12, col: CYAN, lbl: 'k=2', bend: 14 });
+  } else if (mode === 'hero1') {
+    activeLine = 11;
+    tgt1 = { z: 3, o: 2 };
+    src0 = [{ z: 3, o: 1 }, { z: 3, o: 0 }];
+    caption = 'dp1[3][2] = dp0[3][1](2) + dp0[3][0](0) = 2!';
+    capCol = PINK;
+    ins1 = 'dp1[3][2] = Σ dp0[3][2−k]   for k ∈ 1..min(2, 2)';
+    ins2 = '= dp0[3][1] (2)  +  dp0[3][0] (0)  =  2';
+    insCol = PINK;
+    pills = [
+      { txt: 'k=1: [..0]+1 (2)', col: PINK },
+      { txt: 'k=2: [..0]+11 (0)', col: PINK },
+      { txt: 'dp0[3][0]=0 (000)', col: CRIMSON },
+    ];
+    const d = cellPos(X1, 3, 2);
+    const s1 = cellPos(X0, 3, 1);
+    const s2 = cellPos(X0, 3, 0);
+    arcs.push({ x0: s1.x + CW, y0: s1.cy - 8, x1: d.x, y1: d.cy - 10, col: PINK, lbl: 'k=1', bend: -50 });
+    arcs.push({ x0: s2.x + CW, y0: s2.cy + 8, x1: d.x, y1: d.cy + 12, col: PINK, lbl: 'k=2', bend: 54 });
+  } else if (mode === 'done') {
+    activeLine = 12;
+    tgt0 = { z: 3, o: 2 };
+    tgt1 = { z: 3, o: 2 };
+    caption = 'Done! dp0[3][2] + dp1[3][2] = 5 + 2 = 7 arrays';
+    capCol = MINT;
+    ins1 = 'Answer = (dp0[3][2] + dp1[3][2]) % (10⁹ + 7)';
+    ins2 = '= 5 (ending in 0)  +  2 (ending in 1)  =  7';
+    insCol = MINT;
+    pills = [
+      { txt: '5 end in 0', col: CYAN },
+      { txt: '2 end in 1', col: PINK },
+      { txt: '3 blocked (000)', col: CRIMSON },
+    ];
+  } else {
+    // Intermediate cells
+    if (z > 0) {
+      tgt0 = { z, o };
+      for (let k = 1; k <= Math.min(LIMIT, z); k++) src1.push({ z: z - k, o });
+    }
+    if (o > 0) {
+      tgt1 = { z, o };
+      for (let k = 1; k <= Math.min(LIMIT, o); k++) src0.push({ z, o: o - k });
+    }
+    const localP = K.seg(ct, activeFrame.t0, activeFrame.t1);
+    if (z > 0 && (o === 0 || localP < 0.5)) {
+      activeLine = 8;
+      const terms = [];
+      for (let k = 1; k <= Math.min(LIMIT, z); k++) terms.push(`dp1[${z - k}][${o}](${DP1[z - k][o]})`);
+      caption = `(${z},${o}): dp0 = ${terms.join(' + ')} = ${DP0[z][o]}`;
+      capCol = CYAN;
+      ins1 = `dp0[${z}][${o}]  ←  append 1..${Math.min(LIMIT, z)} zeros to dp1`;
+      ins2 = `= ${terms.join(' + ')} = ${DP0[z][o]}`;
+      insCol = CYAN;
+      const d = cellPos(X0, z, o);
+      for (let k = 1; k <= Math.min(LIMIT, z); k++) {
+        const s = cellPos(X1, z - k, o);
+        arcs.push({ x0: s.x, y0: s.cy, x1: d.x + CW, y1: d.cy + (k === 1 ? -8 : 10), col: CYAN, lbl: `k=${k}`, bend: k === 1 ? -18 : 18 });
+      }
+      pills = [
+        { txt: `dp0[${z}][${o}] = ${DP0[z][o]}`, col: CYAN },
+        { txt: `dp1[${z}][${o}] = ${DP1[z][o]}`, col: PINK },
+        { txt: `max run k ≤ ${LIMIT}`, col: ORCHID },
+      ];
+    } else {
+      activeLine = 11;
+      const terms = [];
+      for (let k = 1; k <= Math.min(LIMIT, o); k++) terms.push(`dp0[${z}][${o - k}](${DP0[z][o - k]})`);
+      caption = `(${z},${o}): dp1 = ${terms.join(' + ')} = ${DP1[z][o]}`;
+      capCol = PINK;
+      ins1 = `dp1[${z}][${o}]  ←  append 1..${Math.min(LIMIT, o)} ones to dp0`;
+      ins2 = `= ${terms.join(' + ')} = ${DP1[z][o]}`;
+      insCol = PINK;
+      const d = cellPos(X1, z, o);
+      for (let k = 1; k <= Math.min(LIMIT, o); k++) {
+        const s = cellPos(X0, z, o - k);
+        arcs.push({ x0: s.x + CW, y0: s.cy, x1: d.x, y1: d.cy + (k === 1 ? -8 : 10), col: PINK, lbl: `k=${k}`, bend: k === 1 ? -32 : 34 });
+      }
+      pills = [
+        { txt: `dp0[${z}][${o}] = ${DP0[z][o]}`, col: CYAN },
+        { txt: `dp1[${z}][${o}] = ${DP1[z][o]}`, col: PINK },
+        { txt: `max run k ≤ ${LIMIT}`, col: ORCHID },
+      ];
+    }
+  }
+
+  K.drawCaption(ctx, caption, capCol, 1);
+
+  // Top Parameter Pills
+  K.drawPill(ctx, 184, 248, 178, 44, `zero = ${ZERO}`, CYAN);
+  K.drawPill(ctx, 382, 248, 164, 44, `one = ${ONE}`, PINK);
+  K.drawPill(ctx, 576, 248, 182, 44, `limit = ${LIMIT}`, ORCHID);
+  K.drawPill(ctx, 802, 248, 192, 44, 'MOD 10⁹+7', MINT);
+
+  // Draw the dual DP matrices
+  drawTable('dp0[z][o]  (ends in 0)', X0, DP0, CYAN, filled0, tgt0, src0, true);
+  drawTable('dp1[z][o]  (ends in 1)', X1, DP1, PINK, filled1, tgt1, src1, true);
+
+  // Cross-table curved transition arcs
+  arcs.forEach((a) => drawCrossArc(a.x0, a.y0, a.x1, a.y1, a.col, a.lbl, a.bend));
+
+  // Active transition inspector
+  drawInspector(ins1, ins2, pills, insCol);
+
+  // Bottom Final Sum Bar
+  const showAns0 = filled0[3][2];
+  const showAns1 = filled1[3][2];
+  ctx.save();
+  K.roundRect(ctx, 84, 830, 826, 62, 14);
+  ctx.fillStyle = (showAns0 && showAns1) ? K.hexAlpha(MINT, 0.14) : 'rgba(18,12,30,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = (showAns0 && showAns1) ? MINT : K.hexAlpha(ORCHID, 0.45);
+  ctx.lineWidth = (showAns0 && showAns1) ? 2.5 : 1.8;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = (showAns0 && showAns1) ? MINT : INK;
+  ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+  const sumStr = `dp0[3][2] (${showAns0 ? '5' : '?'})  +  dp1[3][2] (${showAns1 ? '2' : '?'})  =  ${(showAns0 && showAns1) ? '7' : '?'}`;
+  ctx.fillText(sumStr, 497, 862);
+  ctx.restore();
+
+  // Right-hand code panel & all-10-permutations legend card
+  K.drawCodePanel(ctx, 960, 250, 896, 486, CODE, activeLine, ORCHID, 'YOUR SOLUTION  •  PYTHON 3');
+  drawAllPermutationsCard(ct >= 22.4 ? 1 : 0);
+
+  const outro = K.easeOut(K.seg(ct, 31.4, 32.2));
+  K.drawOutroBadge(ctx, outro, {
+    title: '7 Stable Binary Arrays',
+    subtitle: 'dp0[3][2] (5) + dp1[3][2] (2) = 7  •  3 blocked',
+    time: 'O(z·o·limit)',
+    space: 'O(z·o)',
+    accent: ORCHID,
+  });
+
+  K.drawProgress(ctx, ct, window.SCENE_DURATION, ORCHID);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

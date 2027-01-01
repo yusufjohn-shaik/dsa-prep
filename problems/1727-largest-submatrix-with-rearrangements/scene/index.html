@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 1727 — Largest Submatrix With Rearrangements</title>
+<style>html,body{margin:0;background:#070c14;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Palette: Blueprint Slate + Amber Gold + Electric Cyan + Coral Peak
+const PAL = {
+  bg0: '#070c14',
+  bg1: '#101928',
+  glow: 'rgba(245,158,11,0.10)',
+  grid: 'rgba(148,163,184,0.035)',
+};
+const AMBER = '#f59e0b';
+const CYAN = '#22d3ee';
+const CORAL = '#fb7185';
+const EMERALD = '#10b981';
+const SLATE = '#64748b';
+const COL_COLORS = ['#a78bfa', '#22d3ee', '#f472b6', '#fbbf24'];
+
+window.SCENE_DURATION = 30;
+window.PREVIEW_TIME = 18.8;
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Input 4x4 Matrix',  sfx: 'tick' },
+  { t: 4.0,  label: 'Accumulate Row 1',  sfx: 'step' },
+  { t: 7.4,  label: 'Accumulate Row 2',  sfx: 'step' },
+  { t: 10.6, label: 'Accumulate Row 3',  sfx: 'step' },
+  { t: 14.0, label: 'Sort Row 0 & 1',    sfx: 'step' },
+  { t: 17.6, label: 'New Best: Area 6',  sfx: 'chime' },
+  { t: 22.8, label: 'Check Row 3',       sfx: 'step' },
+  { t: 26.4, label: 'Answer: 6',         sfx: 'solved' },
+];
+
+const CODE = [
+  'm, n = len(matrix), len(matrix[0])',
+  '# Step 1: Build column streak heights',
+  'for i in range(1, m):',
+  '    for j in range(n):',
+  '        if matrix[i][j] == 1:',
+  '            matrix[i][j] += matrix[i-1][j]',
+  'max_area = 0',
+  '# Step 2 & 3: Sort row & sweep width',
+  'for row in matrix:',
+  '    row.sort(reverse=True)',
+  '    for j in range(n):',
+  '        area = row[j] * (j + 1)',
+  '        max_area = max(max_area, area)',
+  'return max_area',
+];
+
+const RAW = [
+  [0, 1, 0, 1],
+  [1, 1, 0, 1],
+  [0, 1, 1, 1],
+  [1, 0, 1, 1],
+];
+
+const HEIGHTS = [
+  [0, 1, 0, 1],
+  [1, 2, 0, 2],
+  [0, 3, 1, 3],
+  [1, 0, 2, 4],
+];
+
+// Deterministic stable descending sort carrying original column index
+const SORTED_ROWS = HEIGHTS.map((row) =>
+  row.map((val, col) => ({ val, col }))
+     .sort((a, b) => (b.val - a.val) || (a.col - b.col))
+);
+
+// Helper to draw rounded box filled/stroked
+function box(x, y, w, h, r, fill, stroke, lw = 2) {
+  K.roundRect(ctx, x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+}
+
+function drawTopMatrix(t) {
+  const gx = 195, gy = 258, cw = 136, ch = 56, gapX = 12, gapY = 8;
+
+  // Section header
+  ctx.save();
+  ctx.fillStyle = AMBER;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('STEP 1  •  COLUMN STREAK HEIGHTS (IN-PLACE)', 88, 228);
+  ctx.restore();
+
+  // Column badges
+  for (let c = 0; c < 4; c++) {
+    const cx = gx + c * (cw + gapX) + cw / 2;
+    ctx.save();
+    ctx.fillStyle = COL_COLORS[c];
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`c${c}`, cx, gy - 12);
+    ctx.restore();
+  }
+
+  // Determine which row is actively building heights or inspecting
+  let buildRow = -1;
+  if (t >= 3.2 && t < 6.4) buildRow = 1;
+  else if (t >= 6.4 && t < 9.6) buildRow = 2;
+  else if (t >= 9.6 && t < 12.8) buildRow = 3;
+
+  let activeInspectRow = -1;
+  if (t >= 12.8 && t < 14.8) activeInspectRow = 0;
+  else if (t >= 14.8 && t < 17.0) activeInspectRow = 1;
+  else if (t >= 17.0 && t < 22.0) activeInspectRow = 2;
+  else if (t >= 22.0) activeInspectRow = 3;
+
+  for (let r = 0; r < 4; r++) {
+    const ry = gy + r * (ch + gapY);
+
+    // Row index tag
+    ctx.save();
+    const isHiRow = (r === buildRow || r === activeInspectRow);
+    ctx.fillStyle = isHiRow ? AMBER : '#94a3b8';
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`r${r}`, gx - 18, ry + ch / 2);
+    ctx.restore();
+
+    // Row highlight frame
+    if (isHiRow) {
+      box(gx - 8, ry - 4, 4 * cw + 3 * gapX + 16, ch + 8, 12,
+        K.hexAlpha(AMBER, 0.08), K.hexAlpha(AMBER, 0.72), 2);
+    }
+
+    for (let c = 0; c < 4; c++) {
+      const cx = gx + c * (cw + gapX);
+      let rowDone = 0;
+      if (r === 1) rowDone = K.easeOut(K.seg(t, 3.8, 5.1));
+      if (r === 2) rowDone = K.easeOut(K.seg(t, 7.0, 8.3));
+      if (r === 3) rowDone = K.easeOut(K.seg(t, 10.2, 11.5));
+
+      const showHeight = (r === 0) ? RAW[r][c] : (rowDone > 0.45 ? HEIGHTS[r][c] : RAW[r][c]);
+      const hVal = showHeight;
+
+      const fill = hVal === 0
+        ? 'rgba(15,23,42,0.72)'
+        : K.hexAlpha(COL_COLORS[c], 0.14 + Math.min(0.32, hVal * 0.07));
+      const stroke = hVal === 0
+        ? 'rgba(100,116,139,0.28)'
+        : (r === buildRow && RAW[r][c] === 1 && rowDone > 0.05 && rowDone < 0.99
+            ? '#ffffff'
+            : K.hexAlpha(COL_COLORS[c], 0.65));
+
+      box(cx, ry, cw, ch, 10, fill, stroke, r === buildRow && RAW[r][c] === 1 ? 2.5 : 1.5);
+
+      // Tiny height meter strip inside cell bottom
+      if (hVal > 0) {
+        const bw = (cw - 16) * (hVal / 4);
+        box(cx + 8, ry + ch - 10, bw, 5, 2.5, COL_COLORS[c], null);
+      }
+
+      // Main number
+      ctx.save();
+      ctx.fillStyle = hVal === 0 ? 'rgba(148,163,184,0.45)' : '#f8fafc';
+      ctx.font = '700 26px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(hVal), cx + cw / 2, ry + ch / 2 - 2);
+
+      // Accumulation badge (+prev) during build phase
+      if (r === buildRow && RAW[r][c] === 1 && HEIGHTS[r - 1][c] > 0 && rowDone > 0.08 && rowDone < 0.95) {
+        ctx.fillStyle = AMBER;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(`+${HEIGHTS[r - 1][c]}`, cx + cw - 10, ry + 15);
+      }
+      ctx.restore();
+
+      // Upward carry arrow during build row
+      if (r === buildRow && RAW[r][c] === 1 && HEIGHTS[r - 1][c] > 0 && rowDone > 0.05 && rowDone < 0.85) {
+        K.drawArrow(ctx, cx + cw / 2, ry - 12, cx + cw / 2, ry + 6, AMBER, 2.5, 8);
+      }
+    }
+  }
+
+  // Side Legend pill (keep inside x <= 920)
+  ctx.save();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('1 → add above', 790, 315);
+  ctx.fillText('0 → reset 0', 790, 345);
+  ctx.fillStyle = CYAN;
+  ctx.fillText('color = col', 790, 385);
+  ctx.restore();
+}
+
+function drawHistogramStage(t) {
+  // Stage card strictly inside x: 75..920, y: 525..908
+  box(78, 526, 840, 382, 18, 'rgba(10,16,28,0.88)', 'rgba(148,163,184,0.18)', 1.5);
+
+  ctx.save();
+  ctx.fillStyle = CYAN;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('STEP 2 & 3  •  SORT COLUMNS DESCENDING & SWEEP j', 104, 556);
+  ctx.restore();
+
+  // Select stage data based on time
+  let rIdx = 2;
+  let sortP = 0;
+  let sweepJ = -1;
+  let maxSoFar = 0;
+
+  if (t < 12.8) {
+    // Preview raw row 0 heights before sorting starts
+    rIdx = 0; sortP = 0; sweepJ = -1; maxSoFar = 0;
+  } else if (t < 14.8) {
+    rIdx = 0;
+    sortP = K.easeInOut(K.seg(t, 12.9, 13.8));
+    sweepJ = t >= 13.9 ? Math.min(3, Math.floor((t - 13.9) / 0.22)) : -1;
+    maxSoFar = sweepJ >= 1 ? 2 : (sweepJ === 0 ? 1 : 0);
+  } else if (t < 17.0) {
+    rIdx = 1;
+    sortP = K.easeInOut(K.seg(t, 14.9, 15.7));
+    sweepJ = t >= 15.8 ? Math.min(3, Math.floor((t - 15.8) / 0.28)) : -1;
+    maxSoFar = sweepJ >= 1 ? 4 : 2;
+  } else if (t < 22.0) {
+    rIdx = 2;
+    sortP = K.easeInOut(K.seg(t, 17.1, 18.0));
+    if (t >= 18.1 && t < 18.6) { sweepJ = 0; maxSoFar = 4; }
+    else if (t >= 18.6 && t < 20.6) { sweepJ = 1; maxSoFar = 6; }
+    else if (t >= 20.6) { sweepJ = Math.min(3, 2 + Math.floor((t - 20.6) / 0.65)); maxSoFar = 6; }
+    else { sweepJ = -1; maxSoFar = 4; }
+  } else {
+    rIdx = 3;
+    sortP = K.easeInOut(K.seg(t, 22.1, 23.1));
+    sweepJ = t >= 23.2 ? Math.min(3, Math.floor((t - 23.2) / 0.65)) : -1;
+    maxSoFar = 6;
+  }
+
+  const rawRow = HEIGHTS[rIdx];
+  const sorted = SORTED_ROWS[rIdx];
+  const baseX = 128;
+  const baseY = 824;
+  const barW = 112;
+  const barGap = 24;
+  const unitH = 54;
+
+  // Baseline axis
+  ctx.save();
+  ctx.strokeStyle = 'rgba(203,213,225,0.35)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(baseX - 18, baseY);
+  ctx.lineTo(baseX + 4 * barW + 3 * barGap + 18, baseY);
+  ctx.stroke();
+
+  // Horizontal height ruler ticks 1..4
+  for (let u = 1; u <= 4; u++) {
+    const uy = baseY - u * unitH;
+    ctx.strokeStyle = 'rgba(148,163,184,0.12)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([5, 6]);
+    ctx.beginPath();
+    ctx.moveTo(baseX - 12, uy);
+    ctx.lineTo(baseX + 4 * barW + 3 * barGap + 12, uy);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(148,163,184,0.55)';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(u), baseX - 20, uy);
+  }
+  ctx.restore();
+
+  // Bounding rectangle sweep overlay (behind bars outline, above fill)
+  let curArea = 0;
+  let isNewBest = false;
+  if (sweepJ >= 0) {
+    const h = sorted[sweepJ].val;
+    curArea = h * (sweepJ + 1);
+    isNewBest = (rIdx === 2 && sweepJ === 1);
+    const rx = baseX - 6;
+    const rw = (sweepJ + 1) * barW + sweepJ * barGap + 12;
+    const rh = h * unitH;
+    const ry = baseY - rh;
+    if (h > 0) {
+      const rectColor = isNewBest ? CORAL : CYAN;
+      box(rx, ry, rw, rh, 10, K.hexAlpha(rectColor, 0.22), rectColor, 3.5);
+      // Dimension badge on top of rectangle
+      const lbl = `${h} × ${sweepJ + 1} = ${curArea}`;
+      ctx.save();
+      ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+      const lw = ctx.measureText(lbl).width + 26;
+      const lx = Math.max(baseX, Math.min(baseX + 510 - lw, rx + rw / 2 - lw / 2));
+      const ly = Math.max(578, ry - 34);
+      box(lx, ly, lw, 28, 14, 'rgba(9,13,24,0.95)', rectColor, 2);
+      ctx.fillStyle = isNewBest ? CORAL : '#f8fafc';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(lbl, lx + lw / 2, ly + 15);
+      ctx.restore();
+    }
+  }
+
+  // Draw bars sliding smoothly from raw column slot to sorted slot
+  for (let sIdx = 0; sIdx < 4; sIdx++) {
+    const item = sorted[sIdx];
+    const startX = baseX + item.col * (barW + barGap);
+    const targetX = baseX + sIdx * (barW + barGap);
+    const bx = K.lerp(startX, targetX, sortP);
+    const bh = item.val * unitH;
+    const by = baseY - bh;
+
+    const arcLift = Math.sin(sortP * Math.PI) * (item.col !== sIdx ? 10 : 0);
+    const cColor = COL_COLORS[item.col];
+    const insideRect = (sweepJ >= 0 && sIdx <= sweepJ && item.val > 0 && sorted[sweepJ].val > 0);
+
+    if (item.val > 0) {
+      box(bx, by - arcLift, barW, bh, 10,
+        K.hexAlpha(cColor, insideRect ? 0.42 : 0.24),
+        insideRect ? '#f8fafc' : cColor,
+        sIdx === sweepJ ? 3 : 2);
+    } else {
+      box(bx, baseY - 12, barW, 12, 5, 'rgba(100,116,139,0.22)', 'rgba(100,116,139,0.45)', 1.5);
+    }
+
+    // Value label inside/above bar
+    ctx.save();
+    ctx.fillStyle = item.val === 0 ? '#64748b' : '#f8fafc';
+    ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const vy = item.val > 0 ? by - arcLift + Math.min(28, bh / 2) : baseY - 26;
+    ctx.fillText(String(item.val), bx + barW / 2, vy);
+
+    // Original column id chip underneath bar
+    ctx.fillStyle = cColor;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`c${item.col}`, bx + barW / 2, baseY + 20);
+    ctx.restore();
+  }
+
+  // Right-hand width index labels j=0..3 + Metrics sidebar inside card (x: 686..898)
+  ctx.save();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  for (let j = 0; j < 4; j++) {
+    const jx = baseX + j * (barW + barGap) + barW / 2;
+    ctx.fillStyle = j === sweepJ ? CYAN : 'rgba(148,163,184,0.6)';
+    ctx.fillText(`w=${j + 1}`, jx, baseY + 46);
+  }
+  ctx.restore();
+
+  // Metrics stack inside right portion of histogram card
+  const mx = 794;
+  // Row tag pill
+  K.drawPill(ctx, mx, 622, 194, 42, `ROW r${rIdx}`, AMBER);
+  // Sort state pill
+  const sState = sortP < 0.15 ? 'RAW' : (sortP < 0.92 ? 'SORTING...' : 'SORTED DESC');
+  K.drawPill(ctx, mx, 678, 194, 40, sState, sortP > 0.9 ? CYAN : SLATE);
+
+  // Best Area readout box
+  box(696, 720, 196, 130, 14,
+    maxSoFar === 6 ? K.hexAlpha(CORAL, 0.16) : 'rgba(15,23,42,0.9)',
+    maxSoFar === 6 ? CORAL : AMBER, 2.5);
+  ctx.save();
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('max_area', mx, 748);
+  ctx.fillStyle = maxSoFar === 6 ? CORAL : '#f8fafc';
+  ctx.font = '700 54px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(String(maxSoFar), mx, 804);
+  ctx.restore();
+
+  // Note under histogram card if unsorted
+  ctx.save();
+  ctx.fillStyle = 'rgba(148,163,184,0.72)';
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(`row[${rIdx}] = [${rawRow.join(', ')}]`, 104, 886);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = AMBER;
+  ctx.fillText(`sorted = [${sorted.map((s) => s.val).join(', ')}]`, 892, 886);
+  ctx.restore();
+}
+
+function getBeatState(t) {
+  if (t < 3.2)  return { line: 0, cap: '4×4 binary matrix: columns may be freely rearranged', accent: AMBER };
+  if (t < 6.4)  return { line: 5, cap: 'Step 1 (r1): add height above on every 1 → [1, 2, 0, 2]', accent: AMBER };
+  if (t < 9.6)  return { line: 5, cap: 'Step 1 (r2): build consecutive 1-streaks → [0, 3, 1, 3]', accent: AMBER };
+  if (t < 12.8) return { line: 5, cap: 'Step 1 (r3): 0 resets streak, 1 extends → [1, 0, 2, 4]', accent: AMBER };
+  if (t < 14.8) return { line: 9, cap: 'Row r0 sorted [1, 1, 0, 0] → best width×height = 2', accent: CYAN };
+  if (t < 17.0) return { line: 11, cap: 'Row r1 sorted [2, 2, 1, 0] → 2 × 2 = 4 (new best!)', accent: CYAN };
+  if (t < 22.0) return { line: 12, cap: 'Row r2 sorted [3, 3, 1, 0] → 3 × 2 = 6 (NEW BEST!)', accent: CORAL };
+  if (t < 25.8) return { line: 11, cap: 'Row r3 sorted [4, 2, 1, 0] → max 4, best stays 6', accent: CYAN };
+  return { line: 13, cap: 'Done! Return max_area = 6', accent: EMERALD };
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 1727,
+    title: 'Largest Submatrix With Rearrangements',
+    tag: 'HISTOGRAM + GREEDY SORT',
+    lang: 'Python3',
+    accent: AMBER,
+  });
+
+  const st = getBeatState(t);
+  K.drawCaption(ctx, st.cap, st.accent);
+
+  drawTopMatrix(t);
+  drawHistogramStage(t);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 520, CODE, st.line, AMBER, 'YOUR SOLUTION  •  solution.py');
+
+  // Crisp invariant strip below code panel (strictly inside x: 960..1856, y: 790..880)
+  box(960, 796, 896, 84, 16, 'rgba(9,13,24,0.88)', 'rgba(245,158,11,0.35)', 1.5);
+  ctx.save();
+  ctx.fillStyle = AMBER;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('KEY INSIGHT:', 990, 826);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 18px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText('Any column permutation ending at row r can group tallest streaks left.', 990, 856);
+  ctx.restore();
+
+  const pOutro = K.easeInOut(K.seg(t, 26.2, 27.6));
+  K.drawOutroBadge(ctx, pOutro, {
+    title: 'Max Area = 6',
+    subtitle: 'Row 2 sorted [3, 3, 1, 0] → cols c1 & c3 form 3×2 submatrix',
+    time: 'O(m·n log n)',
+    space: 'O(n)',
+    accent: AMBER,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, AMBER);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

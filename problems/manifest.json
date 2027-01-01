@@ -3078,7 +3078,7 @@
     "leetcode_url": "https://leetcode.com/problems/largest-submatrix-with-rearrangements/",
     "folder": "problems/1727-largest-submatrix-with-rearrangements",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3294,7 +3294,7 @@
     "leetcode_url": "https://leetcode.com/problems/get-biggest-three-rhombus-sums-in-a-grid/",
     "folder": "problems/1878-get-biggest-three-rhombus-sums-in-a-grid",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3330,7 +3330,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-number-of-flips-to-make-the-binary-string-alternating/",
     "folder": "problems/1888-minimum-number-of-flips-to-make-the-binary-string-alternating",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3456,7 +3456,7 @@
     "leetcode_url": "https://leetcode.com/problems/find-unique-binary-string/",
     "folder": "problems/1980-find-unique-binary-string",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3474,7 +3474,7 @@
     "leetcode_url": "https://leetcode.com/problems/find-all-groups-of-farmland/",
     "folder": "problems/1992-find-all-groups-of-farmland",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3582,7 +3582,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-number-of-food-buckets-to-feed-the-hamsters/",
     "folder": "problems/2086-minimum-number-of-food-buckets-to-feed-the-hamsters",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3636,7 +3636,7 @@
     "leetcode_url": "https://leetcode.com/problems/delete-the-middle-node-of-a-linked-list/",
     "folder": "problems/2095-delete-the-middle-node-of-a-linked-list",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3672,7 +3672,7 @@
     "leetcode_url": "https://leetcode.com/problems/sum-of-subarray-ranges/",
     "folder": "problems/2104-sum-of-subarray-ranges",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3798,7 +3798,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-average-difference/",
     "folder": "problems/2256-minimum-average-difference",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3889,7 +3889,7 @@
     "leetcode_url": "https://leetcode.com/problems/replace-elements-in-an-array/",
     "folder": "problems/2295-replace-elements-in-an-array",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -4268,7 +4268,7 @@
     "leetcode_url": "https://leetcode.com/problems/check-if-strings-can-be-made-equal-with-operations-ii/",
     "folder": "problems/2840-check-if-strings-can-be-made-equal-with-operations-ii",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -4304,7 +4304,7 @@
     "leetcode_url": "https://leetcode.com/problems/construct-product-matrix/",
     "folder": "problems/2906-construct-product-matrix",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -4340,7 +4340,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-number-of-changes-to-make-binary-string-beautiful/",
     "folder": "problems/2914-minimum-number-of-changes-to-make-binary-string-beautiful",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -4466,7 +4466,7 @@
     "leetcode_url": "https://leetcode.com/problems/count-submatrices-with-top-left-element-and-sum-less-than-k/",
     "folder": "problems/3070-count-submatrices-with-top-left-element-and-sum-less-than-k",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -4538,7 +4538,7 @@
     "leetcode_url": "https://leetcode.com/problems/find-all-possible-stable-binary-arrays-i/",
     "folder": "problems/3129-find-all-possible-stable-binary-arrays-i",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {

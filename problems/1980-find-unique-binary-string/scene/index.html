@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 1980 — Find Unique Binary String</title>
+<style>html,body{margin:0;background:#0b0718;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Midnight Violet + Electric Cyan + Hot Magenta study palette
+const PAL = {
+  bg0: '#0b0718',
+  bg1: '#150d2e',
+  glow: 'rgba(167,139,250,0.14)',
+  grid: 'rgba(196,181,253,0.036)',
+  accent: '#a78bfa',
+  cyan: '#22d3ee',
+  magenta: '#f472b6',
+  emerald: '#34d399',
+  panel: 'rgba(15,10,32,0.88)',
+  cellIdle: 'rgba(30,22,56,0.92)',
+  cellBorder: 'rgba(167,139,250,0.22)',
+  muted: '#94a3b8',
+};
+
+window.SCENE_DURATION = 24;
+window.PREVIEW_TIME = 11.1;
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Matrix loaded',  sfx: 'step' },
+  { t: 3.1,  label: 'Flip i=0: 0->1', sfx: 'tick' },
+  { t: 6.1,  label: 'Flip i=1: 1->0', sfx: 'tick' },
+  { t: 9.1,  label: 'Flip i=2: 0->1', sfx: 'tick' },
+  { t: 12.1, label: 'Flip i=3: 1->0', sfx: 'tick' },
+  { t: 15.2, label: 'Verify unique',  sfx: 'chime' },
+  { t: 18.0, label: 'Join "1010"',    sfx: 'chime' },
+  { t: 20.5, label: 'Solved O(n)',    sfx: 'solved' },
+];
+
+const CODE = [
+  'def findDifferentBinaryString(self, nums):',
+  '    res = []',
+  '',
+  '    for i in range(len(nums)):',
+  '        if nums[i][i] == \'0\':',
+  '            res.append(\'1\')',
+  '        else:',
+  '            res.append(\'0\')',
+  '',
+  '    return "".join(res)',
+];
+
+const NUMS = ['0101', '1110', '0001', '1011'];
+const FLIPPED = ['1', '0', '1', '0'];
+const N = 4;
+
+// Left stage geometry strictly inside x:[70..925], y:[215..920]
+const CELL = 86;
+const GAP = 14;
+const PITCH = CELL + GAP; // 100
+const MAT_W = N * CELL + (N - 1) * GAP; // 386
+const MX = 304; // 304..690
+const MY = 314; // 314..700
+const TRAY_Y = 772; // 772..858
+
+function cellCenter(r, c) {
+  return { x: MX + c * PITCH + CELL / 2, y: MY + r * PITCH + CELL / 2 };
+}
+
+function drawFlipGate(cx, cy, srcBit, dstBit, flipP) {
+  // Rotating card-flip animation from srcBit to dstBit
+  const scaleX = Math.max(0.06, Math.abs(Math.cos(flipP * Math.PI)));
+  const showDst = flipP >= 0.5;
+  const col = showDst ? PAL.cyan : PAL.magenta;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scaleX, 1);
+  K.roundRect(ctx, -34, -34, 68, 68, 14);
+  ctx.fillStyle = K.hexAlpha(col, 0.24);
+  ctx.fill();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 38px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(showDst ? dstBit : srcBit, 0, 2);
+  ctx.restore();
+}
+
+function drawStateCard(activeI, resArr, phaseLabel, joined) {
+  // Right column watch card below code panel: x:960..1856, y:670..855
+  const x = 960, y = 670, w = 896, h = 186;
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 18);
+  ctx.fillStyle = 'rgba(13,9,28,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(167,139,250,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = PAL.accent;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('CANTOR DIAGONAL WATCH', x + 24, y + 28);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = PAL.muted;
+  ctx.fillText(phaseLabel, x + w - 24, y + 28);
+
+  const items = [
+    { k: 'i', v: activeI >= 0 ? String(activeI) : '—', col: PAL.accent },
+    { k: 'nums[i][i]', v: activeI >= 0 ? `'${NUMS[activeI][activeI]}'` : '—', col: PAL.magenta },
+    { k: 'flip', v: activeI >= 0 ? `'${NUMS[activeI][activeI]}' → '${FLIPPED[activeI]}'` : '—', col: PAL.cyan },
+    { k: 'res', v: joined ? '"1010"' : `[${resArr.map((b) => `'${b}'`).join(',')}]`, col: joined ? PAL.emerald : PAL.cyan },
+  ];
+
+  const colW = [94, 166, 224, 364];
+  let cx = x + 24;
+  items.forEach((it, idx) => {
+    const bw = colW[idx];
+    K.roundRect(ctx, cx, y + 56, bw - 14, 102, 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.035)';
+    ctx.fill();
+    ctx.strokeStyle = K.hexAlpha(it.col, 0.38);
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PAL.muted;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(it.k, cx + 16, y + 84);
+
+    ctx.fillStyle = it.col;
+    ctx.font = `700 ${idx === 3 ? 23 : 25}px "Adwaita Mono", "Source Code Pro", monospace`;
+    ctx.fillText(it.v, cx + 16, y + 126);
+    cx += bw;
+  });
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  const dur = window.SCENE_DURATION;
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 1980,
+    title: 'Find Unique Binary String',
+    tag: 'CANTOR DIAGONAL',
+    lang: 'Python3',
+    accent: PAL.accent,
+  });
+
+  // Determine phase & active state
+  let activeLine = -1;
+  let caption = '';
+  let capColor = PAL.accent;
+  let activeI = -1;
+  let doneCount = 0;
+  let verifyP = 0;
+  let joined = false;
+  let phaseLabel = 'INIT';
+
+  let stepState = null; // { i, flipP, dropP, scanP }
+
+  if (t < 3.0) {
+    caption = 'Goal: build a 4-bit string absent from all 4 rows';
+    capColor = PAL.accent;
+    activeLine = t > 1.3 ? 1 : 0;
+    phaseLabel = 'SETUP';
+  } else if (t < 15.0) {
+    const i = Math.min(3, Math.floor((t - 3.0) / 3.0));
+    const lt = (t - 3.0) - i * 3.0; // 0..3
+    activeI = i;
+    doneCount = i;
+    const src = NUMS[i][i];
+    const dst = FLIPPED[i];
+    const scanP = K.easeOut(K.seg(lt, 0.0, 0.7));
+    const flipP = K.easeInOut(K.seg(lt, 0.85, 1.55));
+    const dropP = K.easeInOut(K.seg(lt, 1.7, 2.55));
+    if (lt >= 2.55) doneCount = i + 1;
+    stepState = { i, flipP, dropP, scanP, lt };
+    caption = `i = ${i}: nums[${i}][${i}] is '${src}' → flip to '${dst}'`;
+    capColor = lt < 1.55 ? PAL.magenta : PAL.cyan;
+    phaseLabel = `ITER i = ${i}`;
+
+    if (lt < 0.7) activeLine = 3;
+    else if (lt < 1.1) activeLine = 4;
+    else activeLine = src === '0' ? 5 : 7;
+  } else if (t < 18.4) {
+    doneCount = 4;
+    verifyP = K.seg(t, 15.0, 17.6);
+    caption = 'Every row i differs from res at index i!';
+    capColor = PAL.emerald;
+    activeLine = 3;
+    phaseLabel = 'PROOF';
+  } else {
+    doneCount = 4;
+    verifyP = 1;
+    joined = true;
+    caption = 'Return "".join(res) → "1010" is guaranteed unique';
+    capColor = PAL.emerald;
+    activeLine = 9;
+    phaseLabel = 'RETURN';
+  }
+
+  K.drawCaption(ctx, caption, capColor, 1);
+
+  // Subtle input summary inside left stage header y:228..264
+  const introA = K.easeOut(K.seg(t, 0.0, 0.7));
+  ctx.save();
+  ctx.globalAlpha = introA;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = PAL.muted;
+  ctx.fillText('nums = ["0101", "1110", "0001", "1011"]   •   n = 4', 497, 240);
+
+  // Column index headers
+  for (let c = 0; c < N; c++) {
+    const cx = MX + c * PITCH + CELL / 2;
+    const isAct = activeI === c;
+    ctx.fillStyle = isAct ? PAL.magenta : 'rgba(148,163,184,0.72)';
+    ctx.font = `${isAct ? 700 : 600} 18px "Adwaita Mono", "Source Code Pro", monospace`;
+    ctx.fillText(`c=${c}`, cx, 286);
+  }
+
+  // Diagonal laser spine connecting (0,0) to (i,i)
+  const diagEnd = t < 3.0 ? -1 : (activeI >= 0 ? activeI + (stepState ? stepState.scanP * 0.0 : 0) : 3);
+  if (diagEnd >= 0) {
+    const p0 = cellCenter(0, 0);
+    const pEnd = cellCenter(Math.min(3, diagEnd), Math.min(3, diagEnd));
+    let lx2 = pEnd.x, ly2 = pEnd.y;
+    if (stepState && stepState.i > 0 && stepState.lt < 0.7) {
+      const prev = cellCenter(stepState.i - 1, stepState.i - 1);
+      lx2 = K.lerp(prev.x, pEnd.x, stepState.scanP);
+      ly2 = K.lerp(prev.y, pEnd.y, stepState.scanP);
+    } else if (stepState && stepState.i === 0 && stepState.lt < 0.7) {
+      lx2 = p0.x;
+      ly2 = p0.y;
+    }
+    ctx.save();
+    ctx.strokeStyle = verifyP > 0 ? K.hexAlpha(PAL.emerald, 0.52) : K.hexAlpha(PAL.magenta, 0.48);
+    ctx.lineWidth = 6;
+    ctx.setLineDash([12, 10]);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(lx2, ly2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Matrix rows & cells
+  for (let r = 0; r < N; r++) {
+    const ry = MY + r * PITCH;
+    const isActiveRow = activeI === r;
+    const isDoneRow = r < doneCount;
+    const proofDone = verifyP > (r * 0.22);
+
+    // Subtle row highlight strip
+    if (isActiveRow) {
+      K.roundRect(ctx, 118, ry - 5, 760, CELL + 10, 14);
+      ctx.fillStyle = K.hexAlpha(PAL.accent, 0.09);
+      ctx.fill();
+      ctx.strokeStyle = K.hexAlpha(PAL.accent, 0.30);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+
+    // Left row label nums[r]
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.font = `${isActiveRow ? 700 : 600} 21px "Adwaita Mono", "Source Code Pro", monospace`;
+    ctx.fillStyle = isActiveRow ? '#f8fafc' : PAL.muted;
+    ctx.fillText(`nums[${r}]`, MX - 26, ry + CELL / 2);
+
+    for (let c = 0; c < N; c++) {
+      const cx = MX + c * PITCH;
+      const isDiag = r === c;
+      const bit = NUMS[r][c];
+      const lockedDiag = isDiag && (isDoneRow || (isActiveRow && stepState && stepState.lt >= 0.35));
+
+      K.roundRect(ctx, cx, ry, CELL, CELL, 14);
+      if (isDiag && verifyP > 0 && proofDone) {
+        ctx.fillStyle = K.hexAlpha(PAL.emerald, 0.16);
+        ctx.strokeStyle = PAL.emerald;
+        ctx.lineWidth = 3;
+      } else if (isActiveRow && isDiag && stepState && stepState.lt >= 0.2) {
+        ctx.fillStyle = K.hexAlpha(PAL.magenta, 0.26);
+        ctx.strokeStyle = PAL.magenta;
+        ctx.lineWidth = 3.5;
+      } else if (lockedDiag) {
+        ctx.fillStyle = K.hexAlpha(PAL.magenta, 0.14);
+        ctx.strokeStyle = K.hexAlpha(PAL.magenta, 0.72);
+        ctx.lineWidth = 2.5;
+      } else if (isDiag) {
+        ctx.fillStyle = 'rgba(54,32,88,0.68)';
+        ctx.strokeStyle = K.hexAlpha(PAL.accent, 0.45);
+        ctx.lineWidth = 2;
+      } else {
+        ctx.fillStyle = PAL.cellIdle;
+        ctx.strokeStyle = PAL.cellBorder;
+        ctx.lineWidth = 1.5;
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `${isDiag ? 700 : 600} 36px "Adwaita Mono", "Source Code Pro", monospace`;
+      if (isDiag && (lockedDiag || proofDone)) ctx.fillStyle = '#f8fafc';
+      else if (isDiag) ctx.fillStyle = '#e2e8f0';
+      else ctx.fillStyle = 'rgba(148,163,184,0.48)';
+      ctx.fillText(bit, cx + CELL / 2, ry + CELL / 2 + 2);
+
+      // Tiny diagonal coordinate marker
+      if (isDiag) {
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillStyle = proofDone && verifyP > 0 ? PAL.emerald : K.hexAlpha(PAL.magenta, 0.85);
+        ctx.fillText(`[${r},${c}]`, cx + CELL / 2, ry + 15);
+      }
+    }
+
+    // Right proof tag during verification
+    if (verifyP > 0) {
+      const a = K.easeOut(K.seg(verifyP, r * 0.2, r * 0.2 + 0.3));
+      ctx.save();
+      ctx.globalAlpha = a;
+      K.roundRect(ctx, 720, ry + 20, 178, 46, 23);
+      ctx.fillStyle = K.hexAlpha(PAL.emerald, 0.14);
+      ctx.fill();
+      ctx.strokeStyle = PAL.emerald;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ecfdf5';
+      ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`≠ at [${r}]: ${FLIPPED[r]}≠${NUMS[r][r]}`, 809, ry + 44);
+      ctx.restore();
+    } else if (isDoneRow) {
+      // Subtle checkmark dot after flipping
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = PAL.cyan;
+      ctx.fillText(`→ '${FLIPPED[r]}'`, 726, ry + CELL / 2);
+      ctx.restore();
+    }
+  }
+
+  // Vertical guide rails from flipped diagonal cells down to res tray
+  for (let i = 0; i < N; i++) {
+    const cx = MX + i * PITCH + CELL / 2;
+    const activeDrop = stepState && stepState.i === i && stepState.lt >= 0.85;
+    if (i < doneCount || activeDrop) {
+      const topY = MY + i * PITCH + CELL + 6;
+      const botY = TRAY_Y - 8;
+      ctx.save();
+      ctx.strokeStyle = verifyP > 0 ? K.hexAlpha(PAL.emerald, 0.45) : K.hexAlpha(PAL.cyan, activeDrop ? 0.85 : 0.32);
+      ctx.lineWidth = activeDrop ? 3 : 2;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(cx, topY);
+      ctx.lineTo(cx, botY);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Result tray label
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = joined ? PAL.emerald : PAL.cyan;
+  ctx.fillText('res', MX - 26, TRAY_Y + CELL / 2);
+
+  // Result tray outline when joined
+  if (joined) {
+    K.roundRect(ctx, MX - 10, TRAY_Y - 10, MAT_W + 20, CELL + 20, 20);
+    ctx.fillStyle = K.hexAlpha(PAL.emerald, 0.12);
+    ctx.fill();
+    ctx.strokeStyle = PAL.emerald;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+  }
+
+  // Result slots
+  for (let c = 0; c < N; c++) {
+    const sx = MX + c * PITCH;
+    const filled = c < doneCount;
+    K.roundRect(ctx, sx, TRAY_Y, CELL, CELL, 14);
+    ctx.fillStyle = filled
+      ? K.hexAlpha(joined ? PAL.emerald : PAL.cyan, 0.22)
+      : 'rgba(15,23,42,0.70)';
+    ctx.fill();
+    ctx.strokeStyle = filled
+      ? (joined ? PAL.emerald : PAL.cyan)
+      : 'rgba(148,163,184,0.28)';
+    ctx.lineWidth = filled ? 3 : 1.5;
+    ctx.stroke();
+
+    if (filled) {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '700 40px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillText(FLIPPED[c], sx + CELL / 2, TRAY_Y + CELL / 2 + 2);
+    } else {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '600 20px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = 'rgba(148,163,184,0.35)';
+      ctx.fillText('?', sx + CELL / 2, TRAY_Y + CELL / 2);
+    }
+  }
+
+  // Active joined string badge to the right of tray
+  if (joined) {
+    K.drawPill(ctx, 804, TRAY_Y + CELL / 2, 196, 56, '"1010" ✓', PAL.emerald);
+  } else if (stepState && stepState.lt >= 0.85 && stepState.lt < 2.55) {
+    const i = stepState.i;
+    const cx = MX + i * PITCH + CELL / 2;
+    const startY = MY + i * PITCH + CELL / 2;
+    const endY = TRAY_Y + CELL / 2;
+    const curY = K.lerp(startY, endY, stepState.dropP);
+    drawFlipGate(cx, curY, NUMS[i][i], FLIPPED[i], stepState.flipP);
+
+    // Mini callout tag next to flip gate
+    const tagX = i < 2 ? cx + 98 : cx - 98;
+    const tagY = Math.min(curY, 725);
+    K.roundRect(ctx, tagX - 58, tagY - 20, 116, 40, 20);
+    ctx.fillStyle = 'rgba(15,23,42,0.92)';
+    ctx.fill();
+    ctx.strokeStyle = PAL.cyan;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`${NUMS[i][i]} → ${FLIPPED[i]}`, tagX, tagY + 1);
+  }
+
+  // Bottom explanatory note strictly <= y:920
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 17px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillStyle = verifyP > 0 ? PAL.emerald : PAL.muted;
+  ctx.fillText(
+    verifyP > 0
+      ? 'By Cantor diagonalization, res cannot equal any row in nums.'
+      : 'Flip each diagonal bit nums[i][i] so res disagrees with row i.',
+    497,
+    894
+  );
+  ctx.restore();
+
+  // Right code panel (10 lines, h=382 -> y:250..632)
+  K.drawCodePanel(ctx, 960, 250, 896, 382, CODE, activeLine, PAL.accent, 'SOLUTION.PY  •  CANTOR DIAGONAL');
+  drawStateCard(activeI, FLIPPED.slice(0, doneCount), phaseLabel, joined);
+
+  K.drawProgress(ctx, t, dur, PAL.accent);
+
+  const outroA = K.seg(t, 20.4, 21.1);
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Answer: "1010"',
+    subtitle: 'Guaranteed absent from nums by flipping every nums[i][i]',
+    time: 'O(n)',
+    space: 'O(n)',
+    accent: PAL.accent,
+  });
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

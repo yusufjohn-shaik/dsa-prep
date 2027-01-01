@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 2086 — Minimum Number of Food Buckets to Feed the Hamsters</title>
+<style>html,body{margin:0;background:#160f0d;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Warm Espresso Charcoal + Tangerine + Harvest Gold + Mint + Sky study palette
+const PAL = {
+  bg0: '#160f0d',
+  bg1: '#231713',
+  glow: 'rgba(251,146,60,0.13)',
+  grid: 'rgba(253,186,116,0.036)',
+  accent: '#fb923c',
+  gold: '#facc15',
+  sky: '#38bdf8',
+  mint: '#34d399',
+  rose: '#fb7185',
+  stall: 'rgba(38,26,22,0.92)',
+  muted: '#a8a29e',
+};
+
+window.SCENE_DURATION = 28;
+window.PREVIEW_TIME = 10.6;
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Corridor loaded',    sfx: 'step' },
+  { t: 4.8,  label: 'H@1: bucket right',  sfx: 'chime' },
+  { t: 8.2,  label: 'Jump i+=2 -> 4',     sfx: 'tick' },
+  { t: 13.4, label: 'H@5: right blocked', sfx: 'error' },
+  { t: 15.6, label: 'Fallback left @4',   sfx: 'chime' },
+  { t: 18.4, label: 'H@6: bucket right',  sfx: 'chime' },
+  { t: 21.0, label: 'Jump i+=2 -> end',   sfx: 'tick' },
+  { t: 24.5, label: 'Solved: 3 buckets',  sfx: 'solved' },
+];
+
+const CODE = [
+  'int n = hamsters.length(), buc = 0;',
+  'for (int i = 0; i < n; i++) {',
+  '  if (hamsters[i] == \'H\') {',
+  '    if (i+1 < n && hamsters[i+1] == \'.\') {',
+  '      buc++;',
+  '      i += 2;  // loop i++ -> jump +3',
+  '    }',
+  '    else if (i-1 >= 0 && hamsters[i-1] == \'.\') {',
+  '      buc++;',
+  '    }',
+  '    else {',
+  '      return -1;',
+  '    }',
+  '  }',
+  '}',
+  'return buc;',
+];
+
+const STR = '.H.H.HH.H';
+const N = STR.length; // 9
+
+// Corridor geometry strictly inside x:[70..925], y:[215..920]
+const CELL = 78;
+const GAP = 12;
+const PITCH = CELL + GAP; // 90
+const SX = 99; // 99..897 (9*78 + 8*12 = 798)
+const SY = 472; // 472..566 (h=94)
+const SH = 94;
+
+function cellCX(i) {
+  return SX + i * PITCH + CELL / 2;
+}
+
+function drawHamsterIcon(cx, cy, fed, active) {
+  ctx.save();
+  ctx.translate(cx, cy - 6);
+  // Ears
+  const fur = fed ? '#fde68a' : '#fed7aa';
+  const earCol = fed ? '#6ee7b7' : '#fdba74';
+  ctx.fillStyle = earCol;
+  ctx.beginPath(); ctx.arc(-13, -15, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(13, -15, 7, 0, Math.PI * 2); ctx.fill();
+  // Head
+  ctx.fillStyle = fur;
+  ctx.beginPath(); ctx.arc(0, 0, 17, 0, Math.PI * 2); ctx.fill();
+  if (active || fed) {
+    ctx.strokeStyle = fed ? PAL.mint : PAL.accent;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  // Eyes
+  ctx.fillStyle = '#1c1917';
+  ctx.beginPath(); ctx.arc(-6, -3, 2.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(6, -3, 2.5, 0, Math.PI * 2); ctx.fill();
+  // Cute nose / smile
+  ctx.fillStyle = '#fb7185';
+  ctx.beginPath(); ctx.arc(0, 3, 2.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+
+  ctx.fillStyle = fed ? PAL.mint : '#fed7aa';
+  ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(fed ? 'H ✓' : 'H', cx, cy + 28);
+}
+
+function drawBucketIcon(cx, cy, num, pulse = 0) {
+  ctx.save();
+  ctx.translate(cx, cy - 6);
+  const s = 1 + pulse * 0.14;
+  ctx.scale(s, s);
+  // Seed mound
+  ctx.fillStyle = PAL.gold;
+  ctx.beginPath(); ctx.ellipse(0, -10, 16, 8, 0, Math.PI, Math.PI * 2); ctx.fill();
+  // Trapezoid bucket body
+  ctx.beginPath();
+  ctx.moveTo(-18, -9);
+  ctx.lineTo(18, -9);
+  ctx.lineTo(13, 16);
+  ctx.lineTo(-13, 16);
+  ctx.closePath();
+  ctx.fillStyle = '#d97706';
+  ctx.fill();
+  ctx.strokeStyle = '#fde047';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  // Rim
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(-19, -12, 38, 5);
+  ctx.restore();
+
+  ctx.fillStyle = PAL.gold;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`B#${num}`, cx, cy + 29);
+}
+
+function drawJumpArc(fromI, toI, prog, label) {
+  const x1 = cellCX(fromI);
+  const x2 = Math.min(cellCX(N - 1) + 42, toI < N ? cellCX(toI) : cellCX(N - 1) + 44);
+  const y = SY - 18;
+  const ctrlY = y - 102;
+  ctx.save();
+  ctx.strokeStyle = PAL.sky;
+  ctx.lineWidth = 4;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  const steps = 40;
+  const maxS = Math.max(1, Math.floor(steps * K.clamp(prog)));
+  for (let s = 0; s <= maxS; s++) {
+    const u = s / steps;
+    const px = (1 - u) * (1 - u) * x1 + 2 * (1 - u) * u * ((x1 + x2) / 2) + u * u * x2;
+    const py = (1 - u) * (1 - u) * y + 2 * (1 - u) * u * ctrlY + u * u * y;
+    if (s === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  if (prog > 0.85) {
+    // Arrowhead downward at end
+    K.drawArrow(ctx, x2, y - 18, x2, y + 4, PAL.sky, 4, 11);
+  }
+  // Pill tag at apex
+  const mx = (x1 + x2) / 2;
+  K.roundRect(ctx, mx - 88, ctrlY + 12, 176, 36, 18);
+  ctx.fillStyle = 'rgba(12,24,38,0.95)';
+  ctx.fill();
+  ctx.strokeStyle = PAL.sky;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#e0f2fe';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, mx, ctrlY + 31);
+  ctx.restore();
+}
+
+function drawFeedBracket(bucketI, targets) {
+  const bx = cellCX(bucketI);
+  const by = SY + SH + 44;
+  ctx.save();
+  targets.forEach((ti) => {
+    const tx = cellCX(ti);
+    const cy = by + 34;
+    ctx.strokeStyle = PAL.mint;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(bx, by + 6);
+    ctx.quadraticCurveTo((bx + tx) / 2, cy, tx, by + 6);
+    ctx.stroke();
+    ctx.fillStyle = PAL.mint;
+    ctx.beginPath();
+    ctx.arc(tx, by + 6, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
+}
+
+function getState(t) {
+  let i = -1;
+  let buc = 0;
+  let buckets = []; // { idx, num }
+  let fed = new Set();
+  let activeLine = -1;
+  let caption = '';
+  let capColor = PAL.accent;
+  let ruleTitle = 'GREEDY PRIORITY';
+  let ruleBody = 'Prefer right (i+1) to share with i+2; else left (i-1).';
+  let ruleCol = PAL.accent;
+  let jump = null; // { from, to, prog, label }
+  let probe = null; // { idx, ok }
+  let showNeg1Focus = false;
+
+  if (t < 2.8) {
+    caption = "Goal: feed every 'H' with minimum buckets on '.' tiles";
+    activeLine = t > 1.3 ? 1 : 0;
+  } else if (t < 4.4) {
+    i = 0;
+    caption = "i = 0: empty '.' tile — nothing to feed, skip";
+    capColor = PAL.muted;
+    activeLine = 2;
+    ruleTitle = 'CHECK hamsters[0]';
+    ruleBody = "hamsters[0] == '.' (not a hamster) → continue.";
+    ruleCol = PAL.muted;
+  } else if (t < 7.6) {
+    i = 1;
+    const place = t >= 5.5;
+    probe = !place ? { idx: 2, ok: true } : null;
+    if (place) { buc = 1; buckets = [{ idx: 2, num: 1 }]; fed = new Set([1, 3]); }
+    caption = "i = 1: 'H' sees '.' right at 2 → place bucket #1";
+    capColor = PAL.gold;
+    activeLine = place ? 4 : 3;
+    ruleTitle = 'RIGHT PLACEMENT (PREFERRED)';
+    ruleBody = place ? 'Bucket @2 feeds BOTH H@1 and H@3!' : "hamsters[2] == '.' → open on the right!";
+    ruleCol = PAL.gold;
+  } else if (t < 11.2) {
+    i = 1; buc = 1; buckets = [{ idx: 2, num: 1 }]; fed = new Set([1, 3]);
+    const jp = K.easeInOut(K.seg(t, 7.8, 10.1));
+    jump = { from: 1, to: 4, prog: jp, label: 'i += 2 (+1) → 4' };
+    caption = 'Bucket at 2 feeds H@1 & H@3! Jump i += 2 (+1 → 4)';
+    capColor = PAL.sky;
+    activeLine = 5;
+    ruleTitle = 'SKIP BUCKET & NEIGHBOR';
+    ruleBody = 'i += 2 sets i = 3; loop i++ advances to i = 4.';
+    ruleCol = PAL.sky;
+  } else if (t < 12.8) {
+    i = 4; buc = 1; buckets = [{ idx: 2, num: 1 }]; fed = new Set([1, 3]);
+    caption = "i = 4: empty '.' tile — skip";
+    capColor = PAL.muted;
+    activeLine = 2;
+    ruleTitle = 'CHECK hamsters[4]';
+    ruleBody = "hamsters[4] == '.' → move to next stall.";
+    ruleCol = PAL.muted;
+  } else if (t < 15.0) {
+    i = 5; buc = 1; buckets = [{ idx: 2, num: 1 }]; fed = new Set([1, 3]);
+    probe = { idx: 6, ok: false };
+    caption = "i = 5: right is 'H' (blocked!) → try left at 4";
+    capColor = PAL.rose;
+    activeLine = t < 14.1 ? 3 : 7;
+    ruleTitle = 'RIGHT BLOCKED BY H@6';
+    ruleBody = "hamsters[6] == 'H', not '.' → fall back to i-1.";
+    ruleCol = PAL.rose;
+  } else if (t < 17.8) {
+    i = 5; buc = 2; buckets = [{ idx: 2, num: 1 }, { idx: 4, num: 2 }]; fed = new Set([1, 3, 5]);
+    caption = "Fallback left at 4 is '.' → place bucket #2";
+    capColor = PAL.gold;
+    activeLine = t < 15.7 ? 7 : 8;
+    ruleTitle = 'LEFT FALLBACK PLACEMENT';
+    ruleBody = "hamsters[4] == '.' → buc++ (now 2), normal i++ → 6.";
+    ruleCol = PAL.gold;
+  } else if (t < 20.6) {
+    i = 6;
+    const place = t >= 18.8;
+    probe = !place ? { idx: 7, ok: true } : null;
+    buc = place ? 3 : 2;
+    buckets = [{ idx: 2, num: 1 }, { idx: 4, num: 2 }];
+    fed = new Set([1, 3, 5]);
+    if (place) { buckets.push({ idx: 7, num: 3 }); fed.add(6); fed.add(8); }
+    caption = "i = 6: 'H' sees '.' right at 7 → place bucket #3";
+    capColor = PAL.gold;
+    activeLine = place ? 4 : 3;
+    ruleTitle = 'RIGHT PLACEMENT (PREFERRED)';
+    ruleBody = place ? 'Bucket @7 feeds BOTH H@6 and H@8!' : "hamsters[7] == '.' → place bucket #3 at 7!";
+    ruleCol = PAL.gold;
+  } else if (t < 22.8) {
+    i = 6; buc = 3;
+    buckets = [{ idx: 2, num: 1 }, { idx: 4, num: 2 }, { idx: 7, num: 3 }];
+    fed = new Set([1, 3, 5, 6, 8]);
+    const jp = K.easeInOut(K.seg(t, 20.6, 22.1));
+    jump = { from: 6, to: 9, prog: jp, label: 'i += 2 (+1) → 9' };
+    caption = 'Bucket at 7 feeds H@6 & H@8! Jump i += 2 → exit';
+    capColor = PAL.sky;
+    activeLine = 5;
+    ruleTitle = 'EXIT LOOP';
+    ruleBody = 'i becomes 8, then loop i++ → 9 (== n). Done!';
+    ruleCol = PAL.sky;
+  } else {
+    buc = 3;
+    buckets = [{ idx: 2, num: 1 }, { idx: 4, num: 2 }, { idx: 7, num: 3 }];
+    fed = new Set([1, 3, 5, 6, 8]);
+    caption = 'Return buc = 3 — all 5 hamsters fed!';
+    capColor = PAL.mint;
+    activeLine = 15;
+    ruleTitle = 'OPTIMAL GREEDY RESULT';
+    ruleBody = '5 hamsters fed with only 3 buckets (min possible).';
+    ruleCol = PAL.mint;
+    showNeg1Focus = true;
+  }
+
+  return { i, buc, buckets, fed, activeLine, caption, capColor, ruleTitle, ruleBody, ruleCol, jump, probe, showNeg1Focus };
+}
+
+window.renderFrame = function (t) {
+  const dur = window.SCENE_DURATION;
+  const st = getState(t);
+
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 2086,
+    title: 'Minimum Food Buckets for Hamsters',
+    tag: 'GREEDY LEAP',
+    lang: 'C++',
+    accent: PAL.accent,
+  });
+  K.drawCaption(ctx, st.caption, st.capColor, 1);
+
+  // Top input + live buc counter strictly inside x:[70..925]
+  ctx.save();
+  K.drawPill(ctx, 326, 260, 444, 52, 'hamsters = ".H.H.HH.H"', PAL.accent);
+  K.drawPill(ctx, 738, 260, 232, 52, `buc = ${st.buc}`, st.buc === 3 ? PAL.mint : PAL.gold);
+
+  // Jump arc above corridor
+  if (st.jump) {
+    drawJumpArc(st.jump.from, st.jump.to, st.jump.prog, st.jump.label);
+  }
+
+  // Corridor floor rail behind stalls
+  K.roundRect(ctx, SX - 12, SY - 10, N * CELL + (N - 1) * GAP + 24, SH + 20, 20);
+  ctx.fillStyle = 'rgba(20,13,11,0.72)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(251,146,60,0.16)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const bucketMap = new Map(st.buckets.map((b) => [b.idx, b.num]));
+
+  // Draw stalls
+  for (let idx = 0; idx < N; idx++) {
+    const x = SX + idx * PITCH;
+    const cx = x + CELL / 2;
+    const ch = STR[idx];
+    const isCur = st.i === idx && !st.jump;
+    const isBucket = bucketMap.has(idx);
+    const isFed = st.fed.has(idx);
+    const isProbe = st.probe && st.probe.idx === idx;
+
+    K.roundRect(ctx, x, SY, CELL, SH, 14);
+    if (isBucket) {
+      ctx.fillStyle = K.hexAlpha(PAL.gold, 0.16);
+      ctx.strokeStyle = PAL.gold;
+      ctx.lineWidth = 3;
+    } else if (isProbe) {
+      ctx.fillStyle = K.hexAlpha(st.probe.ok ? PAL.mint : PAL.rose, 0.18);
+      ctx.strokeStyle = st.probe.ok ? PAL.mint : PAL.rose;
+      ctx.lineWidth = 3;
+    } else if (isFed) {
+      ctx.fillStyle = K.hexAlpha(PAL.mint, 0.12);
+      ctx.strokeStyle = K.hexAlpha(PAL.mint, 0.72);
+      ctx.lineWidth = 2.5;
+    } else {
+      ctx.fillStyle = PAL.stall;
+      ctx.strokeStyle = isCur ? PAL.accent : 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = isCur ? 3.5 : 1.5;
+    }
+    ctx.fill();
+    ctx.stroke();
+
+    // Contents
+    if (ch === 'H') {
+      drawHamsterIcon(cx, SY + SH / 2, isFed, isCur);
+    } else if (isBucket) {
+      const pulse = Math.max(0, 1 - Math.abs(Math.sin(t * 3)));
+      drawBucketIcon(cx, SY + SH / 2, bucketMap.get(idx), isCur ? 0 : pulse * 0.2);
+    } else {
+      ctx.fillStyle = isProbe ? (st.probe.ok ? PAL.mint : PAL.rose) : 'rgba(168,162,158,0.48)';
+      ctx.font = '700 34px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('.', cx, SY + SH / 2 - 4);
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillStyle = 'rgba(168,162,158,0.55)';
+      ctx.fillText('open', cx, SY + SH / 2 + 28);
+    }
+
+    // Blocked X stamp on right probe
+    if (isProbe && !st.probe.ok) {
+      ctx.strokeStyle = PAL.rose;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x + 12, SY + 12); ctx.lineTo(x + CELL - 12, SY + SH - 12);
+      ctx.moveTo(x + CELL - 12, SY + 12); ctx.lineTo(x + 12, SY + SH - 12);
+      ctx.stroke();
+    }
+
+    // Index number underneath
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `${isCur ? 700 : 600} 18px "Adwaita Mono", "Source Code Pro", monospace`;
+    ctx.fillStyle = isCur ? PAL.accent : PAL.muted;
+    ctx.fillText(String(idx), cx, SY + SH + 28);
+
+    // Current index pointer above stall when no jump arc overlaps
+    if (isCur) {
+      K.roundRect(ctx, cx - 34, SY - 58, 68, 34, 17);
+      ctx.fillStyle = K.hexAlpha(PAL.accent, 0.22);
+      ctx.fill();
+      ctx.strokeStyle = PAL.accent;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#fff7ed';
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`i=${idx}`, cx, SY - 40);
+      K.drawArrow(ctx, cx, SY - 22, cx, SY - 6, PAL.accent, 3, 8);
+    }
+  }
+
+  // Feed arcs showing each bucket feeding left & right hamsters
+  st.buckets.forEach((b) => {
+    const tgs = [];
+    if (b.idx - 1 >= 0 && STR[b.idx - 1] === 'H') tgs.push(b.idx - 1);
+    if (b.idx + 1 < N && STR[b.idx + 1] === 'H') tgs.push(b.idx + 1);
+    drawFeedBracket(b.idx, tgs);
+  });
+
+  // Rule Explanation Card (x:100..896, y:696..806)
+  K.roundRect(ctx, 100, 696, 796, 106, 18);
+  ctx.fillStyle = 'rgba(22,15,13,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(st.ruleCol, 0.55);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = st.ruleCol;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(st.ruleTitle, 130, 728);
+
+  ctx.fillStyle = '#f5f5f4';
+  ctx.font = '600 22px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(st.ruleBody, 130, 768);
+
+  // Impossible case footnote strip (y:832..896, strictly <= 920)
+  K.roundRect(ctx, 100, 832, 796, 58, 14);
+  ctx.fillStyle = st.showNeg1Focus ? K.hexAlpha(PAL.rose, 0.14) : 'rgba(255,255,255,0.035)';
+  ctx.fill();
+  ctx.strokeStyle = st.showNeg1Focus ? PAL.rose : 'rgba(251,113,133,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = PAL.rose;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('else branch:  "H"  |  "HH"  |  "HHH"  →  no \'.\' neighbor  →  return -1', 498, 862);
+  ctx.restore();
+
+  // Right code panel: 16 lines -> h=560 (y:250..810)
+  K.drawCodePanel(ctx, 960, 250, 896, 560, CODE, st.activeLine, PAL.accent, 'SOLUTION.CPP  •  GREEDY RIGHT-FIRST');
+
+  K.drawProgress(ctx, t, dur, PAL.accent);
+
+  const outroA = K.seg(t, 24.4, 25.1);
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Answer: 3 buckets',
+    subtitle: 'Buckets at indices [2, 4, 7] feed all 5 hamsters',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: PAL.accent,
+  });
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

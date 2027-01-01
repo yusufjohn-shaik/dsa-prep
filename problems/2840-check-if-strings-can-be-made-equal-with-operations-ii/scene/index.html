@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 2840 — Check if Strings Can be Made Equal II</title>
+<style>html,body{margin:0;background:#0a0710;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#160d20',
+  bg1: '#0a0710',
+  glow: 'rgba(56,189,248,0.10)',
+  grid: 'rgba(244,114,182,0.03)',
+};
+const EVEN_C = '#38bdf8';   // sky-cyan [::2]
+const ODD_C = '#f472b6';    // rose-magenta [1::2]
+const MATCH_C = '#22c55e';  // emerald True
+const SLATE = '#94a3b8';
+
+const S1 = 'aabcab';
+const S2 = 'bcaaab';
+const N = S1.length;
+
+// Exact parity slices & Counters
+const S1_EVEN = [0, 2, 4].map(i => S1[i]); // a, b, a
+const S2_EVEN = [0, 2, 4].map(i => S2[i]); // b, a, a
+const S1_ODD  = [1, 3, 5].map(i => S1[i]); // a, c, b
+const S2_ODD  = [1, 3, 5].map(i => S2[i]); // c, a, b
+
+const EVEN_C1 = { a: 2, b: 1, c: 0 };
+const EVEN_C2 = { a: 2, b: 1, c: 0 };
+const ODD_C1  = { a: 1, b: 1, c: 1 };
+const ODD_C2  = { a: 1, b: 1, c: 1 };
+
+const CODE = [
+  'class Solution:',
+  '  def checkStrings(self, s1: str, s2: str) -> bool:',
+  '    # 1. odd indexes: same elements in s1 and s2',
+  '    # 2. even indexes: same elements in s1 and s2',
+  '    return Counter(s1[::2]) == Counter(s2[::2]) \\',
+  '       and Counter(s1[1::2]) == Counter(s2[1::2])',
+];
+
+window.SCENE_DURATION = 24;
+window.PREVIEW_TIME = 14.5; // Both parity Counter chambers filled + EVEN == True
+window.SCENE_BEATS = [
+  { t: 0.4, label: 's1, s2 parity tags', sfx: 'step' },
+  { t: 2.8, label: '+2 hop invariant', sfx: 'tick' },
+  { t: 6.2, label: 'Split [::2] [1::2]', sfx: 'step' },
+  { t: 9.8, label: 'Count EVEN lanes', sfx: 'tick' },
+  { t: 12.6, label: 'EVEN match: True', sfx: 'chime' },
+  { t: 16.0, label: 'ODD match: True', sfx: 'chime' },
+  { t: 20.4, label: 'Return True', sfx: 'solved' },
+];
+
+function drawStringsPanel(t) {
+  const px = 74, py = 224, pw = 846, ph = 244;
+  ctx.save();
+  K.roundRect(ctx, px, py, pw, ph, 18);
+  ctx.fillStyle = 'rgba(22,14,34,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56,189,248,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = SLATE;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('PARITY INVARIANT  •  SWAPS ONLY JUMP BY EVEN (j − i)', px + 22, py + 22);
+
+  const bw = 82, gap = 24;
+  const startX = px + 148;
+  const y1 = py + 86;
+  const y2 = py + 172;
+  const bh = 54;
+
+  // Parity +2 hop arcs on s1 (highlighted from t = 2.6..9.0, soft afterwards)
+  const arcA = t < 2.5 ? 0 : K.easeOut(K.seg(t, 2.5, 3.3)) * (t > 9.0 ? 0.35 : 0.95);
+  if (arcA > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = arcA;
+    // Even arcs above s1: 0 <-> 2 <-> 4
+    const drawArc = (i, j, y, up, color) => {
+      const x1 = startX + i * (bw + gap) + bw / 2;
+      const x2 = startX + j * (bw + gap) + bw / 2;
+      const mid = (x1 + x2) / 2;
+      const ctrlY = y + (up ? -68 : 42);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      ctx.moveTo(x1, y);
+      ctx.quadraticCurveTo(mid, ctrlY, x2, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    };
+    drawArc(0, 2, y1 - 2, true, EVEN_C);
+    drawArc(2, 4, y1 - 2, true, EVEN_C);
+    // Odd arcs below s1: 1 <-> 3 <-> 5
+    drawArc(1, 3, y1 + bh + 2, false, ODD_C);
+    drawArc(3, 5, y1 + bh + 2, false, ODD_C);
+    ctx.restore();
+  }
+
+  // Row labels
+  ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillText('s1', startX - 30, y1 + bh / 2);
+  ctx.fillText('s2', startX - 30, y2 + bh / 2);
+
+  // Focus dimming during lane count phases
+  const focusEven = t >= 9.0 && t < 13.6;
+  const focusOdd  = t >= 13.6 && t < 17.6;
+
+  for (let i = 0; i < N; i++) {
+    const isEven = i % 2 === 0;
+    const col = isEven ? EVEN_C : ODD_C;
+    const bx = startX + i * (bw + gap);
+    const dim = (focusEven && !isEven) || (focusOdd && isEven);
+    const alpha = dim ? 0.30 : 1;
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Index badge between rows? Put above s1
+    ctx.textAlign = 'center';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = col;
+    ctx.fillText(`${i}`, bx + bw / 2, y1 - 15);
+
+    // s1 tile
+    K.roundRect(ctx, bx, y1, bw, bh, 12);
+    ctx.fillStyle = K.hexAlpha(col, 0.20);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(S1[i], bx + bw / 2, y1 + bh / 2 + 1);
+
+    // s2 tile
+    K.roundRect(ctx, bx, y2, bw, bh, 12);
+    ctx.fillStyle = K.hexAlpha(col, 0.14);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(S2[i], bx + bw / 2, y2 + bh / 2 + 1);
+
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawCounterChamber(x, y, w, h, title, slice1, slice2, c1, c2, color, fillP, matched) {
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 18);
+  ctx.fillStyle = 'rgba(22,14,34,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = matched ? MATCH_C : K.hexAlpha(color, 0.35);
+  ctx.lineWidth = matched ? 2.5 : 1.5;
+  ctx.stroke();
+
+  // Header pill inside chamber
+  K.drawPill(ctx, x + w / 2, y + 36, 250, 42, title, color);
+
+  // Extracted slices
+  ctx.textAlign = 'center';
+  ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillText(`s1: "${slice1.join('')}"   vs   s2: "${slice2.join('')}"`, x + w / 2, y + 84);
+
+  // Histogram bars for a, b, c
+  const letters = ['a', 'b', 'c'];
+  const baseY = y + 306;
+  const colW = 114;
+  const colStart = x + (w - colW * 3) / 2;
+  const unitH = 60;
+  const barW = 34;
+
+  // Baseline
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + 28, baseY);
+  ctx.lineTo(x + w - 28, baseY);
+  ctx.stroke();
+
+  // Legend
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = color;
+  ctx.textAlign = 'left';
+  ctx.fillText('■ s1', x + 36, y + 122);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillText('■ s2', x + 104, y + 122);
+
+  for (let i = 0; i < letters.length; i++) {
+    const ch = letters[i];
+    const cx = colStart + i * colW + colW / 2;
+    const v1 = c1[ch];
+    const v2 = c2[ch];
+
+    // Stacked unit blocks for s1
+    for (let u = 0; u < v1; u++) {
+      const segP = K.easeOut(K.clamp(fillP * 2 - u * 0.5));
+      if (segP <= 0.02) continue;
+      const by = baseY - (u + 1) * unitH + 6;
+      K.roundRect(ctx, cx - barW - 4, by + (1 - segP) * (unitH - 10), barW, (unitH - 10) * segP, 7);
+      ctx.fillStyle = K.hexAlpha(color, 0.42);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Stacked unit blocks for s2
+    for (let u = 0; u < v2; u++) {
+      const segP = K.easeOut(K.clamp(fillP * 2 - u * 0.5));
+      if (segP <= 0.02) continue;
+      const by = baseY - (u + 1) * unitH + 6;
+      K.roundRect(ctx, cx + 4, by + (1 - segP) * (unitH - 10), barW, (unitH - 10) * segP, 7);
+      ctx.fillStyle = 'rgba(226,232,240,0.32)';
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Count labels above bars when populated
+    if (fillP > 0.5) {
+      ctx.textAlign = 'center';
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      if (v1 > 0) {
+        ctx.fillStyle = color;
+        ctx.fillText(String(v1), cx - barW / 2 - 4, baseY - v1 * unitH - 12);
+      }
+      if (v2 > 0) {
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillText(String(v2), cx + barW / 2 + 4, baseY - v2 * unitH - 12);
+      }
+    }
+
+    // Letter label
+    ctx.textAlign = 'center';
+    ctx.fillStyle = v1 === 0 && v2 === 0 ? 'rgba(148,163,184,0.45)' : '#f8fafc';
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(ch, cx, baseY + 26);
+
+    // Per-letter equality check
+    if (matched) {
+      ctx.fillStyle = MATCH_C;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`${v1}=${v2}`, cx, baseY + 52);
+    }
+  }
+
+  // Bottom chamber verdict pill
+  if (matched) {
+    K.drawPill(ctx, x + w / 2, y + h - 32, 230, 40, '==  True  ✓', MATCH_C);
+  } else {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(148,163,184,0.55)';
+    ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(fillP > 0.1 ? 'counting…' : 'waiting…', x + w / 2, y + h - 32);
+  }
+
+  ctx.restore();
+}
+
+function drawBoolGateCard(evenMatch, oddMatch, bothDone) {
+  const x = 960, y = 594, w = 896, h = 292;
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 18);
+  ctx.fillStyle = 'rgba(22,14,34,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = bothDone ? MATCH_C : 'rgba(255,255,255,0.12)';
+  ctx.lineWidth = bothDone ? 2.5 : 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = EVEN_C;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('LIVE BOOLEAN EVALUATION', x + 24, y + 24);
+
+  const row = (ry, expr, state, col) => {
+    K.roundRect(ctx, x + 24, ry, w - 48, 56, 12);
+    ctx.fillStyle = state ? 'rgba(34,197,94,0.14)' : 'rgba(255,255,255,0.04)';
+    ctx.fill();
+    ctx.strokeStyle = state ? MATCH_C : K.hexAlpha(col, 0.35);
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(expr, x + 46, ry + 29);
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = state ? MATCH_C : '#94a3b8';
+    ctx.fillText(state ? 'True ✓' : '...', x + w - 46, ry + 29);
+  };
+
+  row(y + 52, 'Counter("aba") == Counter("baa")', evenMatch, EVEN_C);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('and', x + w / 2, y + 128);
+
+  row(y + 148, 'Counter("acb") == Counter("cab")', oddMatch, ODD_C);
+
+  // Final return badge
+  const fLabel = bothDone ? 'return  True' : 'return  ...';
+  K.drawPill(ctx, x + w / 2, y + 244, 300, 50, fLabel, bothDone ? MATCH_C : SLATE);
+
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 2840,
+    title: 'Check Strings Equal II',
+    tag: 'PARITY • COUNTER',
+    lang: 'Python3',
+    accent: EVEN_C,
+  });
+
+  const evenFill = K.seg(t, 6.2, 11.4);
+  const evenMatch = t >= 12.2;
+  const oddFill = K.seg(t, 12.2, 15.6);
+  const oddMatch = t >= 16.0;
+  const bothDone = evenMatch && oddMatch;
+
+  let activeLine = 0;
+  let caption = 's1 = "aabcab"  vs  s2 = "bcaaab" — even-distance swaps only';
+  if (t >= 2.5 && t < 6.0) {
+    activeLine = 2;
+    caption = 'Swaps jump by +2: even and odd indices never mix';
+  } else if (t >= 6.0 && t < 9.4) {
+    activeLine = 4;
+    caption = 'Slice into EVEN [::2] ("aba" vs "baa") and ODD [1::2]';
+  } else if (t >= 9.4 && t < 12.6) {
+    activeLine = 4;
+    caption = 'Count EVEN lane: {a:2, b:1} vs {a:2, b:1}';
+  } else if (t >= 12.6 && t < 16.0) {
+    activeLine = 5;
+    caption = 'EVEN matches! Now count ODD lane: {a:1, b:1, c:1}';
+  } else if (t >= 16.0 && t < 20.4) {
+    activeLine = 5;
+    caption = 'Both parity Counters match identically → return True';
+  } else if (t >= 20.4) {
+    activeLine = 4;
+    caption = 'True and True == True  •  O(n) parity check';
+  }
+
+  K.drawCaption(ctx, caption, bothDone ? MATCH_C : t >= 12.6 ? ODD_C : EVEN_C, 1);
+
+  drawStringsPanel(t);
+  drawCounterChamber(74, 484, 412, 428, 'EVEN  [::2]', S1_EVEN, S2_EVEN, EVEN_C1, EVEN_C2, EVEN_C, evenFill, evenMatch);
+  drawCounterChamber(508, 484, 412, 428, 'ODD  [1::2]', S1_ODD, S2_ODD, ODD_C1, ODD_C2, ODD_C, oddFill, oddMatch);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 320, CODE, activeLine, EVEN_C, 'YOUR SOLUTION  •  Python3');
+  drawBoolGateCard(evenMatch, oddMatch, bothDone);
+
+  const outroA = K.easeOut(K.seg(t, 20.4, 21.1));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'return True',
+    subtitle: 'Even {a:2, b:1} and Odd {a:1, b:1, c:1} both match',
+    time: 'O(n)',
+    space: 'O(n)',
+    accent: MATCH_C,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, EVEN_C);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

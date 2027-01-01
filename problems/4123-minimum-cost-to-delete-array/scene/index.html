@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 4123 — Minimum Cost to Delete Array</title>
+<style>html,body{margin:0;background:#120918;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Distinct palette: Deep Plum & Coral Neon
+const PAL = {
+  bg0: '#120918',
+  bg1: '#1e102b',
+  glow: 'rgba(251,113,133,0.10)',
+  grid: 'rgba(244,114,182,0.035)',
+};
+const CORAL = '#fb7185';
+const TEAL = '#2dd4bf';
+const GOLD = '#facc15';
+const SKY = '#38bdf8';
+const PLUM = '#c084fc';
+const SLATE = '#64748b';
+const MUTED = '#94a3b8';
+const INK = '#f8fafc';
+
+window.SCENE_DURATION = 28;
+window.PREVIEW_TIME = 18.2;
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Deletion Rule',      sfx: 'tick' },
+  { t: 3.4,  label: 'Clamp Endpoints',    sfx: 'step' },
+  { t: 6.4,  label: 'Slice middle',       sfx: 'step' },
+  { t: 8.6,  label: 'Collect Negatives',  sfx: 'tick' },
+  { t: 13.6, label: 'Add ns = -12',       sfx: 'step' },
+  { t: 16.0, label: 'Odd nc -> min(|x|)', sfx: 'chime' },
+  { t: 20.6, label: 'Deletion Proof',     sfx: 'chime' },
+  { t: 24.4, label: 'Solved: -2',         sfx: 'solved' },
+];
+
+// Exact user solution (solution.py)
+const CODE = [
+  'def minCost(self, nums: list[int]) -> int:',
+  '    n = len(nums)',
+  '    total = nums[0] + nums[n - 1]',
+  '    middle = nums[1:n - 1]',
+  '    ns = 0',
+  '    nc = 0',
+  '    for x in middle:',
+  '        if x < 0:',
+  '            ns += x',
+  '            nc += 1',
+  '    total += ns',
+  '    if nc % 2 == 1:',
+  '        total += min(abs(x) for x in middle)',
+  '    return total',
+];
+
+// Verified concrete example: nums = [3, -7, 2, -4, -1, 6]
+// Brute-force optimal deletion cost = -2
+const NUMS = [3, -7, 2, -4, -1, 6];
+const MID = [-7, 2, -4, -1];
+const ABS_MID = [7, 2, 4, 1];
+const N = 6;
+
+const TILE_W = 104;
+const TILE_H = 70;
+const TILE_GAP = 18;
+const TILE_X0 = 140; // 140 + 6*104 + 5*18 = 140 + 714 = 854 <= 922
+const TILE_Y = 310;
+
+function getTimeline(t) {
+  if (t < 3.4) {
+    return {
+      phase: 'intro', activeLine: 0, clampEnds: false, showMid: false,
+      scanIdx: -1, negTaken: [false, false, false, false], ns: 0, nc: 0,
+      addedNs: false, total: 0, showAbs: false, lockedMin: false,
+      proofStep: 0, showFinal: false,
+      caption: 'Delete subarray len>=2; cost = first+last. Minimize total',
+    };
+  }
+  if (t < 6.4) {
+    return {
+      phase: 'ends', activeLine: 2, clampEnds: true, showMid: false,
+      scanIdx: -1, negTaken: [false, false, false, false], ns: 0, nc: 0,
+      addedNs: false, total: 9, showAbs: false, lockedMin: false,
+      proofStep: 0, showFinal: false,
+      caption: 'Endpoints always pay: total = nums[0] + nums[5] = 3 + 6 = 9',
+    };
+  }
+  if (t < 8.4) {
+    return {
+      phase: 'slice', activeLine: 3, clampEnds: true, showMid: true,
+      scanIdx: -1, negTaken: [false, false, false, false], ns: 0, nc: 0,
+      addedNs: false, total: 9, showAbs: false, lockedMin: false,
+      proofStep: 0, showFinal: false,
+      caption: 'Slice interior: middle = nums[1:5] = [-7, 2, -4, -1]',
+    };
+  }
+  if (t < 13.6) {
+    const idx = Math.min(3, Math.floor((t - 8.4) / 1.25));
+    const taken = [idx >= 0, false, idx >= 2, idx >= 3];
+    const ns = (taken[0] ? -7 : 0) + (taken[2] ? -4 : 0) + (taken[3] ? -1 : 0);
+    const nc = (taken[0] ? 1 : 0) + (taken[2] ? 1 : 0) + (taken[3] ? 1 : 0);
+    const x = MID[idx];
+    return {
+      phase: 'scan', activeLine: x < 0 ? 8 : 7, clampEnds: true, showMid: true,
+      scanIdx: idx, negTaken: taken, ns, nc,
+      addedNs: false, total: 9, showAbs: false, lockedMin: false,
+      proofStep: 0, showFinal: false,
+      caption: x < 0
+        ? `x = ${x} < 0: collect!   ns = ${ns},  nc = ${nc}`
+        : `x = ${x} >= 0: skip (adding positives raises cost)`,
+    };
+  }
+  if (t < 16.0) {
+    return {
+      phase: 'addNs', activeLine: 10, clampEnds: true, showMid: true,
+      scanIdx: -1, negTaken: [true, false, true, true], ns: -12, nc: 3,
+      addedNs: true, total: -3, showAbs: false, lockedMin: false,
+      proofStep: 0, showFinal: false,
+      caption: 'Add all middle negatives: total = 9 + (-12) = -3',
+    };
+  }
+  if (t < 20.4) {
+    const locked = t >= 17.5;
+    return {
+      phase: 'parity', activeLine: locked ? 12 : 11, clampEnds: true, showMid: true,
+      scanIdx: -1, negTaken: [true, false, true, true], ns: -12, nc: 3,
+      addedNs: true, total: locked ? -2 : -3, showAbs: true, lockedMin: locked,
+      proofStep: 0, showFinal: false,
+      caption: locked
+        ? 'min(|-7|, |2|, |-4|, |-1|) = 1  ->  total = -3 + 1 = -2'
+        : 'nc = 3 is ODD! Check |x| to drop one neg or add one pos',
+    };
+  }
+  if (t < 24.4) {
+    const step = t < 22.4 ? 1 : 2;
+    return {
+      phase: 'proof', activeLine: 13, clampEnds: true, showMid: true,
+      scanIdx: -1, negTaken: [true, false, true, true], ns: -12, nc: 3,
+      addedNs: true, total: -2, showAbs: true, lockedMin: true,
+      proofStep: step, showFinal: true,
+      caption: step === 1
+        ? 'Step 1: delete [-7, 2, -4]  ->  cost = -7 + (-4) = -11'
+        : 'Step 2: delete [3, -1, 6]   ->  cost = 3 + 6 = 9  (sum = -2)',
+    };
+  }
+  return {
+    phase: 'done', activeLine: 13, clampEnds: true, showMid: true,
+    scanIdx: -1, negTaken: [true, false, true, true], ns: -12, nc: 3,
+    addedNs: true, total: -2, showAbs: true, lockedMin: true,
+    proofStep: 2, showFinal: true,
+    caption: 'Done! Minimum cost to delete array = -2',
+  };
+}
+
+function drawArrayCard(st) {
+  // x:72..922, y:218..480
+  K.roundRect(ctx, 72, 218, 850, 262, 18);
+  ctx.fillStyle = 'rgba(22,12,32,0.90)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(251,113,133,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = CORAL;
+  ctx.fillText('ARRAY POLARITY FILTER', 96, 240);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = SKY;
+  ctx.fillText('n = 6   •   nums = [3, -7, 2, -4, -1, 6]', 896, 240);
+
+  // Dashed container around middle slice nums[1:5]
+  if (st.showMid) {
+    const mx = TILE_X0 + (TILE_W + TILE_GAP) - 10;
+    const mw = 4 * TILE_W + 3 * TILE_GAP + 20;
+    K.roundRect(ctx, mx, TILE_Y - 26, mw, TILE_H + 38, 14);
+    ctx.fillStyle = K.hexAlpha(PLUM, 0.08);
+    ctx.fill();
+    ctx.strokeStyle = K.hexAlpha(PLUM, 0.55);
+    ctx.lineWidth = 2;
+    ctx.setLineDash([7, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PLUM;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('middle = nums[1:5]', mx + mw / 2, TILE_Y - 12);
+  }
+
+  // Draw the 6 array tiles
+  for (let i = 0; i < N; i++) {
+    const x = TILE_X0 + i * (TILE_W + TILE_GAP);
+    const val = NUMS[i];
+    const isEnd = i === 0 || i === N - 1;
+    const midIdx = i - 1;
+    const isScanning = midIdx === st.scanIdx;
+    const isNegPicked = !isEnd && st.negTaken[midIdx];
+    const isMinAbs = st.lockedMin && i === 4; // -1
+
+    // End clamp brackets on idx 0 and idx 5
+    if (isEnd && st.clampEnds) {
+      K.roundRect(ctx, x - 7, TILE_Y - 10, TILE_W + 14, TILE_H + 20, 14);
+      ctx.fillStyle = K.hexAlpha(SKY, 0.14);
+      ctx.fill();
+      ctx.strokeStyle = SKY;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = SKY;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('CLAMP', x + TILE_W / 2, TILE_Y - 22);
+    }
+
+    K.roundRect(ctx, x, TILE_Y, TILE_W, TILE_H, 12);
+    let fill = 'rgba(30,20,46,0.92)';
+    let stroke = 'rgba(148,163,184,0.35)';
+    let lw = 1.8;
+    if (isEnd && st.clampEnds) {
+      fill = K.hexAlpha(SKY, 0.24);
+      stroke = SKY;
+      lw = 2.8;
+    } else if (isMinAbs) {
+      fill = K.hexAlpha(GOLD, 0.26);
+      stroke = GOLD;
+      lw = 3.2;
+    } else if (isNegPicked) {
+      fill = K.hexAlpha(CORAL, 0.24);
+      stroke = CORAL;
+      lw = 2.6;
+    } else if (isScanning) {
+      fill = K.hexAlpha(TEAL, 0.22);
+      stroke = TEAL;
+      lw = 3.0;
+    }
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lw;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = INK;
+    ctx.font = '700 30px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(String(val), x + TILE_W / 2, TILE_Y + TILE_H / 2 - 4);
+
+    ctx.fillStyle = isMinAbs ? GOLD : (isNegPicked ? '#fecdd3' : MUTED);
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`[${i}]`, x + TILE_W / 2, TILE_Y + TILE_H - 13);
+
+    // Below middle tiles: either negative tag or |x| magnitude gauge
+    if (!isEnd && st.showAbs) {
+      const gx = x + TILE_W / 2;
+      const absV = ABS_MID[midIdx];
+      const maxBarH = 54;
+      const bh = (absV / 7) * maxBarH;
+      const by = 456 - bh;
+      K.roundRect(ctx, gx - 24, by, 48, bh, 6);
+      ctx.fillStyle = isMinAbs ? K.hexAlpha(GOLD, 0.48) : 'rgba(148,163,184,0.22)';
+      ctx.fill();
+      ctx.strokeStyle = isMinAbs ? GOLD : 'rgba(148,163,184,0.45)';
+      ctx.lineWidth = isMinAbs ? 2.4 : 1.2;
+      ctx.stroke();
+
+      ctx.fillStyle = isMinAbs ? GOLD : '#cbd5e1';
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`|${val}|=${absV}`, gx, 469);
+    } else if (!isEnd && isNegPicked) {
+      ctx.fillStyle = CORAL;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('x < 0 ✓', x + TILE_W / 2, TILE_Y + TILE_H + 22);
+    } else if (!isEnd && isScanning && val >= 0) {
+      ctx.fillStyle = TEAL;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('skip ≥ 0', x + TILE_W / 2, TILE_Y + TILE_H + 22);
+    } else if (isEnd && st.clampEnds) {
+      ctx.fillStyle = SKY;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('always', x + TILE_W / 2, TILE_Y + TILE_H + 26);
+    }
+  }
+
+  // Min(|x|) winner badge
+  if (st.lockedMin) {
+    const x4 = TILE_X0 + 4 * (TILE_W + TILE_GAP) + TILE_W / 2;
+    ctx.save();
+    K.roundRect(ctx, x4 - 50, TILE_Y - 52, 100, 22, 11);
+    ctx.fillStyle = GOLD;
+    ctx.fill();
+    ctx.fillStyle = '#120918';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('MIN |x|', x4, TILE_Y - 41);
+    ctx.restore();
+  }
+}
+
+function drawDashboardCard(st) {
+  // x:72..922, y:498..672
+  K.roundRect(ctx, 72, 498, 850, 174, 18);
+  ctx.fillStyle = 'rgba(22,12,32,0.90)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(192,132,252,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Left half: Running equation boxes
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = PLUM;
+  ctx.fillText('RUNNING COST ACCUMULATOR', 96, 526);
+
+  const boxes = [
+    { label: 'ends',     val: st.clampEnds ? '+9' : '—',   col: SKY,   x: 96,  w: 112 },
+    { label: 'ns (<0)',  val: st.nc > 0 ? String(st.ns) : '0', col: CORAL, x: 234, w: 120 },
+    { label: 'parity',   val: st.lockedMin ? '+1' : '0',   col: GOLD,  x: 380, w: 112 },
+    { label: 'total',    val: st.clampEnds ? String(st.total) : '0', col: st.showFinal ? TEAL : INK, x: 520, w: 120 },
+  ];
+
+  // Operator glyphs between boxes
+  ctx.textAlign = 'center';
+  ctx.fillStyle = MUTED;
+  ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('+', 221, 594);
+  ctx.fillText('+', 367, 594);
+  ctx.fillText('=', 506, 594);
+
+  boxes.forEach((b) => {
+    K.roundRect(ctx, b.x, 552, b.w, 84, 12);
+    ctx.fillStyle = K.hexAlpha(b.col, b.label === 'total' && st.showFinal ? 0.24 : 0.12);
+    ctx.fill();
+    ctx.strokeStyle = b.col;
+    ctx.lineWidth = (b.label === 'total' && st.showFinal) ? 2.8 : 1.8;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = b.col;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(b.label, b.x + b.w / 2, 573);
+    ctx.fillStyle = INK;
+    ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(b.val, b.x + b.w / 2, 608);
+  });
+
+  // Right subpanel: Parity Wheel for nc
+  ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(664, 520);
+  ctx.lineTo(664, 650);
+  ctx.stroke();
+
+  const px = 794;
+  ctx.textAlign = 'center';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = MUTED;
+  ctx.fillText('NEGATIVE COUNT nc', px, 526);
+
+  const isOdd = st.nc % 2 === 1;
+  const fixedEven = st.lockedMin;
+  const wheelCol = fixedEven ? TEAL : (isOdd ? CORAL : TEAL);
+  const wheelText = fixedEven ? 'FIXED: EVEN' : (isOdd ? 'ODD  (fix!)' : 'EVEN  (ok)');
+
+  ctx.fillStyle = INK;
+  ctx.font = '700 42px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(`nc = ${st.nc}`, px, 582);
+
+  K.drawPill(ctx, px, 634, 224, 40, wheelText, wheelCol);
+}
+
+function drawProofCard(st) {
+  // x:72..922, y:690..912
+  K.roundRect(ctx, 72, 690, 850, 222, 18);
+  ctx.fillStyle = 'rgba(22,12,32,0.90)';
+  ctx.fill();
+  ctx.strokeStyle = st.proofStep > 0 ? K.hexAlpha(TEAL, 0.45) : 'rgba(148,163,184,0.18)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = TEAL;
+  ctx.fillText('WHY min(|x|) WORKS  •  ACTUAL 2-STEP DELETION PROOF', 96, 718);
+
+  if (st.proofStep === 0) {
+    // Insight explanation before proof animates
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '600 19px "Adwaita Sans", "Inter", sans-serif';
+    ctx.fillText('Every deletion picks 2 endpoints — so internal picks MUST be EVEN.', 497, 790);
+    ctx.fillStyle = GOLD;
+    ctx.font = '600 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('Drop largest neg (-1) adds +1  vs  Include smallest pos (+2) adds +2', 497, 838);
+    ctx.fillStyle = MUTED;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('=>  Minimum penalty is always  min(abs(x) for x in middle)', 497, 876);
+    return;
+  }
+
+  // Step 1 row
+  const s1Y = 768;
+  ctx.textAlign = 'left';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = CORAL;
+  ctx.fillText('Step 1:', 96, s1Y);
+
+  const s1Arr = ['3', '-7', '2', '-4', '-1', '6'];
+  s1Arr.forEach((v, i) => {
+    const bx = 190 + i * 74;
+    const del = i >= 1 && i <= 3;
+    const end = i === 1 || i === 3;
+    K.roundRect(ctx, bx, s1Y - 22, 62, 44, 9);
+    ctx.fillStyle = end ? K.hexAlpha(CORAL, 0.34) : (del ? K.hexAlpha(CORAL, 0.14) : 'rgba(30,41,59,0.55)');
+    ctx.fill();
+    ctx.strokeStyle = end ? CORAL : (del ? K.hexAlpha(CORAL, 0.6) : 'rgba(148,163,184,0.22)');
+    ctx.lineWidth = end ? 2.4 : 1.2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = INK;
+    ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(v, bx + 31, s1Y + 1);
+  });
+  ctx.textAlign = 'left';
+  ctx.fillStyle = CORAL;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('cost = -7 + (-4) = -11', 650, s1Y + 1);
+
+  // Step 2 row
+  if (st.proofStep >= 2) {
+    const s2Y = 838;
+    ctx.fillStyle = SKY;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('Step 2:', 96, s2Y);
+
+    const s2Arr = ['3', '-1', '6'];
+    s2Arr.forEach((v, i) => {
+      const bx = 264 + i * 96;
+      const end = i === 0 || i === 2;
+      K.roundRect(ctx, bx, s2Y - 22, 74, 44, 9);
+      ctx.fillStyle = end ? K.hexAlpha(SKY, 0.30) : K.hexAlpha(GOLD, 0.14);
+      ctx.fill();
+      ctx.strokeStyle = end ? SKY : GOLD;
+      ctx.lineWidth = end ? 2.4 : 1.6;
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = end ? INK : GOLD;
+      ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(v, bx + 37, s2Y + 1);
+    });
+    ctx.textAlign = 'left';
+    ctx.fillStyle = SKY;
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('cost = 3 + 6 = +9', 650, s2Y + 1);
+
+    // Grand total line
+    ctx.textAlign = 'center';
+    ctx.fillStyle = TEAL;
+    ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('Total = -11 + 9 = -2   (element -1 swallowed for FREE!)', 497, 886);
+  }
+}
+
+window.renderFrame = function (t) {
+  ctx.clearRect(0, 0, K.W, K.H);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 4123,
+    title: 'Minimum Cost to Delete Array',
+    tag: 'HARD • GREEDY PARITY',
+    lang: 'Python3',
+    accent: CORAL,
+  });
+
+  const st = getTimeline(t);
+  K.drawCaption(ctx, st.caption, st.lockedMin ? GOLD : (st.showFinal ? TEAL : CORAL), 1);
+
+  drawArrayCard(st);
+  drawDashboardCard(st);
+  drawProofCard(st);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 610, CODE, st.activeLine, CORAL, 'YOUR SOLUTION  •  solution.py');
+
+  ctx.save();
+  ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = MUTED;
+  ctx.textAlign = 'center';
+  ctx.fillText('nums = [3, -7, 2, -4, -1, 6]   →   total = -2', 1408, 890);
+  ctx.restore();
+
+  const outroA = K.easeOut(K.seg(t, 24.4, 25.0));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Minimum Cost = -2',
+    subtitle: 'ends (9) + negs (-12) + min(|mid|) (+1) = -2',
+    time: 'O(n)',
+    space: 'O(n)',
+    accent: CORAL,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, CORAL);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

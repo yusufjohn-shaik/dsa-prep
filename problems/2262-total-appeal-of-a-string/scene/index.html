@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 2262 — Total Appeal of A String</title>
+<style>html,body{margin:0;background:#100c0b;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Palette: Warm Espresso Charcoal / Emerald-Rose-Amber
+const PAL = {
+  bg0: '#110c0b',
+  bg1: '#1e1412',
+  glow: 'rgba(16,185,129,0.09)',
+  grid: 'rgba(251,191,36,0.032)',
+};
+const EMERALD = '#10b981'; // +1 gained substrings
+const ROSE    = '#f43f5e'; // duplicate blocked / shadow wall
+const AMBER   = '#fbbf24'; // active char & total res
+const STONE   = '#94a3b8';
+
+window.SCENE_DURATION = 30;
+window.PREVIEW_TIME   = 19.6; // mid-trace at i=4 ('a' seen@0): shows shadow barrier + 4 emerald +1 lifts!
+
+// Verbatim user solution (13 lines, max 45 chars)
+const CODE = [
+  'class Solution:',
+  '  def appealSum(self, s: str) -> int:',
+  '    lastSeenMap = {s[0]: 0}',
+  '    prev, curr, res = 1, 0, 1',
+  '    for i in range(1, len(s)):',
+  '      if s[i] in lastSeenMap:',
+  '        curr = prev + (i - lastSeenMap[s[i]])',
+  '      else:',
+  '        curr = prev + (i + 1)',
+  '      res += curr',
+  '      prev = curr',
+  '      lastSeenMap[s[i]] = i',
+  '    return res',
+];
+
+const S = 'abbca';
+
+// Verified per-column distinct counts for substrings s[l..i]
+// Column i has rows l = 0..i (top = l=0 longest suffix, bottom = l=i single char)
+const COLS = [
+  { i: 0, ch: 'a', seen: null, prev: 0, gain: 1, curr: 1, res: 1,  counts: [1],           mapAfter: { a: 0 } },
+  { i: 1, ch: 'b', seen: null, prev: 1, gain: 2, curr: 3, res: 4,  counts: [2, 1],        mapAfter: { a: 0, b: 1 } },
+  { i: 2, ch: 'b', seen: 1,    prev: 3, gain: 1, curr: 4, res: 8,  counts: [2, 1, 1],     mapAfter: { a: 0, b: 2 } },
+  { i: 3, ch: 'c', seen: null, prev: 4, gain: 4, curr: 8, res: 16, counts: [3, 2, 2, 1],  mapAfter: { a: 0, b: 2, c: 3 } },
+  { i: 4, ch: 'a', seen: 0,    prev: 8, gain: 4, curr: 12, res: 28, counts: [3, 3, 3, 2, 1], mapAfter: { a: 4, b: 2, c: 3 } },
+];
+
+const PHASES = [
+  {
+    t0: 0.0, t1: 3.4, step: 0, line: 3, accent: AMBER,
+    cap: 'Init i=0 ("a"): prev=1, res=1, lastSeenMap={a:0}',
+    subPhase: 'done',
+  },
+  {
+    t0: 3.4, t1: 7.4, step: 1, line: 8, accent: EMERALD,
+    cap: 'i=1 ("b" new): +2 substrings gain -> curr = 1 + 2 = 3',
+    subPhase: 'gain',
+  },
+  {
+    t0: 7.4, t1: 12.0, step: 2, line: 6, accent: ROSE,
+    cap: 'i=2 ("b" seen@1): only l>1 gains -> curr = 3 + (2-1) = 4',
+    subPhase: 'gain',
+  },
+  {
+    t0: 12.0, t1: 16.4, step: 3, line: 8, accent: EMERALD,
+    cap: 'i=3 ("c" new): all 4 substrings gain -> curr = 4 + 4 = 8',
+    subPhase: 'gain',
+  },
+  {
+    t0: 16.4, t1: 21.8, step: 4, line: 6, accent: ROSE,
+    cap: 'i=4 ("a" seen@0): l=0 blocked -> curr = 8 + (4-0) = 12',
+    subPhase: 'gain',
+  },
+  {
+    t0: 21.8, t1: 30.0, step: 4, line: 12, accent: EMERALD,
+    cap: 'Sum column totals: 1 + 3 + 4 + 8 + 12 = 28',
+    subPhase: 'done', done: true,
+  },
+];
+
+window.SCENE_BEATS = [
+  { t: 0.2,  label: 'Init i=0 ("a")',   sfx: 'tick' },
+  { t: 3.5,  label: 'i=1 "b": +2 new',  sfx: 'chime' },
+  { t: 7.5,  label: 'i=2 "b" blocked',  sfx: 'error' },
+  { t: 12.1, label: 'i=3 "c": +4 new',  sfx: 'chime' },
+  { t: 16.5, label: 'i=4 "a" seen@0',   sfx: 'step' },
+  { t: 21.9, label: 'Total res = 28',   sfx: 'solved' },
+];
+
+function getPhase(t) {
+  for (let i = PHASES.length - 1; i >= 0; i--) {
+    if (t >= PHASES[i].t0) return { ph: PHASES[i], p: K.seg(t, PHASES[i].t0, PHASES[i].t1) };
+  }
+  return { ph: PHASES[0], p: 0 };
+}
+
+function drawTopTape(ctx, col, p, done) {
+  const tileW = 86;
+  const gap = 22;
+  const totalW = S.length * tileW + (S.length - 1) * gap; // 518
+  const startX = 112;
+  const y = 248;
+
+  ctx.save();
+  // Section label
+  ctx.fillStyle = AMBER;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('s = "abbca"', startX, 229);
+
+  // Draw duplicate collision arc from seen index to current i
+  if (!done && col.seen !== null) {
+    const x1 = startX + col.seen * (tileW + gap) + tileW / 2;
+    const x2 = startX + col.i * (tileW + gap) + tileW / 2;
+    const midX = (x1 + x2) / 2;
+    const arcH = 26 + (col.i - col.seen) * 6;
+    const ap = K.easeOut(Math.min(1, p * 2.2));
+    ctx.save();
+    ctx.strokeStyle = ROSE;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 5]);
+    ctx.globalAlpha = ap;
+    ctx.beginPath();
+    ctx.moveTo(x1, y + 66);
+    ctx.quadraticCurveTo(midX, y + 66 + arcH, x2, y + 66);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const lbl = `seen @ ${col.seen}`;
+    K.roundRect(ctx, midX - 58, 326, 116, 26, 13);
+    ctx.fillStyle = '#1d0d10';
+    ctx.fill();
+    ctx.strokeStyle = ROSE;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = ROSE;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, midX, 340);
+    ctx.restore();
+  }
+
+  for (let i = 0; i < S.length; i++) {
+    const tx = startX + i * (tileW + gap);
+    const isCurr = !done && i === col.i;
+    const isSeen = !done && col.seen === i;
+    const visited = i <= col.i;
+
+    K.roundRect(ctx, tx, y, tileW, 64, 14);
+    if (isCurr) {
+      ctx.fillStyle = K.hexAlpha(col.seen !== null ? ROSE : EMERALD, 0.24);
+    } else if (isSeen) {
+      ctx.fillStyle = K.hexAlpha(ROSE, 0.16);
+    } else if (visited) {
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    } else {
+      ctx.fillStyle = 'rgba(15,23,42,0.45)';
+    }
+    ctx.fill();
+    ctx.strokeStyle = isCurr
+      ? (col.seen !== null ? ROSE : EMERALD)
+      : isSeen ? ROSE
+      : visited ? 'rgba(251,191,36,0.35)' : 'rgba(148,163,184,0.18)';
+    ctx.lineWidth = isCurr || isSeen ? 3 : 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = visited || isCurr ? '#f8fafc' : 'rgba(148,163,184,0.4)';
+    ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(S[i], tx + tileW / 2, y + 33);
+
+    // index badge inside top-left
+    ctx.fillStyle = isCurr ? AMBER : STONE;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(String(i), tx + 16, y + 15);
+  }
+
+  // Right-side variable cards (x: 660..920)
+  const vx = 664;
+  K.roundRect(ctx, vx, 224, 254, 108, 16);
+  ctx.fillStyle = 'rgba(15,12,11,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(251,191,36,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const vars = [
+    ['prev', String(col.prev), '#cbd5e1'],
+    ['curr', String(col.curr), col.seen !== null && !done ? ROSE : EMERALD],
+    ['res',  String(col.res),  AMBER],
+  ];
+  vars.forEach(([k, v, c], idx) => {
+    const cx = vx + 44 + idx * 83;
+    ctx.fillStyle = STONE;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(k, cx, 252);
+    ctx.fillStyle = c;
+    ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(v, cx, 294);
+  });
+  ctx.restore();
+}
+
+function drawContributionMatrix(ctx, col, p, done) {
+  // Stage card: x: 70..922, y: 360..760
+  ctx.save();
+  K.roundRect(ctx, 70, 360, 852, 400, 20);
+  ctx.fillStyle = 'rgba(20,14,12,0.78)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(251,191,36,0.16)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = EMERALD;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('SUBSTRING APPEAL MATRIX  —  cell (l, i) = distinct chars in s[l..i]', 94, 388);
+
+  const cellW = 118;
+  const cellH = 46;
+  const gapX = 24;
+  const gapY = 9;
+  const gridX = 166;
+  const gridY = 416;
+
+  // Row labels l = 0..4
+  for (let l = 0; l < 5; l++) {
+    const ry = gridY + l * (cellH + gapY) + cellH / 2;
+    ctx.fillStyle = (!done && col.seen !== null && l <= col.seen && l <= col.i) ? ROSE : STONE;
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`l=${l}`, gridX - 20, ry);
+  }
+
+  // Columns 0..4
+  for (let ci = 0; ci <= col.i; ci++) {
+    const c = COLS[ci];
+    const cx = gridX + ci * (cellW + gapX);
+    const isActive = !done && ci === col.i;
+    const reveal = isActive ? K.easeOut(Math.min(1, p * 2.0)) : 1;
+
+    for (let l = 0; l <= ci; l++) {
+      const cy = gridY + l * (cellH + gapY);
+      const blocked = c.seen !== null && l <= c.seen;
+      const gained = !blocked;
+      const subStr = S.slice(l, ci + 1);
+      const val = c.counts[l];
+
+      ctx.save();
+      ctx.globalAlpha = isActive ? K.lerp(0.2, 1, reveal) : 0.92;
+      K.roundRect(ctx, cx, cy, cellW, cellH, 10);
+      if (isActive) {
+        ctx.fillStyle = gained ? K.hexAlpha(EMERALD, 0.28) : K.hexAlpha(ROSE, 0.22);
+        ctx.strokeStyle = gained ? EMERALD : ROSE;
+        ctx.lineWidth = 2.5;
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.05)';
+        ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+        ctx.lineWidth = 1.5;
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      // Substring text on left, appeal count on right
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(subStr, cx + 12, cy + cellH / 2 + 1);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = isActive ? (gained ? EMERALD : ROSE) : AMBER;
+      ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(String(val), cx + cellW - 12, cy + cellH / 2 + 1);
+
+      // Tiny +1 or +0 badge on active column right edge
+      if (isActive && ci > 0) {
+        ctx.textAlign = 'left';
+        ctx.fillStyle = gained ? EMERALD : ROSE;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(gained ? '+1' : '+0', cx + cellW + 5, cy + cellH / 2 + 1);
+      }
+      ctx.restore();
+    }
+
+    // Shadow barrier horizontal divider right below l = seen
+    if (isActive && c.seen !== null) {
+      const wallY = gridY + (c.seen + 1) * (cellH + gapY) - gapY / 2;
+      ctx.save();
+      ctx.strokeStyle = ROSE;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(cx - 10, wallY);
+      ctx.lineTo(cx + cellW + 10, wallY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // Column sum footer = curr
+    const sumY = 728;
+    K.roundRect(ctx, cx, sumY - 19, cellW, 38, 12);
+    ctx.fillStyle = (isActive || done) ? K.hexAlpha(AMBER, 0.2) : 'rgba(15,23,42,0.75)';
+    ctx.fill();
+    ctx.strokeStyle = (isActive || done) ? AMBER : 'rgba(148,163,184,0.28)';
+    ctx.lineWidth = isActive ? 2.5 : 1.5;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`Σ = ${c.curr}`, cx + cellW / 2, sumY + 1);
+  }
+  ctx.restore();
+}
+
+function drawMapAndEquation(ctx, col, done) {
+  // Bottom strip: x: 70..922, y: 780..910
+  ctx.save();
+  // Left: lastSeenMap ledger
+  K.roundRect(ctx, 70, 780, 390, 126, 18);
+  ctx.fillStyle = 'rgba(20,14,12,0.86)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = AMBER;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('lastSeenMap  (updated after step)', 92, 808);
+
+  const keys = Object.keys(col.mapAfter);
+  keys.forEach((ch, idx) => {
+    const px = 140 + idx * 116;
+    const isUpdated = !done && ch === col.ch;
+    K.drawPill(ctx, px, 862, 102, 46, `${ch}:${col.mapAfter[ch]}`, isUpdated ? (col.seen !== null ? ROSE : EMERALD) : '#94a3b8');
+  });
+
+  // Right: running equation bar
+  K.roundRect(ctx, 480, 780, 442, 126, 18);
+  ctx.fillStyle = 'rgba(20,14,12,0.86)';
+  ctx.fill();
+  ctx.strokeStyle = done ? EMERALD : K.hexAlpha(EMERALD, 0.3);
+  ctx.lineWidth = done ? 2.5 : 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = EMERALD;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(done ? 'FINAL APPEAL SUM' : 'RECURRENCE AT CURRENT i', 502, 808);
+
+  ctx.textAlign = 'center';
+  if (done) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 26px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('1 + 3 + 4 + 8 + 12 = 28', 701, 862);
+  } else if (col.i === 0) {
+    ctx.fillStyle = AMBER;
+    ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('curr = 1   •   res = 1', 701, 862);
+  } else if (col.seen !== null) {
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`${col.prev} + (${col.i} - ${col.seen}) = ${col.curr}`, 701, 850);
+    ctx.fillStyle = ROSE;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`+${col.gain} gained  •  ${col.seen + 1} blocked`, 701, 882);
+  } else {
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`${col.prev} + (${col.i} + 1) = ${col.curr}`, 701, 850);
+    ctx.fillStyle = EMERALD;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`all ${col.gain} suffixes gain +1`, 701, 882);
+  }
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  const { ph, p } = getPhase(t);
+  const col = COLS[ph.step];
+
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 2262,
+    title: 'Total Appeal of A String',
+    tag: 'Contribution DP',
+    lang: 'Python3',
+    accent: EMERALD,
+  });
+
+  K.drawCaption(ctx, ph.cap, ph.accent, 1);
+  drawTopTape(ctx, col, p, ph.done);
+  drawContributionMatrix(ctx, col, p, ph.done);
+  drawMapAndEquation(ctx, col, ph.done);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 560, CODE, ph.line, ph.accent, 'YOUR SOLUTION  •  solution.py');
+
+  // Crisp takeaway bar below code panel
+  ctx.save();
+  K.roundRect(ctx, 960, 830, 896, 76, 16);
+  ctx.fillStyle = ph.done ? K.hexAlpha(EMERALD, 0.16) : 'rgba(20,14,12,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = ph.done ? EMERALD : 'rgba(251,191,36,0.25)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = ph.done ? EMERALD : '#e2e8f0';
+  ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(
+    ph.done
+      ? 'return 28   (every char adds +1 only back to lastSeenMap[s[i]])'
+      : `res running total = ${col.res}  (cols 0..${col.i})`,
+    1408,
+    869
+  );
+  ctx.restore();
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, EMERALD);
+
+  const outroA = K.easeOut(K.seg(t, 26.4, 27.1));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Total Appeal = 28',
+    subtitle: 's = "abbca"  •  at most 26 keys in lastSeenMap',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: EMERALD,
+  });
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

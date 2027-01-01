@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 2088 — Count Fertile Pyramids in a Land</title>
+<style>html,body{margin:0;background:#100c08;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#100c08',
+  bg1: '#1c150e',
+  glow: 'rgba(245,158,11,0.095)',
+  grid: 'rgba(245,158,11,0.032)',
+};
+
+const C_BARREN = '#1e2124';
+const C_FERTILE = '#34d399';
+const C_INV = '#fb923c';  // Terracotta (Pass 1: inverted ▼)
+const C_GOLD = '#f59e0b'; // Sandstone gold (h=2)
+const C_PEAK = '#fde047'; // Sunlit amber (h=3 peak)
+const C_SLATE = '#a8a29e';
+
+// Classic iconic 3x5 pyramid grid
+const GRID = [
+  [0, 0, 1, 0, 0], // r0
+  [0, 1, 1, 1, 0], // r1
+  [1, 1, 1, 1, 1], // r2
+];
+const M = 3;
+const N = 5;
+
+// Exact user C++ code (16 lines, <= 50 chars)
+const CODE = [
+  'int n = grid[0].size();',
+  'auto count = [&](auto&& rows) {',
+  '  vector<int> prv(n + 2), cur(n + 2);',
+  '  int ans = 0;',
+  '  for (const auto& row : rows) {',
+  '    for (int c = 0; c < n; c++) {',
+  '      int above = min(prv[c],',
+  '                      min(prv[c+1], prv[c+2]));',
+  '      cur[c + 1] = row[c] * (above + 1);',
+  '      ans += row[c] * above;',
+  '    }',
+  '    swap(prv, cur);',
+  '  }',
+  '  return ans;',
+  '};',
+  'return count(grid) + count(grid | views::reverse);',
+];
+
+// Grid geometry strictly inside x:[70..925], y:[215..920]
+// 7 padded slots: pad0, c=0..4, pad6
+const PAD_W = 66;
+const COL_W = 96;
+const GAP = 10;
+const SLOT_W = [PAD_W, COL_W, COL_W, COL_W, COL_W, COL_W, PAD_W];
+const START_X = 166; // total = 66+96*5+66+6*10 = 672 -> ends at 838 (centered around 502!)
+const SLOT_X = [];
+(() => {
+  let x = START_X;
+  for (let i = 0; i < 7; i++) {
+    SLOT_X.push(x);
+    x += SLOT_W[i] + GAP;
+  }
+})();
+const cellCenterX = (padIdx) => SLOT_X[padIdx] + SLOT_W[padIdx] / 2;
+
+const GRID_Y0 = 304;
+const ROW_H = 82;
+const ROW_GAP = 14;
+const rowTopY = (r) => GRID_Y0 + r * (ROW_H + ROW_GAP);
+const rowMidY = (r) => rowTopY(r) + ROW_H / 2;
+
+const PRV_Y = 662;
+const CUR_Y = 804;
+const BAR_H = 56;
+
+window.SCENE_DURATION = 32;
+window.PREVIEW_TIME = 25.0;
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Pass 1: grid (down)',  sfx: 'step' },
+  { t: 5.8,  label: 'min(0,1,0) = 0',       sfx: 'tick' },
+  { t: 8.8,  label: 'Found 1 inverted',     sfx: 'chime' },
+  { t: 11.8, label: 'Pass 2: reverse (up)', sfx: 'step' },
+  { t: 17.6, label: 'Row 1: c=1 adds +1',   sfx: 'tick' },
+  { t: 19.6, label: 'Row 1: c=2 adds +1',   sfx: 'tick' },
+  { t: 21.0, label: 'Row 1: c=3 adds +1',   sfx: 'chime' },
+  { t: 23.6, label: 'Apex h=3 adds +2',     sfx: 'chime' },
+  { t: 28.6, label: 'Solved: 1 + 5 = 6',    sfx: 'solved' },
+];
+
+// Deterministic timeline state matching user's exact C++ loops
+function getState(t) {
+  const zero = [0, 0, 0, 0, 0, 0, 0];
+  // Pass 1 dp rows (heights stored in padded indices 1..5)
+  const p1_r0 = [0, 0, 0, 1, 0, 0, 0];
+  const p1_r1 = [0, 0, 1, 1, 1, 0, 0];
+  const p1_r2 = [0, 1, 1, 2, 1, 1, 0];
+  // Pass 2 dp rows
+  const p2_r2 = [0, 1, 1, 1, 1, 1, 0];
+  const p2_r1 = [0, 0, 2, 2, 2, 0, 0];
+  const p2_r0 = [0, 0, 0, 3, 0, 0, 0];
+
+  const S = {
+    pass: 1,
+    activeRow: -1,
+    activeC: -1,
+    prv: zero.slice(),
+    cur: zero.slice(),
+    inv: 0,
+    up: 0,
+    swapping: false,
+    line: 2,
+    accent: C_INV,
+    cap: 'Pass 1: count(grid) scans ↓ for inverted pyramids',
+    formula: 'prv[0] = prv[6] = 0  (sentinel padding avoids bounds)',
+    gridVals: [null, null, null], // committed cur[1..5] displayed inside grid cells
+    showInvTri: false,
+    upTris: [], // list of [apexR, apexC, h]
+    doneAll: false,
+  };
+
+  if (t < 2.6) {
+    return S;
+  }
+
+  // Pass 1, r=0: [0,0,1,0,0]
+  if (t < 5.2) {
+    S.activeRow = 0;
+    S.prv = zero.slice();
+    S.cur = p1_r0.slice();
+    S.activeC = 2;
+    S.line = 8;
+    S.cap = 'Pass 1, r=0: prv all 0 → cur = [0,0,0,1,0,0,0]';
+    S.formula = 'c=2: above=min(0,0,0)=0  |  cur[3]=1·(0+1)=1  |  ans+=0';
+    S.gridVals[0] = p1_r0.slice(1, 6);
+    if (t >= 4.5) {
+      S.swapping = true;
+      S.line = 11;
+      S.cap = 'swap(prv, cur) rolls row 0 into prv[]';
+    }
+    return S;
+  }
+
+  // Pass 1, r=1: [0,1,1,1,0]
+  if (t < 7.8) {
+    S.activeRow = 1;
+    S.prv = p1_r0.slice();
+    S.cur = p1_r1.slice();
+    S.gridVals[0] = p1_r0.slice(1, 6);
+    S.gridVals[1] = p1_r1.slice(1, 6);
+    S.activeC = 2;
+    S.line = 6;
+    S.cap = 'Pass 1, r=1, c=2: min(0, 1, 0) = 0  (gap clamps!)' ;
+    S.formula = 'c=2: above=min(0,1,0)=0  |  cur[3]=1·(0+1)=1  |  ans+=0';
+    if (t >= 7.1) {
+      S.swapping = true;
+      S.line = 11;
+      S.cap = 'swap(prv, cur) rolls row 1 into prv[]';
+    }
+    return S;
+  }
+
+  // Pass 1, r=2: [1,1,1,1,1] -> FOUND 1 INVERTED at c=2!
+  if (t < 11.4) {
+    S.activeRow = 2;
+    S.prv = p1_r1.slice();
+    S.gridVals[0] = p1_r0.slice(1, 6);
+    S.gridVals[1] = p1_r1.slice(1, 6);
+    if (t < 8.6) {
+      S.activeC = 1;
+      S.cur = [0, 1, 1, 0, 0, 0, 0];
+      S.gridVals[2] = [1, 1, null, null, null];
+      S.line = 6;
+      S.cap = 'Pass 1, r=2, c=1: min(0, 1, 1) = 0  →  cur[2] = 1';
+      S.formula = 'c=1: above=min(0,1,1)=0  |  cur[2]=1·(0+1)=1  |  ans+=0';
+    } else {
+      S.activeC = 2;
+      S.cur = p1_r2.slice();
+      S.gridVals[2] = p1_r2.slice(1, 6);
+      S.inv = 1;
+      S.showInvTri = true;
+      S.line = 9;
+      S.accent = C_PEAK;
+      S.cap = 'Pass 1, r=2, c=2: min(1,1,1)=1 → +1 inverted (▼)!';
+      S.formula = 'c=2: above=min(1,1,1)=1  |  cur[3]=2  |  ans += 1  → 1';
+    }
+    return S;
+  }
+
+  // Pass 2 starts: views::reverse!
+  S.pass = 2;
+  S.inv = 1;
+  S.accent = C_FERTILE;
+
+  if (t < 14.0) {
+    S.prv = zero.slice();
+    S.cur = zero.slice();
+    S.line = 15;
+    S.cap = 'Pass 2: views::reverse scans ↑ for upright pyramids';
+    S.formula = 'Same count() lambda! Reset prv = cur = [0..0], ans = 0';
+    return S;
+  }
+
+  // Pass 2, grid row 2 (bottom row first!): [1,1,1,1,1]
+  if (t < 16.4) {
+    S.activeRow = 2;
+    S.prv = zero.slice();
+    S.cur = p2_r2.slice();
+    S.gridVals[2] = p2_r2.slice(1, 6);
+    S.activeC = 2;
+    S.line = 8;
+    S.cap = 'Pass 2, r=2: base row sets cur = [0,1,1,1,1,1,0]';
+    S.formula = 'All 5 fertile cells start with height 1  (above = 0)';
+    if (t >= 15.7) {
+      S.swapping = true;
+      S.line = 11;
+      S.cap = 'swap(prv, cur) rolls bottom row into prv[]';
+    }
+    return S;
+  }
+
+  // Pass 2, grid row 1: [0,1,1,1,0] -> c=1,2,3 each add +1!
+  if (t < 22.0) {
+    S.activeRow = 1;
+    S.prv = p2_r2.slice();
+    S.gridVals[2] = p2_r2.slice(1, 6);
+    if (t < 17.4) {
+      S.activeC = 0;
+      S.cur = [0, 0, 0, 0, 0, 0, 0];
+      S.gridVals[1] = [0, null, null, null, null];
+      S.line = 8;
+      S.cap = 'Pass 2, r=1, c=0: barren row[0]=0 forces cur[1]=0';
+      S.formula = 'c=0: above=min(0,1,1)=0  |  cur[1]=0·(0+1)=0  |  ans+=0';
+    } else if (t < 19.1) {
+      S.activeC = 1;
+      S.cur = [0, 0, 2, 0, 0, 0, 0];
+      S.gridVals[1] = [0, 2, null, null, null];
+      S.up = 1;
+      S.upTris = [[1, 1, 2]];
+      S.line = 9;
+      S.accent = C_GOLD;
+      S.cap = 'Pass 2, r=1, c=1: min(1,1,1)=1 → +1 upright (up=1)';
+      S.formula = 'c=1: above=min(1,1,1)=1  |  cur[2]=2  |  ans += 1  → 1';
+    } else if (t < 20.6) {
+      S.activeC = 2;
+      S.cur = [0, 0, 2, 2, 0, 0, 0];
+      S.gridVals[1] = [0, 2, 2, null, null];
+      S.up = 2;
+      S.upTris = [[1, 1, 2], [1, 2, 2]];
+      S.line = 9;
+      S.accent = C_GOLD;
+      S.cap = 'Pass 2, r=1, c=2: min(1,1,1)=1 → +1 upright (up=2)';
+      S.formula = 'c=2: above=min(1,1,1)=1  |  cur[3]=2  |  ans += 1  → 2';
+    } else {
+      S.activeC = 3;
+      S.cur = p2_r1.slice();
+      S.gridVals[1] = p2_r1.slice(1, 6);
+      S.up = 3;
+      S.upTris = [[1, 1, 2], [1, 2, 2], [1, 3, 2]];
+      S.line = t >= 21.3 ? 11 : 9;
+      S.accent = C_GOLD;
+      S.cap = t >= 21.3
+        ? 'swap(prv, cur) carries [0,0,2,2,2,0,0] upward!'
+        : 'Pass 2, r=1, c=3: min(1,1,1)=1 → +1 upright (up=3)';
+      S.formula = 'c=3: above=min(1,1,1)=1  |  cur[4]=2  |  ans += 1  → 3';
+      if (t >= 21.3) S.swapping = true;
+    }
+    return S;
+  }
+
+  // Pass 2, grid row 0: [0,0,1,0,0] -> CLIMAX! c=2 gives above=2, cur[3]=3, ans += 2 -> up = 5!
+  S.activeRow = 0;
+  S.prv = p2_r1.slice();
+  S.cur = p2_r0.slice();
+  S.gridVals[2] = p2_r2.slice(1, 6);
+  S.gridVals[1] = p2_r1.slice(1, 6);
+  S.gridVals[0] = p2_r0.slice(1, 6);
+  S.activeC = 2;
+  S.up = 5;
+  S.upTris = [[0, 2, 2], [0, 2, 3]];
+  S.accent = C_PEAK;
+  if (t < 26.8) {
+    S.line = 9;
+    S.cap = 'Apex (0,2): min(2,2,2)=2 → h=3 adds +2 (h=2 & h=3)!';
+    S.formula = 'c=2: above=min(2,2,2)=2  |  cur[3]=3  |  ans += 2  → 5';
+  } else {
+    S.doneAll = true;
+    S.showInvTri = true;
+    S.line = 15;
+    S.accent = C_FERTILE;
+    S.cap = 'count(grid) + count(views::reverse) = 1 + 5 = 6!';
+    S.formula = '1 inverted (▼)  +  5 upright (▲: three at r1, two at r0) = 6';
+  }
+  return S;
+}
+
+function drawPyramidOutline(apexR, apexC, h, upright, color, lw = 3.5, alpha = 1) {
+  // Draw clean triangle spanning the exact fertile cells of the pyramid
+  const ax = cellCenterX(apexC + 1);
+  const ay = upright ? rowTopY(apexR) + 8 : rowTopY(apexR) + ROW_H - 8;
+  const baseR = upright ? apexR + h - 1 : apexR - h + 1;
+  const by = upright ? rowTopY(baseR) + ROW_H - 8 : rowTopY(baseR) + 8;
+  const lx = SLOT_X[apexC - (h - 1) + 1] + 6;
+  const rx = SLOT_X[apexC + (h - 1) + 1] + COL_W - 6;
+
+  ctx.save();
+  ctx.globalAlpha = K.clamp(alpha);
+  ctx.beginPath();
+  ctx.moveTo(ax, ay);
+  ctx.lineTo(rx, by);
+  ctx.lineTo(lx, by);
+  ctx.closePath();
+  ctx.fillStyle = K.hexAlpha(color, 0.14);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawArrayRow(label, vals, y, highlightCols, color, isPadColHi = false) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, START_X - 18, y + BAR_H / 2);
+
+  for (let i = 0; i < 7; i++) {
+    const isPad = i === 0 || i === 6;
+    const isHi = highlightCols.includes(i);
+    const x = SLOT_X[i];
+    const w = SLOT_W[i];
+
+    K.roundRect(ctx, x, y, w, BAR_H, 12);
+    if (isHi) {
+      ctx.fillStyle = K.hexAlpha(isPad ? C_GOLD : color, 0.28);
+      ctx.strokeStyle = isPad ? C_GOLD : '#fde047';
+      ctx.lineWidth = 3;
+    } else if (isPad) {
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.strokeStyle = 'rgba(168,162,158,0.32)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([5, 4]);
+    } else {
+      ctx.fillStyle = vals[i] > 0 ? K.hexAlpha(color, 0.14) : 'rgba(30,33,36,0.72)';
+      ctx.strokeStyle = vals[i] > 0 ? K.hexAlpha(color, 0.55) : 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1.8;
+    }
+    ctx.fill();
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Index badge tiny
+    ctx.fillStyle = 'rgba(168,162,158,0.68)';
+    ctx.font = '600 13px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(isPad ? `p${i}` : `[${i}]`, x + w / 2, y - 10);
+
+    // Value
+    ctx.fillStyle = vals[i] >= 3 ? C_PEAK : vals[i] === 2 ? C_GOLD : vals[i] === 1 ? '#f8fafc' : 'rgba(168,162,158,0.58)';
+    ctx.font = '700 26px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(String(vals[i]), x + w / 2, y + BAR_H / 2 + 1);
+  }
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  const dur = window.SCENE_DURATION;
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 2088,
+    title: 'Count Fertile Pyramids',
+    tag: '1D ROLLING DP',
+    lang: 'C++',
+    accent: C_FERTILE,
+  });
+
+  const st = getState(t);
+  K.drawCaption(ctx, st.cap, st.accent, 1);
+
+  // Code Panel
+  K.drawCodePanel(ctx, 960, 250, 896, 616, CODE, st.line, st.accent, 'YOUR SOLUTION  •  C++');
+
+  // --- Top status bar inside left stage ---
+  ctx.save();
+  K.roundRect(ctx, 74, 218, 846, 54, 16);
+  ctx.fillStyle = 'rgba(20,15,10,0.84)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const passTxt = st.pass === 1 ? 'PASS 1: grid  ↓  (inverted)' : 'PASS 2: views::reverse  ↑  (upright)';
+  ctx.fillStyle = st.pass === 1 ? C_INV : C_FERTILE;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(passTxt, 98, 245);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = C_INV;
+  ctx.fillText(`inv:${st.inv}`, 686, 245);
+  ctx.fillStyle = C_FERTILE;
+  ctx.fillText(`up:${st.up}`, 784, 245);
+  ctx.fillStyle = C_PEAK;
+  ctx.fillText(`Σ:${st.inv + st.up}`, 894, 245);
+  ctx.restore();
+
+  // --- Main Grid Panel ---
+  ctx.save();
+  K.roundRect(ctx, 74, 284, 846, 314, 20);
+  ctx.fillStyle = 'rgba(20,15,10,0.78)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(245,158,11,0.14)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Pad column labels
+  [0, 6].forEach((pi) => {
+    const cx = cellCenterX(pi);
+    K.roundRect(ctx, SLOT_X[pi], GRID_Y0, PAD_W, 3 * ROW_H + 2 * ROW_GAP, 12);
+    ctx.fillStyle = 'rgba(255,255,255,0.02)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(168,162,158,0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = 'rgba(168,162,158,0.62)';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('PAD', cx, rowMidY(1) - 12);
+    ctx.fillText('0', cx, rowMidY(1) + 12);
+  });
+
+  // Grid rows & cells
+  for (let r = 0; r < M; r++) {
+    const ry = rowTopY(r);
+    const isActRow = r === st.activeRow;
+
+    // Row index label left
+    ctx.fillStyle = isActRow ? C_PEAK : C_SLATE;
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`r${r}`, START_X - 18, ry + ROW_H / 2);
+
+    // Scan arrow right
+    if (isActRow) {
+      ctx.fillStyle = st.pass === 1 ? C_INV : C_FERTILE;
+      ctx.font = '700 26px "Adwaita Sans", "Inter", sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillText(st.pass === 1 ? '↓' : '↑', SLOT_X[6] + PAD_W + 24, ry + ROW_H / 2);
+    }
+
+    for (let c = 0; c < N; c++) {
+      const x = SLOT_X[c + 1];
+      const val = GRID[r][c];
+      const dpH = st.gridVals[r] ? st.gridVals[r][c] : null;
+      const isAct = isActRow && c === st.activeC;
+
+      K.roundRect(ctx, x, ry, COL_W, ROW_H, 14);
+      if (val === 0) {
+        ctx.fillStyle = C_BARREN;
+        ctx.strokeStyle = isAct ? '#fb7185' : 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = isAct ? 3 : 1.5;
+      } else {
+        const hi = dpH >= 3 ? C_PEAK : dpH === 2 ? C_GOLD : C_FERTILE;
+        ctx.fillStyle = K.hexAlpha(hi, dpH ? 0.24 : 0.14);
+        ctx.strokeStyle = isAct ? '#ffffff' : K.hexAlpha(hi, dpH ? 0.85 : 0.45);
+        ctx.lineWidth = isAct ? 3.5 : 2;
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      // Grid raw value or computed DP height
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (val === 0) {
+        ctx.fillStyle = 'rgba(168,162,158,0.38)';
+        ctx.font = '600 24px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('0', x + COL_W / 2, ry + ROW_H / 2);
+      } else {
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(dpH !== null ? `h=${dpH}` : '1', x + COL_W / 2, ry + ROW_H / 2);
+      }
+    }
+  }
+
+  // Pyramid silhouette overlays
+  if (st.showInvTri) {
+    drawPyramidOutline(2, 2, 2, false, C_INV, 4, st.doneAll ? 0.88 : 0.95);
+  }
+  st.upTris.forEach(([ar, ac, h], idx) => {
+    const isPeak = h === 3;
+    const col = isPeak ? C_PEAK : C_GOLD;
+    drawPyramidOutline(ar, ac, h, true, col, isPeak ? 4.5 : 3, isPeak ? 0.95 : 0.72);
+  });
+
+  // 3-cell funnel connector from previous row to active cell
+  if (st.activeRow >= 0 && st.activeC >= 0 && !st.swapping && !st.doneAll) {
+    const prevR = st.pass === 1 ? st.activeRow - 1 : st.activeRow + 1;
+    if (prevR >= 0 && prevR < M) {
+      const tx = cellCenterX(st.activeC + 1);
+      const ty = st.pass === 1 ? rowTopY(st.activeRow) : rowTopY(st.activeRow) + ROW_H;
+      const py = st.pass === 1 ? rowTopY(prevR) + ROW_H : rowTopY(prevR);
+      [st.activeC, st.activeC + 1, st.activeC + 2].forEach((pi) => {
+        ctx.save();
+        ctx.strokeStyle = K.hexAlpha(C_PEAK, 0.82);
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(cellCenterX(pi), py);
+        ctx.lineTo(tx, ty);
+        ctx.stroke();
+        ctx.restore();
+      });
+    }
+  }
+  ctx.restore();
+
+  // --- Bottom DP Rolling Buffers Panel ---
+  ctx.save();
+  K.roundRect(ctx, 74, 612, 846, 300, 20);
+  ctx.fillStyle = 'rgba(20,15,10,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = C_SLATE;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('1D ROLLING STRIPS  •  size n + 2 = 7', 98, 634);
+  if (st.swapping) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = C_PEAK;
+    ctx.fillText('⇄  swap(prv, cur)', 898, 634);
+  }
+
+  const prvHi = st.activeC >= 0 && !st.swapping && !st.doneAll
+    ? [st.activeC, st.activeC + 1, st.activeC + 2]
+    : [];
+  const curHi = st.activeC >= 0 && !st.swapping && !st.doneAll ? [st.activeC + 1] : [];
+
+  drawArrayRow('prv', st.prv, PRV_Y, prvHi, st.pass === 1 ? C_INV : C_FERTILE);
+
+  // Formula bar between prv and cur
+  K.roundRect(ctx, 98, 736, 798, 42, 12);
+  ctx.fillStyle = K.hexAlpha(st.accent, 0.12);
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(st.accent, 0.55);
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(st.formula, 497, 757);
+
+  drawArrayRow('cur', st.cur, CUR_Y, curHi, C_GOLD);
+
+  // Legend line at bottom
+  ctx.fillStyle = C_SLATE;
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('height H yields H-1 pyramids  •  row[c]==0 clears branchlessly', 497, 889);
+  ctx.restore();
+
+  // Result pill under code panel
+  if (t >= 26.8) {
+    const p = K.easeOut(K.seg(t, 26.8, 27.6));
+    ctx.save();
+    ctx.globalAlpha = p;
+    K.drawPill(ctx, 1408, 908, 390, 52, 'TOTAL: 1 + 5 = 6', C_FERTILE);
+    ctx.restore();
+  }
+
+  // Outro overlay
+  const outroA = K.easeOut(K.seg(t, 28.4, 29.3));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Answer: 6 Pyramids',
+    subtitle: '1 inverted (grid)  +  5 upright (views::reverse)',
+    time: 'O(m * n)',
+    space: 'O(n)',
+    accent: C_FERTILE,
+  });
+
+  K.drawProgress(ctx, t, dur, C_FERTILE);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

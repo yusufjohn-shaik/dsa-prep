@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 2301 — Match Substring After Replacement</title>
+<style>html,body{margin:0;background:#061214;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Palette: Deep Forest Teal / Violet-Amber-Coral Optical Decoder
+const PAL = {
+  bg0: '#061214',
+  bg1: '#0d2226',
+  glow: 'rgba(168,85,247,0.10)',
+  grid: 'rgba(45,212,191,0.04)',
+};
+const VIOLET = '#a855f7'; // sliding optical lens / defaultdict
+const TEAL   = '#2dd4bf'; // exact char match (s[i+j] == c)
+const AMBER  = '#f59e0b'; // valid mapped replacement (in d[c])
+const CORAL  = '#fb7185'; // mismatch -> short-circuit all()
+const SLATE  = '#64748b';
+
+window.SCENE_DURATION = 32;
+window.PREVIEW_TIME   = 23.6; // mid-trace at i=4 ("l3e7") matching j=3 '7' in d['t']!
+
+// Verbatim user solution (10 lines, max 47 chars)
+const CODE = [
+  'from collections import defaultdict',
+  'class Solution:',
+  '  def matchReplacement(self, s, sub, mappings):',
+  '    d = defaultdict(set)',
+  '    for a, b in mappings:',
+  '      d[a].add(b)',
+  '    return any(',
+  '      all(s[i+j] == c or s[i+j] in d[c]',
+  '          for j, c in enumerate(sub))',
+  '      for i in range(len(s)-len(sub)+1))',
+];
+
+const S   = 'l3x0l3e7';
+const SUB = 'leet';
+const MAPPINGS = [['e', '3'], ['t', '7'], ['t', '8']];
+const DMAP = { e: ['3'], t: ['7', '8'] };
+
+// Exact verified trace of user's any(all(...))
+const PHASES = [
+  {
+    t0: 0.0, t1: 3.4, line: 5, accent: VIOLET,
+    cap: 'Build lookup sets: d[e]={3}, d[t]={7,8}',
+    i: -1, j: -1, checks: [], activeMap: null, verdictIdx: -1, mapBuild: true,
+    results: [null, null, null, null, null],
+  },
+  // i = 0 ("l3x0"): j=0 exact 'l', j=1 map '3' in d['e'], j=2 FAIL 'x'
+  {
+    t0: 3.4, t1: 5.5, line: 7, accent: TEAL,
+    cap: 'i=0, j=0: s[0]="l" == sub[0]="l" (exact)',
+    i: 0, j: 0, checks: ['exact'], activeMap: null,
+    results: [null, null, null, null, null],
+  },
+  {
+    t0: 5.5, t1: 7.7, line: 7, accent: AMBER,
+    cap: 'i=0, j=1: "3" in d["e"] = {"3"} (mapped!)',
+    i: 0, j: 1, checks: ['exact', 'map'], activeMap: { k: 'e', v: '3', hit: true },
+    results: [null, null, null, null, null],
+  },
+  {
+    t0: 7.7, t1: 10.2, line: 8, accent: CORAL,
+    cap: 'i=0, j=2: "x" != "e" and not in d["e"] -> FAIL',
+    i: 0, j: 2, checks: ['exact', 'map', 'fail', 'skip'], activeMap: { k: 'e', v: 'x', hit: false },
+    results: ['j=2', null, null, null, null],
+  },
+  // i = 1, 2, 3 fast j=0 rejects
+  {
+    t0: 10.2, t1: 12.2, line: 9, accent: CORAL,
+    cap: 'i=1 ("3x0l"): "3" != "l", d["l"] empty -> FAIL',
+    i: 1, j: 0, checks: ['fail', 'skip', 'skip', 'skip'], activeMap: { k: 'l', v: '3', hit: false },
+    results: ['j=2', 'j=0', null, null, null],
+  },
+  {
+    t0: 12.2, t1: 14.0, line: 9, accent: CORAL,
+    cap: 'i=2 ("x0l3"): "x" != "l", d["l"] empty -> FAIL',
+    i: 2, j: 0, checks: ['fail', 'skip', 'skip', 'skip'], activeMap: { k: 'l', v: 'x', hit: false },
+    results: ['j=2', 'j=0', 'j=0', null, null],
+  },
+  {
+    t0: 14.0, t1: 15.8, line: 9, accent: CORAL,
+    cap: 'i=3 ("0l3e"): "0" != "l", d["l"] empty -> FAIL',
+    i: 3, j: 0, checks: ['fail', 'skip', 'skip', 'skip'], activeMap: { k: 'l', v: '0', hit: false },
+    results: ['j=2', 'j=0', 'j=0', 'j=0', null],
+  },
+  // i = 4 ("l3e7"): ALL 4 match!
+  {
+    t0: 15.8, t1: 18.0, line: 7, accent: TEAL,
+    cap: 'i=4, j=0: s[4]="l" == "l" (exact)',
+    i: 4, j: 0, checks: ['exact'], activeMap: null,
+    results: ['j=2', 'j=0', 'j=0', 'j=0', null],
+  },
+  {
+    t0: 18.0, t1: 20.1, line: 7, accent: AMBER,
+    cap: 'i=4, j=1: s[5]="3" in d["e"] = {"3"} (mapped!)',
+    i: 4, j: 1, checks: ['exact', 'map'], activeMap: { k: 'e', v: '3', hit: true },
+    results: ['j=2', 'j=0', 'j=0', 'j=0', null],
+  },
+  {
+    t0: 20.1, t1: 22.1, line: 7, accent: TEAL,
+    cap: 'i=4, j=2: s[6]="e" == "e" (exact)',
+    i: 4, j: 2, checks: ['exact', 'map', 'exact'], activeMap: null,
+    results: ['j=2', 'j=0', 'j=0', 'j=0', null],
+  },
+  {
+    t0: 22.1, t1: 25.0, line: 7, accent: AMBER,
+    cap: 'i=4, j=3: s[7]="7" in d["t"] = {"7","8"} (mapped!)',
+    i: 4, j: 3, checks: ['exact', 'map', 'exact', 'map'], activeMap: { k: 't', v: '7', hit: true },
+    results: ['j=2', 'j=0', 'j=0', 'j=0', 'TRUE'],
+  },
+  {
+    t0: 25.0, t1: 32.0, line: 6, accent: TEAL,
+    cap: 'all() succeeded at i=4 -> any() returns True!',
+    i: 4, j: 3, checks: ['exact', 'map', 'exact', 'map'], activeMap: { k: 't', v: '7', hit: true },
+    results: ['j=2', 'j=0', 'j=0', 'j=0', 'TRUE'], done: true,
+  },
+];
+
+window.SCENE_BEATS = [
+  { t: 0.2,  label: 'Build d[a] Sets',  sfx: 'tick' },
+  { t: 5.6,  label: 'i=0: 3 in d[e]',   sfx: 'step' },
+  { t: 7.8,  label: 'i=0: Fail @ j=2',  sfx: 'error' },
+  { t: 10.3, label: 'Skip i=1,2,3',     sfx: 'error' },
+  { t: 15.9, label: 'Slide to i=4',     sfx: 'step' },
+  { t: 22.2, label: '7 in d[t] Match!', sfx: 'chime' },
+  { t: 28.4, label: 'Return True',      sfx: 'solved' },
+];
+
+function getPhase(t) {
+  for (let idx = PHASES.length - 1; idx >= 0; idx--) {
+    if (t >= PHASES[idx].t0) {
+      const prev = PHASES[Math.max(0, idx - 1)];
+      return { ph: PHASES[idx], prev, p: K.seg(t, PHASES[idx].t0, PHASES[idx].t1) };
+    }
+  }
+  return { ph: PHASES[0], prev: PHASES[0], p: 0 };
+}
+
+function drawOpticalWindow(ctx, ph, prev, p) {
+  // Stage card: x: 70..922, y: 222..512
+  ctx.save();
+  K.roundRect(ctx, 70, 222, 852, 290, 20);
+  ctx.fillStyle = 'rgba(7,22,25,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(45,212,191,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = TEAL;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('SLIDING DECODER LENS  —  s = "l3x0l3e7"  vs  sub = "leet"', 96, 248);
+
+  const tileW = 76;
+  const gap = 12;
+  const pitch = tileW + gap; // 88
+  const startX = 148;
+  const sy = 318;
+  const subY = 426;
+
+  // Interpolated window position i
+  const curI = ph.i >= 0 ? ph.i : 0;
+  const prevI = prev.i >= 0 ? prev.i : curI;
+  const lensI = ph.i < 0 ? 0 : K.lerp(prevI, curI, K.easeInOut(Math.min(1, p * 2.2)));
+  const lensX = startX + lensI * pitch - 10;
+  const lensW = 4 * tileW + 3 * gap + 20;
+
+  // Draw index row cleanly above lens (zero collision)
+  for (let idx = 0; idx < S.length; idx++) {
+    const tx = startX + idx * pitch;
+    ctx.fillStyle = (ph.i >= 0 && idx >= ph.i && idx < ph.i + 4) ? '#e2e8f0' : '#94a3b8';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(idx), tx + tileW / 2, 274);
+  }
+
+  // Draw lens frame if scanning has started
+  if (ph.i >= 0) {
+    ctx.save();
+    K.roundRect(ctx, lensX, 298, lensW, 206, 18);
+    ctx.fillStyle = K.hexAlpha(ph.done ? TEAL : VIOLET, 0.08);
+    ctx.fill();
+    ctx.strokeStyle = ph.done ? TEAL : VIOLET;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    // Window i label badge seated cleanly on top border between y=286..310
+    K.roundRect(ctx, lensX + lensW / 2 - 44, 286, 88, 24, 12);
+    ctx.fillStyle = ph.done ? TEAL : VIOLET;
+    ctx.fill();
+    ctx.fillStyle = '#061214';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(`i = ${ph.i}`, lensX + lensW / 2, 299);
+    ctx.restore();
+  }
+
+  // Draw s tiles
+  for (let idx = 0; idx < S.length; idx++) {
+    const tx = startX + idx * pitch;
+    const inWin = ph.i >= 0 && idx >= ph.i && idx < ph.i + 4;
+    const jLocal = idx - ph.i;
+    const status = inWin ? ph.checks[jLocal] : null;
+
+    K.roundRect(ctx, tx, sy, tileW, 60, 12);
+    ctx.fillStyle = status === 'exact' ? K.hexAlpha(TEAL, 0.28)
+      : status === 'map' ? K.hexAlpha(AMBER, 0.28)
+      : status === 'fail' ? K.hexAlpha(CORAL, 0.30)
+      : inWin ? 'rgba(255,255,255,0.08)'
+      : 'rgba(15,30,34,0.65)';
+    ctx.fill();
+
+    ctx.strokeStyle = status === 'exact' ? TEAL
+      : status === 'map' ? AMBER
+      : status === 'fail' ? CORAL
+      : inWin ? 'rgba(168,85,247,0.6)'
+      : 'rgba(148,163,184,0.22)';
+    ctx.lineWidth = status && status !== 'skip' ? 3 : 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = (inWin || ph.i < 0) ? '#f8fafc' : 'rgba(148,163,184,0.52)';
+    ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(S[idx], tx + tileW / 2, sy + 31);
+  }
+
+  // Draw sliding sub carriage + comparator beams
+  for (let j = 0; j < SUB.length; j++) {
+    const cx = startX + (lensI + j) * pitch;
+    const status = ph.i >= 0 ? ph.checks[j] : null;
+    const isCur = ph.i >= 0 && j === ph.j;
+
+    // Comparator beam between s[i+j] and sub[j]
+    if (ph.i >= 0 && status && status !== 'skip') {
+      const midX = cx + tileW / 2;
+      const beamColor = status === 'exact' ? TEAL : status === 'map' ? AMBER : CORAL;
+      ctx.strokeStyle = beamColor;
+      ctx.lineWidth = isCur ? 4 : 2.5;
+      ctx.beginPath();
+      ctx.moveTo(midX, sy + 62);
+      ctx.lineTo(midX, subY - 2);
+      ctx.stroke();
+
+      K.roundRect(ctx, midX - 28, (sy + 60 + subY) / 2 - 14, 56, 28, 14);
+      ctx.fillStyle = '#061214';
+      ctx.fill();
+      ctx.strokeStyle = beamColor;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = beamColor;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(status === 'exact' ? '==' : status === 'map' ? 'd[]' : '!=', midX, (sy + 60 + subY) / 2 + 1);
+    }
+
+    K.roundRect(ctx, cx, subY, tileW, 54, 12);
+    ctx.fillStyle = status === 'exact' ? K.hexAlpha(TEAL, 0.2)
+      : status === 'map' ? K.hexAlpha(AMBER, 0.2)
+      : status === 'fail' ? K.hexAlpha(CORAL, 0.22)
+      : status === 'skip' ? 'rgba(30,41,59,0.4)'
+      : 'rgba(168,85,247,0.14)';
+    ctx.fill();
+    ctx.strokeStyle = status === 'exact' ? TEAL
+      : status === 'map' ? AMBER
+      : status === 'fail' ? CORAL
+      : status === 'skip' ? 'rgba(100,116,139,0.3)'
+      : VIOLET;
+    ctx.lineWidth = isCur ? 3 : 2;
+    ctx.stroke();
+
+    ctx.fillStyle = status === 'skip' ? 'rgba(148,163,184,0.45)' : '#f8fafc';
+    ctx.font = '700 29px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(SUB[j], cx + tileW / 2, subY + 28);
+
+    ctx.fillStyle = SLATE;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`j=${j}`, cx + tileW / 2, subY + 67);
+  }
+  ctx.restore();
+}
+
+function drawReplacementTable(ctx, ph, p) {
+  // Middle card: x: 70..922, y: 534..740
+  ctx.save();
+  K.roundRect(ctx, 70, 534, 852, 206, 20);
+  ctx.fillStyle = 'rgba(7,22,25,0.84)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(168,85,247,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = VIOLET;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('REPLACEMENT MAP  d = defaultdict(set)   from [["e","3"], ["t","7"], ["t","8"]]', 96, 562);
+
+  const rows = [
+    { key: 'e', vals: ['3'],      y: 618 },
+    { key: 't', vals: ['7', '8'], y: 682 },
+  ];
+
+  rows.forEach((r, ri) => {
+    const isHitRow = ph.activeMap && ph.activeMap.k === r.key;
+    const isHit = isHitRow && ph.activeMap.hit;
+    const isMiss = isHitRow && !ph.activeMap.hit;
+    const show = ph.mapBuild ? p > (ri * 0.25) : true;
+    ctx.save();
+    ctx.globalAlpha = show ? 1 : 0.25;
+
+    // Row highlight frame
+    if (isHitRow) {
+      K.roundRect(ctx, 94, r.y - 26, 520, 52, 12);
+      ctx.fillStyle = K.hexAlpha(isHit ? AMBER : CORAL, 0.14);
+      ctx.fill();
+      ctx.strokeStyle = isHit ? AMBER : CORAL;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Key chip (generous width for 24px mono: 6 chars * 14.5 + 48 = 135)
+    K.drawPill(ctx, 174, r.y, 138, 44, `d['${r.key}']`, isHitRow ? (isHit ? AMBER : CORAL) : VIOLET);
+    K.drawArrow(ctx, 250, r.y, 294, r.y, isHit ? AMBER : 'rgba(148,163,184,0.6)', 2.5, 9);
+
+    // Set items (3 chars * 14.5 + 48 = 91.5)
+    r.vals.forEach((v, vi) => {
+      const matchVal = isHit && ph.activeMap.v === v;
+      const vx = 352 + vi * 112;
+      K.drawPill(ctx, vx, r.y, 96, 44, `'${v}'`, matchVal ? AMBER : TEAL);
+    });
+
+    if (isMiss) {
+      K.roundRect(ctx, 420, r.y - 16, 178, 32, 16);
+      ctx.fillStyle = K.hexAlpha(CORAL, 0.22);
+      ctx.fill();
+      ctx.strokeStyle = CORAL;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`'${ph.activeMap.v}' not in set`, 509, r.y + 1);
+    }
+    ctx.restore();
+  });
+
+  // Right status card inside map box for d['l'] miss / lookup verdict
+  K.roundRect(ctx, 636, 588, 258, 126, 16);
+  ctx.fillStyle = 'rgba(15,23,42,0.82)';
+  ctx.fill();
+  const missL = ph.activeMap && ph.activeMap.k === 'l';
+  ctx.strokeStyle = missL ? CORAL : (ph.activeMap && ph.activeMap.hit) ? AMBER : 'rgba(148,163,184,0.22)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('ACTIVE LOOKUP', 765, 616);
+
+  if (!ph.activeMap) {
+    ctx.fillStyle = ph.mapBuild ? VIOLET : TEAL;
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(ph.mapBuild ? 'd[a].add(b)' : 'EXACT ==', 765, 662);
+  } else if (ph.activeMap.hit) {
+    ctx.fillStyle = AMBER;
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`'${ph.activeMap.v}' ∈ d['${ph.activeMap.k}']`, 765, 654);
+    ctx.fillStyle = TEAL;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('PASS (replaced)', 765, 688);
+  } else {
+    ctx.fillStyle = CORAL;
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`'${ph.activeMap.v}' ∉ d['${ph.activeMap.k}']`, 765, 654);
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(missL ? "d['l'] is empty {}" : 'SHORT-CIRCUIT', 765, 688);
+  }
+  ctx.restore();
+}
+
+function drawVerdictStrip(ctx, ph) {
+  // Bottom strip: x: 70..922, y: 760..908
+  ctx.save();
+  K.roundRect(ctx, 70, 760, 852, 148, 20);
+  ctx.fillStyle = 'rgba(7,22,25,0.84)';
+  ctx.fill();
+  ctx.strokeStyle = ph.done ? TEAL : 'rgba(45,212,191,0.22)';
+  ctx.lineWidth = ph.done ? 2.5 : 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = TEAL;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('any(all(...) for i in range(5))  —  WINDOW VERDICTS', 96, 788);
+
+  const w = 148;
+  const gap = 16;
+  const sx = 96;
+  const cy = 850;
+  for (let i = 0; i < 5; i++) {
+    const x = sx + i * (w + gap);
+    const res = ph.results[i];
+    const isWin = res === 'TRUE';
+    const isFail = res && res !== 'TRUE';
+    const isCur = ph.i === i;
+
+    K.roundRect(ctx, x, cy - 36, w, 72, 14);
+    ctx.fillStyle = isWin ? K.hexAlpha(TEAL, 0.25)
+      : isFail ? K.hexAlpha(CORAL, 0.14)
+      : isCur ? K.hexAlpha(VIOLET, 0.18)
+      : 'rgba(15,23,42,0.65)';
+    ctx.fill();
+    ctx.strokeStyle = isWin ? TEAL : isFail ? CORAL : isCur ? VIOLET : 'rgba(148,163,184,0.22)';
+    ctx.lineWidth = (isWin || isCur) ? 2.5 : 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`i=${i} "${S.slice(i, i + 4)}"`, x + w / 2, cy - 11);
+
+    ctx.fillStyle = isWin ? TEAL : isFail ? CORAL : SLATE;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(isWin ? 'MATCH: True' : isFail ? `FAIL @ ${res}` : 'pending', x + w / 2, cy + 16);
+  }
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  const { ph, prev, p } = getPhase(t);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 2301,
+    title: 'Match Substring After Replacement',
+    tag: 'Sliding Match',
+    lang: 'Python3',
+    accent: VIOLET,
+  });
+
+  K.drawCaption(ctx, ph.cap, ph.accent, 1);
+  drawOpticalWindow(ctx, ph, prev, p);
+  drawReplacementTable(ctx, ph, p);
+  drawVerdictStrip(ctx, ph);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 540, CODE, ph.line, ph.accent, 'YOUR SOLUTION  •  solution.py');
+
+  // Crisp summary card under code panel
+  ctx.save();
+  K.roundRect(ctx, 960, 814, 896, 94, 16);
+  ctx.fillStyle = ph.done ? K.hexAlpha(TEAL, 0.16) : 'rgba(7,22,25,0.84)';
+  ctx.fill();
+  ctx.strokeStyle = ph.done ? TEAL : 'rgba(168,85,247,0.28)';
+  ctx.lineWidth = ph.done ? 2.5 : 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = ph.done ? TEAL : '#e2e8f0';
+  ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(
+    ph.done
+      ? 'return True   (window "l3e7" at i = 4)'
+      : 'Rule: exact match  OR  s[i+j] in d[sub[j]]',
+    1408,
+    846
+  );
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 16px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(
+    'n = len(s), m = len(sub), k = len(mappings)  •  set lookup is O(1) avg',
+    1408,
+    880
+  );
+  ctx.restore();
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, VIOLET);
+
+  const outroA = K.easeOut(K.seg(t, 28.4, 29.1));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'return True  (i = 4: "l3e7")',
+    subtitle: 'e->3 and t->7 replacements match "leet" via O(1) set lookup',
+    time: 'O(n·m + k)',
+    space: 'O(k)',
+    accent: TEAL,
+  });
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

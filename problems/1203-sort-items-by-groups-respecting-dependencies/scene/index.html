@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 1203 — Sort Items by Groups Respecting Dependencies</title>
+<style>html,body{margin:0;background:#070b14;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#070b14',
+  bg1: '#0e1726',
+  glow: 'rgba(34,211,238,0.09)',
+  grid: 'rgba(148,163,184,0.038)',
+};
+
+const C_G0 = '#f59e0b';   // Amber Gold (items 1, 3)
+const C_G1 = '#22d3ee';   // Electric Cyan (items 2, 4)
+const C_G2 = '#c084fc';   // Orchid Violet (virtual singleton item 0)
+const C_MINT = '#34d399'; // Verified / solved
+const C_SLATE = '#94a3b8';
+
+const GROUP_COLOR = { 0: C_G0, 1: C_G1, 2: C_G2 };
+const ITEM_GROUP = [2, 0, 1, 0, 1]; // after group[0] = m + 0 = 2 (m=2, n=5)
+const GROUP_RANK = { 1: 0, 2: 5, 0: 6 }; // groups = [1, 3, 4, 5, 6, 2, 0]
+
+// Exact user C++ logic condensed faithfully (16 lines, <= 49 chars)
+const CODE = [
+  'for (v: 0..n-1) if (!need[v]) ready.push(v);',
+  'for (k = 0; k < ready.size(); ++k)',
+  '  for (v : after[ready[k]])',
+  '    if (!--need[v]) ready.push_back(v);',
+  'return ready.size() == n ? ready : {};',
+  '// --- sortItems(n=5, m=2) ---',
+  'for (i = 0; i < n; ++i)',
+  '  if (group[i] < 0) group[i] = m + i;',
+  'for (i: 0..n-1) for (j : beforeItems[i])',
+  '  if (group[j] != group[i])',
+  '    beforeGroups[group[i]].push_back(group[j]);',
+  'items = toposort(beforeItems);',
+  'groups = toposort(beforeGroups);',
+  'if (items.empty() || groups.empty()) return {};',
+  'rank[groups[r]] = r;',
+  'ranges::stable_sort(items, rank[group[i]]);',
+];
+
+// Graph coordinates strictly inside x:[70..925], y:[215..920]
+const NODES = {
+  2: { x: 224, y: 316, g: 1 },
+  4: { x: 224, y: 448, g: 1 },
+  0: { x: 492, y: 378, g: 2 },
+  1: { x: 758, y: 316, g: 0 },
+  3: { x: 758, y: 448, g: 0 },
+};
+
+const EDGES = [
+  { u: 2, v: 4, cross: false, label: 'same G1' },
+  { u: 2, v: 0, cross: true,  label: 'G1 → G2' },
+  { u: 0, v: 3, cross: true,  label: 'G2 → G0' },
+  { u: 1, v: 3, cross: false, label: 'same G0' },
+];
+
+// Macro Group DAG positions
+const G_NODES = {
+  1: { x: 235, y: 590, label: 'G1', members: '{2,4}', rank: 0 },
+  2: { x: 492, y: 590, label: 'G2', members: '{0}',   rank: 5 },
+  0: { x: 749, y: 590, label: 'G0', members: '{1,3}', rank: 6 },
+};
+
+// Exact Kahn's toposort(beforeItems) trace for ready[]
+const ITEMS_ORDER = [1, 2, 0, 4, 3];
+const FINAL_ORDER = [2, 4, 0, 1, 3];
+
+// Slot X positions for Row 1 (items) & Row 2 (stable_sort)
+const SLOT_X = [175, 336, 497, 658, 819];
+const ROW1_Y = 724;
+const ROW2_Y = 842;
+
+window.SCENE_DURATION = 34;
+window.PREVIEW_TIME = 25.4;
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Load items & groups', sfx: 'step' },
+  { t: 2.9,  label: 'group[0] = m+0 = 2',  sfx: 'chime' },
+  { t: 5.5,  label: 'Build group DAG',     sfx: 'step' },
+  { t: 9.2,  label: 'Init item queue',     sfx: 'tick' },
+  { t: 12.1, label: 'Pop 2 -> push 0, 4',  sfx: 'step' },
+  { t: 16.8, label: 'Toposort groups',     sfx: 'chime' },
+  { t: 23.2, label: 'Stable sort by rank', sfx: 'step' },
+  { t: 28.2, label: 'Valid group order',   sfx: 'chime' },
+  { t: 30.4, label: 'Solved [2,4,0,1,3]',  sfx: 'solved' },
+];
+
+function getItemState(t) {
+  // Returns per-node need[], inReady, popped, activePop
+  const need = [1, 0, 0, 2, 1];
+  const inReady = [false, false, false, false, false];
+  const popped = [false, false, false, false, false];
+  let activePop = -1;
+  let activeEdges = [];
+  let readyShown = 0;
+
+  if (t >= 9.0) {
+    inReady[1] = true;
+    inReady[2] = true;
+    readyShown = 2;
+  }
+  if (t >= 10.6) {
+    popped[1] = true;
+    activePop = 1;
+    need[3] = 1;
+    if (t < 12.0) activeEdges = ['1-3'];
+  }
+  if (t >= 12.0) {
+    popped[2] = true;
+    activePop = 2;
+    need[0] = 0;
+    need[4] = 0;
+    inReady[0] = true;
+    inReady[4] = true;
+    readyShown = 4;
+    if (t < 13.6) activeEdges = ['2-0', '2-4'];
+  }
+  if (t >= 13.6) {
+    popped[0] = true;
+    activePop = 0;
+    need[3] = 0;
+    inReady[3] = true;
+    readyShown = 5;
+    if (t < 15.0) activeEdges = ['0-3'];
+  }
+  if (t >= 15.0) {
+    popped[4] = true;
+    activePop = t < 15.8 ? 4 : 3;
+    if (t >= 15.7) popped[3] = true;
+    if (t >= 16.5) activePop = -1;
+  }
+  return { need, inReady, popped, activePop, activeEdges, readyShown };
+}
+
+function getTimelineMeta(t) {
+  if (t < 2.8) return { cap: 'n=5, m=2  •  item 0 has group = -1 (ungrouped)', accent: C_G2, line: 6 };
+  if (t < 5.2) return { cap: 'Promote ungrouped item 0 → virtual group m + 0 = 2', accent: C_G2, line: 7 };
+  if (t < 6.4) return { cap: 'Scan beforeItems: edge 2 → 0 crosses G1 → G2', accent: C_G1, line: 10 };
+  if (t < 7.6) return { cap: 'Edge 0 → 3 crosses G2 → G0  (added to beforeGroups)', accent: C_G2, line: 10 };
+  if (t < 9.0) return { cap: 'Intra-group edges (2→4, 1→3) skipped in group DAG', accent: C_SLATE, line: 9 };
+  if (t < 10.6) return { cap: 'toposort(beforeItems): init ready = [1, 2]', accent: C_G1, line: 0 };
+  if (t < 12.0) return { cap: 'Pop 1 → need[3]: 2 → 1 (still waiting on 0)', accent: C_G0, line: 3 };
+  if (t < 13.6) return { cap: 'Pop 2 → push 0 and 4  •  ready = [1, 2, 0, 4]', accent: C_G1, line: 3 };
+  if (t < 15.0) return { cap: 'Pop 0 → push 3  •  items = [1, 2, 0, 4, 3]', accent: C_G2, line: 3 };
+  if (t < 16.6) return { cap: 'Pop 4, 3  •  items valid, groups interleaved!', accent: C_MINT, line: 11 };
+  if (t < 19.2) return { cap: 'toposort(beforeGroups): G1 → G2 → G0 (G3..G6 empty)', accent: C_G1, line: 12 };
+  if (t < 21.6) return { cap: 'rank[groups[r]] = r  •  G1: 0,  G2: 5,  G0: 6', accent: C_G0, line: 14 };
+  if (t < 23.0) return { cap: 'Prepare stable_sort bays ordered by group rank', accent: C_G1, line: 15 };
+  if (t < 28.0) return { cap: 'stable_sort clusters groups, keeps 2≺4 and 1≺3', accent: C_MINT, line: 15 };
+  return { cap: 'Done: [2, 4, 0, 1, 3] satisfies every constraint!', accent: C_MINT, line: 15 };
+}
+
+function drawGroupEnclosure(x, y, w, h, title, color, dashed = false, glow = 0) {
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 20);
+  ctx.fillStyle = K.hexAlpha(color, 0.065 + glow * 0.08);
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(color, 0.62 + glow * 0.38);
+  ctx.lineWidth = glow > 0.1 ? 3 : 2;
+  if (dashed) ctx.setLineDash([8, 6]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Group tag chip
+  K.roundRect(ctx, x + 14, y - 14, 108, 26, 13);
+  ctx.fillStyle = '#0b1220';
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, x + 68, y);
+  ctx.restore();
+}
+
+function drawCurvedArrow(x1, y1, x2, y2, cx, cy, color, lw = 3, alpha = 1, dashed = false) {
+  ctx.save();
+  ctx.globalAlpha = K.clamp(alpha);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  if (dashed) ctx.setLineDash([7, 6]);
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.quadraticCurveTo(cx, cy, x2, y2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  const ang = Math.atan2(y2 - cy, x2 - cx);
+  const head = 11 + lw * 0.5;
+  ctx.beginPath();
+  ctx.moveTo(x2, y2);
+  ctx.lineTo(x2 - head * Math.cos(ang - Math.PI / 6), y2 - head * Math.sin(ang - Math.PI / 6));
+  ctx.lineTo(x2 - head * Math.cos(ang + Math.PI / 6), y2 - head * Math.sin(ang + Math.PI / 6));
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawStagePanels(t) {
+  // Top container: Item Graph
+  ctx.save();
+  K.roundRect(ctx, 74, 218, 846, 294, 20);
+  ctx.fillStyle = 'rgba(11,17,32,0.72)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = C_SLATE;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ITEM GRAPH  •  beforeItems', 98, 240);
+  ctx.textAlign = 'right';
+  ctx.fillText('group = [-1, 0, 1, 0, 1]', 898, 240);
+  ctx.restore();
+
+  // Middle container: Group DAG
+  ctx.save();
+  K.roundRect(ctx, 74, 526, 846, 130, 20);
+  ctx.fillStyle = 'rgba(11,17,32,0.72)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = C_SLATE;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('GROUP DAG  •  beforeGroups (m+n = 7)', 98, 548);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = t >= 18.4 ? '#cbd5e1' : 'rgba(148,163,184,0.45)';
+  ctx.fillText('empty: G3..G6 (r = 1..4)', 898, 548);
+  ctx.restore();
+
+  // Bottom container: Dual-row sorting dock
+  ctx.save();
+  K.roundRect(ctx, 74, 670, 846, 244, 20);
+  ctx.fillStyle = 'rgba(11,17,32,0.72)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = C_SLATE;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('items  (Kahn BFS)', 98, 692);
+  ctx.fillText('stable_sort output', 98, 792);
+  if (t >= 28.0) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = C_MINT;
+    ctx.fillText('✓ deps & groups valid', 898, 792);
+  }
+  ctx.restore();
+}
+
+function drawItemToken(cx, cy, r, id, gColor, opts = {}) {
+  const { sub = null, glow = 0, dimmed = false, scale = 1, badge = null, badgeColor = '#f8fafc' } = opts;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(scale, scale);
+  if (glow > 0.05) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 9, 0, Math.PI * 2);
+    ctx.fillStyle = K.hexAlpha(gColor, 0.22 * glow);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fillStyle = dimmed ? 'rgba(15,23,42,0.82)' : K.hexAlpha(gColor, 0.22);
+  ctx.fill();
+  ctx.strokeStyle = dimmed ? K.hexAlpha(gColor, 0.45) : gColor;
+  ctx.lineWidth = glow > 0.2 ? 4 : 3;
+  ctx.stroke();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = `700 ${Math.round(r * 0.88)}px "Adwaita Mono", "Source Code Pro", monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(String(id), 0, sub ? -2 : 1);
+
+  if (sub) {
+    ctx.fillStyle = badgeColor;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(sub, 0, r + 16);
+  }
+  if (badge) {
+    K.roundRect(ctx, -38, -r - 24, 76, 22, 11);
+    ctx.fillStyle = '#090f1d';
+    ctx.fill();
+    ctx.strokeStyle = badgeColor;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = badgeColor;
+    ctx.font = '700 14px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(badge, 0, -r - 13);
+  }
+  ctx.restore();
+}
+
+function drawSmallTokenRect(cx, cy, w, h, id, g, rankTxt, showRank, highlight = 0) {
+  const col = GROUP_COLOR[g];
+  ctx.save();
+  if (highlight > 0.05) {
+    K.roundRect(ctx, cx - w / 2 - 4, cy - h / 2 - 4, w + 8, h + 8, 16);
+    ctx.fillStyle = K.hexAlpha(col, 0.22 * highlight);
+    ctx.fill();
+  }
+  K.roundRect(ctx, cx - w / 2, cy - h / 2, w, h, 13);
+  ctx.fillStyle = K.hexAlpha(col, 0.20 + highlight * 0.14);
+  ctx.fill();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = highlight > 0.2 ? 3 : 2.2;
+  ctx.stroke();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`${id}`, cx - (showRank ? 20 : 0), cy + 1);
+
+  if (showRank) {
+    ctx.fillStyle = col;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`G${g}`, cx + 22, cy - 8);
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(rankTxt, cx + 22, cy + 11);
+  }
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  const dur = window.SCENE_DURATION;
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 1203,
+    title: 'Sort Items by Groups',
+    tag: 'TOPO SORT',
+    lang: 'C++',
+    accent: C_G1,
+  });
+
+  const meta = getTimelineMeta(t);
+  K.drawCaption(ctx, meta.cap, meta.accent, 1);
+
+  drawStagePanels(t);
+
+  // Code Panel
+  K.drawCodePanel(ctx, 960, 250, 896, 616, CODE, meta.line, meta.accent, 'YOUR SOLUTION  •  C++');
+
+  // --- 1. Group Enclosures in Item Graph ---
+  const promoteP = K.easeBack(K.seg(t, 2.8, 3.8));
+  drawGroupEnclosure(130, 266, 188, 224, 'G1  {2, 4}', C_G1, false, t >= 5.2 && t < 6.4 ? 0.8 : 0);
+  if (promoteP > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = K.clamp(promoteP);
+    drawGroupEnclosure(398, 314, 188, 134, 'G2 = m+0', C_G2, true, t >= 2.8 && t < 5.2 ? 1.0 : 0);
+    ctx.restore();
+  } else {
+    ctx.save();
+    ctx.fillStyle = '#fb7185';
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('group = -1', 492, 326);
+    ctx.restore();
+  }
+  drawGroupEnclosure(664, 266, 188, 224, 'G0  {1, 3}', C_G0, false, t >= 7.6 && t < 9.0 ? 0.7 : 0);
+
+  // --- 2. Item Edges ---
+  const itemState = getItemState(t);
+  const edgeDraw = [
+    { id: '2-4', x1: 224, y1: 348, x2: 224, y2: 414, cx: 224, cy: 381, col: C_G1, cross: false, tHi: 7.6, tEnd: 9.0 },
+    { id: '2-0', x1: 256, y1: 325, x2: 458, y2: 369, cx: 360, cy: 332, col: C_G1, cross: true,  tHi: 5.2, tEnd: 6.4 },
+    { id: '0-3', x1: 526, y1: 388, x2: 724, y2: 438, cx: 626, cy: 424, col: C_G2, cross: true,  tHi: 6.4, tEnd: 7.6 },
+    { id: '1-3', x1: 758, y1: 348, x2: 758, y2: 414, cx: 758, cy: 381, col: C_G0, cross: false, tHi: 7.6, tEnd: 9.0 },
+  ];
+  edgeDraw.forEach((e) => {
+    const hiScan = t >= e.tHi && t < e.tEnd;
+    const hiBfs = itemState.activeEdges.includes(e.id);
+    const verified = t >= 28.0;
+    const col = verified ? C_MINT : (hiScan || hiBfs) ? '#ffffff' : e.cross ? e.col : K.hexAlpha(e.col, 0.55);
+    const lw = (hiScan || hiBfs) ? 5 : verified ? 3.5 : e.cross ? 3 : 2.2;
+    const dashed = !e.cross && hiScan;
+    drawCurvedArrow(e.x1, e.y1, e.x2, e.y2, e.cx, e.cy, col, lw, 1, dashed);
+    if (e.cross && (hiScan || t >= 6.4 && e.id === '2-0' || t >= 7.6 && e.id === '0-3')) {
+      ctx.save();
+      ctx.fillStyle = hiScan ? '#f8fafc' : K.hexAlpha(e.col, 0.85);
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(e.id === '2-0' ? 'G1→G2' : 'G2→G0', e.cx, e.cy - 14);
+      ctx.restore();
+    }
+    if (!e.cross && hiScan) {
+      ctx.save();
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('skip', e.cx + (e.id === '2-4' ? -36 : 36), e.cy);
+      ctx.restore();
+    }
+  });
+
+  // --- 3. Item Nodes ---
+  const showNeed = t >= 9.0 && t < 16.6;
+  for (let id = 0; id < 5; id++) {
+    const nd = NODES[id];
+    const g = ITEM_GROUP[id];
+    const col = (id === 0 && t < 2.8) ? '#fb7185' : GROUP_COLOR[g];
+    const popGlow = itemState.activePop === id ? 1.0 : 0;
+    const isProm = id === 0 && t >= 2.8 && t < 5.2;
+    const needTxt = showNeed ? (itemState.popped[id] ? 'done' : `need:${itemState.need[id]}`) : (id === 0 && t >= 2.8 ? 'G2' : `G${g}`);
+    const needCol = showNeed ? (itemState.popped[id] ? C_MINT : itemState.need[id] === 0 ? '#fde047' : '#cbd5e1') : col;
+    const scale = isProm ? 1 + 0.08 * Math.sin((t - 2.8) * Math.PI * 2) : (popGlow ? 1.1 : 1.0);
+    drawItemToken(nd.x, nd.y, 30, id, col, {
+      sub: needTxt,
+      glow: Math.max(popGlow, isProm ? 0.9 : 0),
+      dimmed: showNeed && itemState.popped[id],
+      scale,
+      badge: (showNeed && itemState.inReady[id] && !itemState.popped[id]) ? 'READY' : (id === 0 && t < 2.8 ? '-1' : null),
+      badgeColor: (id === 0 && t < 2.8) ? '#fb7185' : '#fde047',
+    });
+  }
+
+  // --- 4. Group DAG ---
+  const g12Alpha = K.easeOut(K.seg(t, 5.4, 6.2));
+  const g20Alpha = K.easeOut(K.seg(t, 6.6, 7.4));
+  if (g12Alpha > 0.02) {
+    drawCurvedArrow(309, 594, 416, 594, 362, 594, t >= 17.0 && t < 18.2 ? '#ffffff' : C_G1, 4, g12Alpha);
+  }
+  if (g20Alpha > 0.02) {
+    drawCurvedArrow(568, 594, 675, 594, 621, 594, t >= 18.0 && t < 19.2 ? '#ffffff' : C_G2, 4, g20Alpha);
+  }
+
+  [1, 2, 0].forEach((gid, ord) => {
+    const gn = G_NODES[gid];
+    const col = GROUP_COLOR[gid];
+    const activeG = t >= 16.6 + ord * 0.9 && t < 17.5 + ord * 0.9;
+    const showR = t >= 19.0 + ord * 0.65;
+    ctx.save();
+    K.roundRect(ctx, gn.x - 72, gn.y - 28, 144, 62, 16);
+    ctx.fillStyle = K.hexAlpha(col, activeG ? 0.34 : 0.14);
+    ctx.fill();
+    ctx.strokeStyle = activeG ? '#ffffff' : col;
+    ctx.lineWidth = activeG ? 3.5 : 2.5;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${gn.label} ${gn.members}`, gn.x, gn.y - (showR ? 6 : -3));
+    if (showR) {
+      ctx.fillStyle = '#fde047';
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`rank = ${gn.rank}`, gn.x, gn.y + 16);
+    }
+    ctx.restore();
+  });
+
+  // --- 5. Row 1: items[] (ready queue) ---
+  const showRankChips = t >= 19.2;
+  for (let s = 0; s < 5; s++) {
+    // slot frame
+    ctx.save();
+    K.roundRect(ctx, SLOT_X[s] - 58, ROW1_Y - 26, 116, 52, 13);
+    ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    if (s < itemState.readyShown) {
+      const id = ITEMS_ORDER[s];
+      const g = ITEM_GROUP[id];
+      const appearT = s < 2 ? 9.0 + s * 0.25 : s === 2 ? 12.0 : s === 3 ? 12.35 : 13.6;
+      const p = K.easeBack(K.seg(t, appearT, appearT + 0.55));
+      ctx.save();
+      ctx.globalAlpha = K.clamp(p);
+      const lift = (1 - Math.min(1, p)) * 18;
+      drawSmallTokenRect(
+        SLOT_X[s], ROW1_Y - lift, 114, 52, id, g, `r=${GROUP_RANK[g]}`,
+        showRankChips, itemState.activePop === id ? 0.9 : 0
+      );
+      ctx.restore();
+    }
+  }
+
+  // --- 6. Row 2: Group Bays + Animated stable_sort Glide ---
+  const bayShow = K.easeOut(K.seg(t, 21.5, 22.5));
+  if (bayShow > 0.02) {
+    ctx.save();
+    ctx.globalAlpha = bayShow;
+    const bays = [
+      { x: 109, w: 294, label: 'G1  (r=0)', col: C_G1 },
+      { x: 430, w: 134, label: 'G2  (r=5)', col: C_G2 },
+      { x: 591, w: 294, label: 'G0  (r=6)', col: C_G0 },
+    ];
+    bays.forEach((b) => {
+      K.roundRect(ctx, b.x, ROW2_Y - 34, b.w, 68, 16);
+      ctx.fillStyle = K.hexAlpha(b.col, 0.07);
+      ctx.fill();
+      ctx.strokeStyle = K.hexAlpha(b.col, 0.55);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = b.col;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.label, b.x + b.w / 2, ROW2_Y + 48);
+    });
+    ctx.restore();
+  }
+
+  // Glide tokens from Row 1 to Row 2 preserving relative order!
+  const movePlan = [
+    { id: 2, fromIdx: 1, toIdx: 0, start: 23.0, end: 24.4 },
+    { id: 4, fromIdx: 3, toIdx: 1, start: 23.9, end: 25.4 },
+    { id: 0, fromIdx: 2, toIdx: 2, start: 24.7, end: 26.0 },
+    { id: 1, fromIdx: 0, toIdx: 3, start: 25.4, end: 26.9 },
+    { id: 3, fromIdx: 4, toIdx: 4, start: 26.2, end: 27.6 },
+  ];
+
+  // First draw guide arcs for moving/moved items
+  movePlan.forEach((mp) => {
+    const p = K.seg(t, mp.start, mp.end);
+    if (p > 0.01 && p < 0.99) {
+      const sx = SLOT_X[mp.fromIdx];
+      const ex = SLOT_X[mp.toIdx];
+      const sy = ROW1_Y + 28;
+      const ey = ROW2_Y - 28;
+      const mx = (sx + ex) / 2;
+      const my = (sy + ey) / 2 - 14;
+      const col = GROUP_COLOR[ITEM_GROUP[mp.id]];
+      drawCurvedArrow(sx, sy, ex, ey, mx, my, K.hexAlpha(col, 0.72), 2.5, 0.85, true);
+    }
+  });
+
+  // Then draw moving/landed tokens
+  movePlan.forEach((mp) => {
+    const raw = K.seg(t, mp.start, mp.end);
+    if (raw <= 0.001) return;
+    const p = K.easeInOut(raw);
+    const sx = SLOT_X[mp.fromIdx];
+    const ex = SLOT_X[mp.toIdx];
+    const cx = K.lerp(sx, ex, p);
+    const cy = K.lerp(ROW1_Y, ROW2_Y, p) - Math.sin(p * Math.PI) * 20;
+    const g = ITEM_GROUP[mp.id];
+    const hi = raw > 0 && raw < 1 ? 1.0 : t >= 28.0 ? 0.5 : 0;
+    drawSmallTokenRect(cx, cy, 114, 52, mp.id, g, `r=${GROUP_RANK[g]}`, true, hi);
+  });
+
+  // Final result pill highlight on bottom edge of Row 2
+  if (t >= 28.0) {
+    const p = K.easeOut(K.seg(t, 28.0, 28.8));
+    ctx.save();
+    ctx.globalAlpha = p;
+    K.drawPill(ctx, 1408, 908, 430, 52, 'OUT: [2, 4, 0, 1, 3]', C_MINT);
+    ctx.restore();
+  }
+
+  // Outro overlay
+  const outroA = K.easeOut(K.seg(t, 30.2, 31.1));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Answer: [2, 4, 0, 1, 3]',
+    subtitle: 'Virtual groups + 2 toposorts + stable_sort by rank',
+    time: 'O(m+E+n log n)',
+    space: 'O(n + m + E)',
+    accent: C_G1,
+  });
+
+  K.drawProgress(ctx, t, dur, C_G1);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3530 — Maximum Profit from Valid Topological Order in DAG</title>
+<style>html,body{margin:0;background:#07120f;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Distinct palette: Obsidian Circuit & Emerald Signal
+const PAL = {
+  bg0: '#07120f',
+  bg1: '#0d211c',
+  glow: 'rgba(16,185,129,0.11)',
+  grid: 'rgba(52,211,153,0.04)',
+};
+const EMERALD = '#10b981';
+const VIOLET = '#a78bfa';
+const GOLD = '#fbbf24';
+const CORAL = '#fb7185';
+const SLATE = '#64748b';
+const MUTED = '#94a3b8';
+const INK = '#f8fafc';
+
+window.SCENE_DURATION = 34;
+window.PREVIEW_TIME = 21.6;
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'DAG & Scores',        sfx: 'tick' },
+  { t: 3.6,  label: 'Build pre[v] Masks',  sfx: 'step' },
+  { t: 7.4,  label: 'Seed dp[0000] = 0',   sfx: 'step' },
+  { t: 10.0, label: '0000 -> 0001 (+2)',   sfx: 'step' },
+  { t: 13.0, label: 'Branch from 0001',    sfx: 'tick' },
+  { t: 17.2, label: '0011 -> 0111 (27)',   sfx: 'step' },
+  { t: 20.4, label: 'Upgrade 0111 to 32',  sfx: 'chime' },
+  { t: 24.8, label: 'Unlock 3 -> 52',      sfx: 'chime' },
+  { t: 30.4, label: 'Solved: 52',          sfx: 'solved' },
+];
+
+// Exact user solution (solution.cpp)
+const CODE = [
+  'vector<int> pre(n, 0);',
+  'for (auto& e : edges) pre[e[1]] |= 1 << e[0];',
+  'vector<int> dp(1 << n, -1);',
+  'dp[0] = 0;',
+  'for (int mask = 0; mask < (1 << n); mask++) {',
+  '  if (dp[mask] < 0) continue;',
+  '  int pos = __builtin_popcount(mask) + 1;',
+  '  for (int v = 0; v < n; v++) {',
+  '    if (mask >> v & 1) continue;',
+  '    if ((mask & pre[v]) != pre[v]) continue;',
+  '    int next = mask | (1 << v);',
+  '    dp[next] = max(dp[next],',
+  '                   dp[mask] + score[v] * pos);',
+  '  }',
+  '}',
+  'return dp[(1 << n) - 1];',
+];
+
+// Verified concrete diamond DAG: n=4, edges=[[0,1],[0,2],[1,3],[2,3]], score=[2,8,3,5]
+const N = 4;
+const SCORE = [2, 8, 3, 5];
+const PRE = [0b0000, 0b0001, 0b0001, 0b0110];
+const EDGES = [[0, 1], [0, 2], [1, 3], [2, 3]];
+
+const NODE_POS = [
+  { x: 162, y: 362 }, // 0
+  { x: 308, y: 294 }, // 1
+  { x: 308, y: 430 }, // 2
+  { x: 454, y: 362 }, // 3
+];
+
+// Reachable DP lattice coordinates (strictly inside x:72..922, y:502..912)
+const STATES = [
+  { mask: 0b0000, x: 152, y: 678, pop: 0 },
+  { mask: 0b0001, x: 320, y: 678, pop: 1 },
+  { mask: 0b0011, x: 492, y: 598, pop: 2 },
+  { mask: 0b0101, x: 492, y: 758, pop: 2 },
+  { mask: 0b0111, x: 664, y: 678, pop: 3 },
+  { mask: 0b1111, x: 836, y: 678, pop: 4 },
+];
+const STATE_MAP = Object.fromEntries(STATES.map(s => [s.mask, s]));
+
+const TRANS = [
+  { from: 0b0000, to: 0b0001, v: 0, pos: 1, gain: 2,  val: 2,  opt: true  },
+  { from: 0b0001, to: 0b0011, v: 1, pos: 2, gain: 16, val: 18, opt: false },
+  { from: 0b0001, to: 0b0101, v: 2, pos: 2, gain: 6,  val: 8,  opt: true  },
+  { from: 0b0011, to: 0b0111, v: 2, pos: 3, gain: 9,  val: 27, opt: false },
+  { from: 0b0101, to: 0b0111, v: 1, pos: 3, gain: 24, val: 32, opt: true  },
+  { from: 0b0111, to: 0b1111, v: 3, pos: 4, gain: 20, val: 52, opt: true  },
+];
+
+const bin4 = (m) => m.toString(2).padStart(4, '0');
+
+function getTimeline(t) {
+  // Returns dp table snapshot + active mask/v/edge + UI state
+  const dp = {};
+  STATES.forEach(s => { dp[s.mask] = -1; });
+  const base = {
+    dp, preReady: 0, activeMask: -1, activeV: -1, activeEdge: null,
+    pos: 1, checkGate: null, upgraded0111: false, skipNote: false,
+    showFinal: false, activeLine: 0,
+    caption: 'Valid topo order: maximize sum(score[v] * pos) across n = 4',
+  };
+
+  if (t < 3.6) return base;
+
+  if (t < 7.4) {
+    const k = Math.min(4, Math.floor((t - 3.6) / 0.85) + 1);
+    return {
+      ...base, preReady: k, activeLine: 1,
+      caption: 'Encode prerequisites as bitmasks: pre[3] = 0110 (nodes 1 & 2)',
+    };
+  }
+
+  // dp[0000] = 0 seeded
+  base.preReady = 4;
+  dp[0b0000] = 0;
+
+  if (t < 10.0) {
+    return {
+      ...base, activeMask: 0b0000, activeLine: 3,
+      caption: 'Seed dp[0000] = 0 (no nodes placed yet); others start at -1',
+    };
+  }
+
+  if (t < 13.0) {
+    const done = t >= 11.4;
+    if (done) dp[0b0001] = 2;
+    return {
+      ...base, activeMask: 0b0000, activeV: 0, pos: 1,
+      activeEdge: done ? TRANS[0] : null,
+      checkGate: { v: 0, ok: true, mask: 0b0000 },
+      activeLine: done ? 12 : 9,
+      caption: 'mask=0000, pos=1: pick v=0 (+2*1=2)  ->  dp[0001] = 2',
+    };
+  }
+
+  dp[0b0001] = 2;
+
+  if (t < 17.2) {
+    const branch2 = t >= 15.1;
+    dp[0b0011] = 18;
+    if (t >= 15.9) dp[0b0101] = 8;
+    return {
+      ...base, activeMask: 0b0001, activeV: branch2 ? 2 : 1, pos: 2,
+      activeEdge: branch2 ? TRANS[2] : TRANS[1],
+      checkGate: { v: branch2 ? 2 : 1, ok: true, mask: 0b0001 },
+      activeLine: branch2 ? 12 : 11,
+      caption: branch2
+        ? 'mask=0001, pos=2: pick v=2 (+3*2=6)  ->  dp[0101] = 8'
+        : 'mask=0001, pos=2: pick v=1 (+8*2=16)  ->  dp[0011] = 18',
+    };
+  }
+
+  dp[0b0011] = 18;
+  dp[0b0101] = 8;
+
+  if (t < 20.4) {
+    const skip = t < 18.2;
+    if (!skip) dp[0b0111] = 27;
+    return {
+      ...base,
+      activeMask: skip ? 0b0010 : 0b0011,
+      activeV: skip ? -1 : 2,
+      pos: 3,
+      skipNote: skip,
+      activeEdge: skip ? null : TRANS[3],
+      checkGate: skip ? null : { v: 2, ok: true, mask: 0b0011 },
+      activeLine: skip ? 5 : 12,
+      caption: skip
+        ? 'mask=0010 has dp=-1 (node 0 missing) -> continue'
+        : 'mask=0011, pos=3: pick v=2 (+3*3=9)  ->  dp[0111] = 27',
+    };
+  }
+
+  if (t < 24.8) {
+    const fired = t >= 21.0;
+    dp[0b0111] = fired ? 32 : 27;
+    return {
+      ...base,
+      activeMask: 0b0101, activeV: 1, pos: 3,
+      activeEdge: TRANS[4],
+      upgraded0111: fired,
+      checkGate: { v: 1, ok: true, mask: 0b0101 },
+      activeLine: fired ? 12 : 11,
+      caption: 'mask=0101, pos=3: delay v=1 (+8*3=24) beats 27 -> dp[0111]=32!',
+    };
+  }
+
+  dp[0b0111] = 32;
+  if (t < 27.6) {
+    const unlocked = t >= 25.6;
+    if (unlocked) dp[0b1111] = 52;
+    return {
+      ...base,
+      activeMask: 0b0111, activeV: 3, pos: 4,
+      upgraded0111: true,
+      activeEdge: unlocked ? TRANS[5] : null,
+      checkGate: { v: 3, ok: true, mask: 0b0111 },
+      activeLine: unlocked ? 12 : 9,
+      caption: '0111 & pre[3](0110) == 0110! Add v=3 (+5*4=20) -> 52',
+    };
+  }
+
+  dp[0b1111] = 52;
+  return {
+    ...base,
+    activeMask: 0b1111, activeV: -1, pos: 4,
+    upgraded0111: true, showFinal: true, activeLine: 15,
+    caption: 'Best order: 0 -> 2 -> 1 -> 3   (2*1 + 3*2 + 8*3 + 5*4 = 52)',
+  };
+}
+
+function drawBitLEDs(x, y, mask, size, onCol, labelBits = false) {
+  for (let b = 3; b >= 0; b--) {
+    const col = 3 - b;
+    const on = (mask >> b) & 1;
+    const bx = x + col * (size + 5);
+    K.roundRect(ctx, bx, y, size, size, 4);
+    ctx.fillStyle = on ? onCol : 'rgba(30,41,59,0.75)';
+    ctx.fill();
+    ctx.strokeStyle = on ? '#d1fae5' : 'rgba(148,163,184,0.28)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    if (labelBits) {
+      ctx.fillStyle = on ? '#052e16' : MUTED;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(b), bx + size / 2, y + size / 2 + 0.5);
+    }
+  }
+}
+
+function drawDagCard(st) {
+  // x:72..922, y:218..486
+  K.roundRect(ctx, 72, 218, 850, 268, 18);
+  ctx.fillStyle = 'rgba(8,22,19,0.90)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(52,211,153,0.20)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = EMERALD;
+  ctx.fillText('DEPENDENCY DAG  (edges u -> v)', 96, 245);
+
+  // Multiplier badge top-right of DAG half
+  ctx.textAlign = 'right';
+  ctx.fillStyle = GOLD;
+  const posLbl = st.showFinal ? 'ORDER: [0, 2, 1, 3]' : `pos = popcount+1 = ${st.pos}`;
+  ctx.fillText(posLbl, 896, 245);
+
+  // Vertical divider between DAG and pre[v] panel
+  ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(532, 266);
+  ctx.lineTo(532, 468);
+  ctx.stroke();
+
+  const curMask = st.activeMask >= 0 ? st.activeMask : 0;
+
+  // Draw DAG edges
+  EDGES.forEach(([u, v]) => {
+    const a = NODE_POS[u];
+    const b = NODE_POS[v];
+    const satisfied = (curMask >> u) & 1;
+    const angle = Math.atan2(b.y - a.y, b.x - a.x);
+    const r = 34;
+    const x1 = a.x + Math.cos(angle) * r;
+    const y1 = a.y + Math.sin(angle) * r;
+    const x2 = b.x - Math.cos(angle) * (r + 4);
+    const y2 = b.y - Math.sin(angle) * (r + 4);
+    const col = satisfied ? EMERALD : 'rgba(148,163,184,0.38)';
+    K.drawArrow(ctx, x1, y1, x2, y2, col, satisfied ? 3.2 : 2.2, 11);
+  });
+
+  // Draw DAG nodes
+  for (let v = 0; v < N; v++) {
+    const p = NODE_POS[v];
+    const placed = (curMask >> v) & 1;
+    const isTarget = v === st.activeV;
+    const ready = !placed && (curMask & PRE[v]) === PRE[v] && st.activeMask >= 0;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 33, 0, Math.PI * 2);
+    ctx.fillStyle = isTarget
+      ? K.hexAlpha(GOLD, 0.28)
+      : placed
+        ? K.hexAlpha(EMERALD, 0.28)
+        : ready
+          ? K.hexAlpha(VIOLET, 0.20)
+          : 'rgba(15,23,42,0.88)';
+    ctx.fill();
+    ctx.strokeStyle = isTarget ? GOLD : (placed ? EMERALD : (ready ? VIOLET : SLATE));
+    ctx.lineWidth = (isTarget || placed) ? 3.2 : 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = INK;
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(String(v), p.x, p.y - 7);
+    ctx.fillStyle = isTarget ? GOLD : (placed ? '#a7f3d0' : MUTED);
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`s=${SCORE[v]}`, p.x, p.y + 15);
+    ctx.restore();
+  }
+
+  // Right subpanel: pre[v] bitmask register bank
+  ctx.textAlign = 'left';
+  ctx.fillStyle = VIOLET;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('pre[v]  (bits: 3 2 1 0)', 560, 282);
+
+  for (let v = 0; v < N; v++) {
+    const ry = 304 + v * 36;
+    const shown = v < st.preReady;
+    const isChk = st.checkGate && st.checkGate.v === v;
+
+    K.roundRect(ctx, 556, ry, 340, 30, 8);
+    ctx.fillStyle = isChk ? K.hexAlpha(GOLD, 0.16) : 'rgba(15,23,42,0.55)';
+    ctx.fill();
+    ctx.strokeStyle = isChk ? GOLD : 'rgba(148,163,184,0.20)';
+    ctx.lineWidth = isChk ? 2 : 1;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = isChk ? GOLD : INK;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`pre[${v}]`, 570, ry + 16);
+
+    if (shown) {
+      drawBitLEDs(652, ry + 6, PRE[v], 18, VIOLET, false);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(bin4(PRE[v]), 754, ry + 16);
+      const status = st.activeMask >= 0
+        ? ((curMask >> v) & 1 ? 'DONE' : ((curMask & PRE[v]) === PRE[v] ? 'OPEN' : 'LOCK'))
+        : '';
+      if (status) {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = status === 'DONE' ? EMERALD : (status === 'OPEN' ? GOLD : SLATE);
+        ctx.fillText(status, 884, ry + 16);
+      }
+    } else {
+      ctx.fillStyle = SLATE;
+      ctx.fillText('----', 666, ry + 16);
+    }
+  }
+
+  // Gate formula line beneath pre[v]
+  ctx.textAlign = 'left';
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  if (st.checkGate) {
+    const { mask, v } = st.checkGate;
+    ctx.fillStyle = EMERALD;
+    ctx.fillText(`(${bin4(mask)} & ${bin4(PRE[v])}) == ${bin4(PRE[v])}  ✓`, 560, 464);
+  } else {
+    ctx.fillStyle = MUTED;
+    ctx.fillText('Check: (mask & pre[v]) == pre[v]', 560, 464);
+  }
+}
+
+function drawLatticeCard(st) {
+  // x:72..922, y:502..912
+  K.roundRect(ctx, 72, 502, 850, 410, 18);
+  ctx.fillStyle = 'rgba(8,22,19,0.90)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(52,211,153,0.20)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = EMERALD;
+  ctx.fillText('4-BIT DP LATTICE   dp[mask]  (reachable states)', 96, 528);
+
+  // Layer headers
+  const layerX = [152, 320, 492, 664, 836];
+  ctx.textAlign = 'center';
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = MUTED;
+  layerX.forEach((lx, i) => {
+    ctx.fillText(i < 4 ? `pos=${i + 1}` : 'DONE', lx, 551);
+  });
+
+  // Draw transition edges first, collect badges to draw cleanly on top
+  const bw = 128;
+  const bh = 74;
+  const edgeBadges = [];
+  TRANS.forEach((tr) => {
+    const a = STATE_MAP[tr.from];
+    const b = STATE_MAP[tr.to];
+    const computed = st.dp[tr.from] >= 0 && st.dp[tr.to] >= 0;
+    const isActive = st.activeEdge === tr;
+    const isFinalOpt = st.showFinal && tr.opt;
+    const col = isActive
+      ? GOLD
+      : isFinalOpt
+        ? EMERALD
+        : (computed ? 'rgba(52,211,153,0.42)' : 'rgba(148,163,184,0.20)');
+
+    // Edge endpoints
+    const x1 = a.x + bw / 2 + 2;
+    const y1 = a.y;
+    const x2 = b.x - bw / 2 - 4;
+    const y2 = b.y;
+    K.drawArrow(ctx, x1, y1, x2, y2, col, (isActive || isFinalOpt) ? 3.5 : 2, 10);
+
+    // Queue compact badge above/below edge
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2 + (tr.to === 0b0011 || tr.from === 0b0011 ? -19 : 21);
+    if (isActive || isFinalOpt || computed) {
+      edgeBadges.push({ mx, my, gain: tr.gain, isActive, isFinalOpt });
+    }
+  });
+
+  // Draw state boxes
+  STATES.forEach((s) => {
+    const val = st.dp[s.mask];
+    const isCur = s.mask === st.activeMask;
+    const isTo = st.activeEdge && st.activeEdge.to === s.mask;
+    const isOptFinal = st.showFinal && [0b0000, 0b0001, 0b0101, 0b0111, 0b1111].includes(s.mask);
+    const col = isTo ? GOLD : (isCur ? EMERALD : (isOptFinal ? EMERALD : (val >= 0 ? '#34d399' : SLATE)));
+
+    K.roundRect(ctx, s.x - bw / 2, s.y - bh / 2, bw, bh, 12);
+    ctx.fillStyle = isTo
+      ? K.hexAlpha(GOLD, 0.22)
+      : (isCur || isOptFinal)
+        ? K.hexAlpha(EMERALD, 0.22)
+        : val >= 0
+          ? 'rgba(16,44,36,0.78)'
+          : 'rgba(15,23,42,0.75)';
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = (isCur || isTo || isOptFinal) ? 2.8 : 1.5;
+    ctx.stroke();
+
+    // 4-bit LED strip inside top of box
+    drawBitLEDs(s.x - 42, s.y - 26, s.mask, 16, col === SLATE ? '#475569' : EMERALD, false);
+
+    // Mask binary text
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(bin4(s.mask), s.x, s.y + 3);
+
+    // DP value text (show 27 -> 32 upgrade on 0111!)
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    if (s.mask === 0b0111 && st.upgraded0111) {
+      ctx.fillStyle = CORAL;
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('27', s.x - 30, s.y + 24);
+      // Strikethrough
+      ctx.strokeStyle = CORAL;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(s.x - 42, s.y + 24);
+      ctx.lineTo(s.x - 18, s.y + 24);
+      ctx.stroke();
+
+      ctx.fillStyle = GOLD;
+      ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('→ 32', s.x + 19, s.y + 24);
+    } else {
+      ctx.fillStyle = val >= 0 ? INK : 'rgba(148,163,184,0.45)';
+      ctx.fillText(val >= 0 ? `dp=${val}` : 'dp=-1', s.x, s.y + 24);
+    }
+  });
+
+  // Draw transition +gain badges cleanly above edges & box borders
+  edgeBadges.forEach(({ mx, my, gain, isActive, isFinalOpt }) => {
+    ctx.save();
+    K.roundRect(ctx, mx - 24, my - 11, 48, 22, 6);
+    ctx.fillStyle = isActive ? GOLD : (isFinalOpt ? '#052e16' : 'rgba(8,22,19,0.96)');
+    ctx.fill();
+    ctx.strokeStyle = isActive ? '#fef08a' : (isFinalOpt ? EMERALD : 'rgba(148,163,184,0.35)');
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = isActive ? '#052e16' : (isFinalOpt ? '#6ee7b7' : '#cbd5e1');
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`+${gain}`, mx, my + 0.5);
+    ctx.restore();
+  });
+
+  // Bottom strip: unreachable masks skipped by dp[mask] < 0
+  K.roundRect(ctx, 94, 838, 806, 54, 12);
+  ctx.fillStyle = st.skipNote ? K.hexAlpha(CORAL, 0.16) : 'rgba(15,23,42,0.62)';
+  ctx.fill();
+  ctx.strokeStyle = st.skipNote ? CORAL : 'rgba(148,163,184,0.18)';
+  ctx.lineWidth = st.skipNote ? 2 : 1.2;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = st.skipNote ? '#fecdd3' : MUTED;
+  ctx.fillText('10 unreachable masks (e.g. 0010, 0100, 0110, 1000..1110): dp=-1 -> skipped', 497, 866);
+}
+
+window.renderFrame = function (t) {
+  ctx.clearRect(0, 0, K.W, K.H);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 3530,
+    title: 'Max Profit: Topological Order in DAG',
+    tag: 'HARD • BITMASK DP',
+    lang: 'C++',
+    accent: EMERALD,
+  });
+
+  const st = getTimeline(t);
+  K.drawCaption(ctx, st.caption, st.upgraded0111 && !st.showFinal ? GOLD : EMERALD, 1);
+
+  drawDagCard(st);
+  drawLatticeCard(st);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 610, CODE, st.activeLine, EMERALD, 'YOUR SOLUTION  •  solution.cpp');
+
+  ctx.save();
+  ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = MUTED;
+  ctx.textAlign = 'center';
+  ctx.fillText('n=4   score=[2, 8, 3, 5]   edges=[[0,1],[0,2],[1,3],[2,3]]', 1408, 890);
+  ctx.restore();
+
+  const outroA = K.easeOut(K.seg(t, 30.4, 31.0));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Maximum Profit = 52',
+    subtitle: 'Optimal topo order: [0, 2, 1, 3]   •   2·1 + 3·2 + 8·3 + 5·4',
+    time: 'O(n · 2ⁿ)',
+    space: 'O(2ⁿ)',
+    accent: EMERALD,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, EMERALD);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

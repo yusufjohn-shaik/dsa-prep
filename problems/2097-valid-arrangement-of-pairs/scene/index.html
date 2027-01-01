@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 2097 — Valid Arrangement of Pairs</title>
+<style>html,body{margin:0;background:#070b18;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Palette: Obsidian Indigo / Amber-Cyan Blueprint
+const PAL = {
+  bg0: '#070b18',
+  bg1: '#10162b',
+  glow: 'rgba(245,158,11,0.09)',
+  grid: 'rgba(148,163,184,0.045)',
+};
+const AMBER   = '#f59e0b'; // sink / active reverse trace
+const CYAN    = '#22d3ee'; // into[] reversed edges
+const VIOLET  = '#a78bfa'; // stack operations
+const EMERALD = '#34d399'; // emitted forward pairs
+const SLATE   = '#64748b';
+const ROSE    = '#fb7185';
+
+window.SCENE_DURATION = 34;
+window.PREVIEW_TIME   = 18.2; // mid-trace: dead-end [1,2] emitted, entering 3->2 cycle detour
+
+// Faithful to solution.cpp (<= 16 lines, <= 52 chars each)
+const CODE = [
+  'unordered_map<int, vector<int>> into;',
+  'unordered_map<int, int> exits;',
+  'for (auto& p : pairs)',
+  '  into[p[1]].push_back(p[0]), exits[p[0]]++;',
+  'int last = pairs[0][1];',
+  'for (auto& [b, starts] : into)',
+  '  if ((int)starts.size()>exits[b]) {last=b; break;}',
+  'vector<vector<int>> ans; vector<int> stack={last};',
+  'while (!stack.empty()) {',
+  '  auto& starts = into[stack.back()];',
+  '  if (!starts.empty()) {',
+  '    stack.push_back(starts.back());',
+  '    starts.pop_back();',
+  '  } else { int a=stack.back(); stack.pop_back();',
+  '    if (!stack.empty())',
+  '      ans.push_back({a, stack.back()}); } }',
+];
+
+// Verified example: pairs = [[2,3], [3,2], [1,2], [2,4]]
+// Forward valid arrangement: [1,2] -> [2,3] -> [3,2] -> [2,4]
+const PAIRS = [[2, 3], [3, 2], [1, 2], [2, 4]];
+
+// Graph nodes kept cleanly inside x: [70..595], y: [230..610]
+const NODES = {
+  1: { x: 145, y: 478, inD: 0, outD: 1 },
+  2: { x: 345, y: 478, inD: 2, outD: 2 },
+  3: { x: 345, y: 316, inD: 1, outD: 1 },
+  4: { x: 540, y: 478, inD: 1, outD: 0 },
+};
+
+// Edge specs (curve > 0 curves to the right of u->v)
+const EDGES = [
+  { id: 0, u: 2, v: 3, curve:  52 }, // [2,3] right arc
+  { id: 1, u: 3, v: 2, curve:  52 }, // [3,2] left arc (opposite direction -> separated!)
+  { id: 2, u: 1, v: 2, curve:   0 }, // [1,2] horizontal
+  { id: 3, u: 2, v: 4, curve:   0 }, // [2,4] horizontal
+];
+
+// Exact deterministic timeline matching solution.cpp step-by-step
+const PHASES = [
+  {
+    t0: 0.0, t1: 2.8, line: 3, accent: CYAN,
+    cap: 'Build reversed graph into[to] and exits[from]',
+    into: { 3: [2], 2: [3, 1], 4: [2] },
+    exits: { 1: 1, 2: 2, 3: 1, 4: 0 },
+    stack: [], ans: [], activeNode: null,
+    edgeStates: ['rev', 'rev', 'rev', 'rev'],
+    sinkCheck: null, activeEdge: -1, showLast: false,
+  },
+  {
+    t0: 2.8, t1: 5.4, line: 6, accent: AMBER,
+    cap: 'Scan into[]: node 4 has in(1) > out(0) -> last = 4',
+    into: { 3: [2], 2: [3, 1], 4: [2] },
+    exits: { 1: 1, 2: 2, 3: 1, 4: 0 },
+    stack: [], ans: [], activeNode: 4,
+    edgeStates: ['rev', 'rev', 'rev', 'rev'],
+    sinkCheck: '4: into(1) > exits(0)', activeEdge: -1, showLast: true,
+  },
+  {
+    t0: 5.4, t1: 7.4, line: 7, accent: VIOLET,
+    cap: 'Seed DFS stack at sink: stack = [4]',
+    into: { 3: [2], 2: [3, 1], 4: [2] },
+    exits: { 1: 1, 2: 2, 3: 1, 4: 0 },
+    stack: [4], ans: [], activeNode: 4,
+    edgeStates: ['rev', 'rev', 'rev', 'rev'],
+    sinkCheck: null, activeEdge: -1, showLast: true,
+  },
+  // Step 1: pop 2 from into[4], push 2
+  {
+    t0: 7.4, t1: 9.8, line: 11, accent: CYAN,
+    cap: 'Top 4: pop 2 from into[4], walk backward 4<-2',
+    into: { 3: [2], 2: [3, 1], 4: [] },
+    exits: { 1: 1, 2: 2, 3: 1, 4: 0 },
+    stack: [4, 2], ans: [], activeNode: 2,
+    edgeStates: ['rev', 'rev', 'rev', 'used'],
+    activeEdge: 3, activeEdgeDir: 'rev', showLast: true,
+    popTag: 'into[4].pop() -> 2',
+  },
+  // Step 2: pop 1 from into[2] (back of [3,1]), push 1
+  {
+    t0: 9.8, t1: 12.2, line: 11, accent: CYAN,
+    cap: 'Top 2: pop back (1) from into[2], walk 2<-1',
+    into: { 3: [2], 2: [3], 4: [] },
+    exits: { 1: 1, 2: 2, 3: 1, 4: 0 },
+    stack: [4, 2, 1], ans: [], activeNode: 1,
+    edgeStates: ['rev', 'rev', 'used', 'used'],
+    activeEdge: 2, activeEdgeDir: 'rev', showLast: true,
+    popTag: 'into[2].pop() -> 1',
+  },
+  // Step 3: dead end at 1 -> pop 1, emit [1, 2]
+  {
+    t0: 12.2, t1: 15.0, line: 15, accent: EMERALD,
+    cap: 'into[1] empty -> pop 1, emit forward [1, 2]',
+    into: { 3: [2], 2: [3], 4: [] },
+    exits: { 1: 1, 2: 2, 3: 1, 4: 0 },
+    stack: [4, 2], ans: [[1, 2]], activeNode: 1,
+    edgeStates: ['rev', 'rev', 'done', 'used'],
+    activeEdge: 2, activeEdgeDir: 'fwd', emitIdx: 0, showLast: true,
+    popTag: 'emit {1, 2}',
+  },
+  // Step 4: backtrack to 2, pop 3 from into[2], push 3
+  {
+    t0: 15.0, t1: 17.5, line: 11, accent: CYAN,
+    cap: 'Back at 2: pop 3 from into[2], enter cycle 2<-3',
+    into: { 3: [2], 2: [], 4: [] },
+    exits: { 1: 1, 2: 2, 3: 1, 4: 0 },
+    stack: [4, 2, 3], ans: [[1, 2]], activeNode: 3,
+    edgeStates: ['rev', 'used', 'done', 'used'],
+    activeEdge: 1, activeEdgeDir: 'rev', showLast: true,
+    popTag: 'into[2].pop() -> 3',
+  },
+  // Step 5: pop 2 from into[3], push 2 (PREVIEW_TIME lands here!)
+  {
+    t0: 17.5, t1: 20.0, line: 12, accent: CYAN,
+    cap: 'Top 3: pop 2 from into[3], close cycle 3<-2',
+    into: { 3: [], 2: [], 4: [] },
+    exits: { 1: 1, 2: 2, 3: 1, 4: 0 },
+    stack: [4, 2, 3, 2], ans: [[1, 2]], activeNode: 2,
+    edgeStates: ['used', 'used', 'done', 'used'],
+    activeEdge: 0, activeEdgeDir: 'rev', showLast: true,
+    popTag: 'into[3].pop() -> 2',
+  },
+  // Step 6: pop 2 -> emit [2, 3]
+  {
+    t0: 20.0, t1: 22.4, line: 15, accent: EMERALD,
+    cap: 'into[2] empty -> pop 2, emit forward [2, 3]',
+    into: { 3: [], 2: [], 4: [] },
+    exits: { 1: 1, 2: 2, 3: 1, 4: 0 },
+    stack: [4, 2, 3], ans: [[1, 2], [2, 3]], activeNode: 2,
+    edgeStates: ['done', 'used', 'done', 'used'],
+    activeEdge: 0, activeEdgeDir: 'fwd', emitIdx: 1, showLast: true,
+    popTag: 'emit {2, 3}',
+  },
+  // Step 7: pop 3 -> emit [3, 2]
+  {
+    t0: 22.4, t1: 24.8, line: 15, accent: EMERALD,
+    cap: 'into[3] empty -> pop 3, emit forward [3, 2]',
+    into: { 3: [], 2: [], 4: [] },
+    exits: { 1: 1, 2: 2, 3: 1, 4: 0 },
+    stack: [4, 2], ans: [[1, 2], [2, 3], [3, 2]], activeNode: 3,
+    edgeStates: ['done', 'done', 'done', 'used'],
+    activeEdge: 1, activeEdgeDir: 'fwd', emitIdx: 2, showLast: true,
+    popTag: 'emit {3, 2}',
+  },
+  // Step 8: pop 2 -> emit [2, 4]
+  {
+    t0: 24.8, t1: 27.6, line: 15, accent: EMERALD,
+    cap: 'into[2] empty -> pop 2, emit forward [2, 4]',
+    into: { 3: [], 2: [], 4: [] },
+    exits: { 1: 1, 2: 2, 3: 1, 4: 0 },
+    stack: [4], ans: [[1, 2], [2, 3], [3, 2], [2, 4]], activeNode: 2,
+    edgeStates: ['done', 'done', 'done', 'done'],
+    activeEdge: 3, activeEdgeDir: 'fwd', emitIdx: 3, showLast: true,
+    popTag: 'emit {2, 4}',
+  },
+  // Step 9: pop 4, stack empty -> done!
+  {
+    t0: 27.6, t1: 34.0, line: 8, accent: EMERALD,
+    cap: 'Pop 4 (stack empty) -> ans already in forward order!',
+    into: { 3: [], 2: [], 4: [] },
+    exits: { 1: 1, 2: 2, 3: 1, 4: 0 },
+    stack: [], ans: [[1, 2], [2, 3], [3, 2], [2, 4]], activeNode: null,
+    edgeStates: ['done', 'done', 'done', 'done'],
+    activeEdge: -1, showLast: true, done: true,
+    popTag: 'no reverse() needed',
+  },
+];
+
+window.SCENE_BEATS = [
+  { t: 0.2,  label: 'Reverse Graph',    sfx: 'tick' },
+  { t: 2.9,  label: 'Find Sink last=4', sfx: 'chime' },
+  { t: 7.5,  label: 'Walk 4<-2<-1',     sfx: 'step' },
+  { t: 12.3, label: 'Emit [1, 2]',      sfx: 'chime' },
+  { t: 15.1, label: 'Cycle Detour 2-3', sfx: 'step' },
+  { t: 20.1, label: 'Emit [2, 3]',      sfx: 'chime' },
+  { t: 22.5, label: 'Emit [3, 2]',      sfx: 'chime' },
+  { t: 24.9, label: 'Emit [2, 4]',      sfx: 'chime' },
+  { t: 30.2, label: 'Forward Chain!',   sfx: 'solved' },
+];
+
+function getPhase(t) {
+  for (let i = PHASES.length - 1; i >= 0; i--) {
+    if (t >= PHASES[i].t0) return { idx: i, ph: PHASES[i], p: K.seg(t, PHASES[i].t0, PHASES[i].t1) };
+  }
+  return { idx: 0, ph: PHASES[0], p: 0 };
+}
+
+function drawQuadEdge(ctx, edge, state, isActive, dir, prog, doneOrder, t) {
+  const A = NODES[edge.u];
+  const B = NODES[edge.v];
+  const R = 36;
+
+  // Control point perpendicular to A->B
+  const dx = B.x - A.x;
+  const dy = B.y - A.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const mx = (A.x + B.x) * 0.5 + nx * edge.curve;
+  const my = (A.y + B.y) * 0.5 + ny * edge.curve;
+
+  // Sample curve helper
+  function bez(s) {
+    const q = 1 - s;
+    return {
+      x: q * q * A.x + 2 * q * s * mx + s * s * B.x,
+      y: q * q * A.y + 2 * q * s * my + s * s * B.y,
+    };
+  }
+
+  // Trim start/end outside node radii
+  const s0 = R / (len + Math.abs(edge.curve) * 0.45);
+  const s1 = 1 - s0;
+
+  let color = 'rgba(148,163,184,0.35)';
+  let lw = 3;
+  let dashed = false;
+  let drawRev = false;
+
+  if (state === 'rev') {
+    color = K.hexAlpha(CYAN, 0.58);
+    lw = 3;
+    dashed = true;
+    drawRev = true;
+  } else if (state === 'used') {
+    color = K.hexAlpha(VIOLET, 0.48);
+    lw = 3;
+    dashed = true;
+    drawRev = true;
+  } else if (state === 'done') {
+    color = EMERALD;
+    lw = 4.5;
+    drawRev = false;
+  }
+  if (isActive) {
+    color = dir === 'fwd' ? EMERALD : AMBER;
+    lw = 5.5;
+    drawRev = dir === 'rev';
+  }
+
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lw;
+  ctx.lineCap = 'round';
+  if (dashed && !isActive) ctx.setLineDash([8, 7]);
+  if (isActive && dir === 'rev') ctx.setLineDash([10, 6]);
+
+  ctx.beginPath();
+  const steps = 28;
+  for (let i = 0; i <= steps; i++) {
+    const s = K.lerp(s0, s1, i / steps);
+    const pt = bez(s);
+    if (i === 0) ctx.moveTo(pt.x, pt.y);
+    else ctx.lineTo(pt.x, pt.y);
+  }
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Arrowhead
+  const tipS = drawRev ? s0 : s1;
+  const preS = drawRev ? s0 + 0.05 : s1 - 0.05;
+  const tip = bez(tipS);
+  const pre = bez(preS);
+  const ang = Math.atan2(tip.y - pre.y, tip.x - pre.x);
+  const head = isActive ? 14 : 11;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(tip.x, tip.y);
+  ctx.lineTo(tip.x - head * Math.cos(ang - 0.48), tip.y - head * Math.sin(ang - 0.48));
+  ctx.lineTo(tip.x - head * Math.cos(ang + 0.48), tip.y - head * Math.sin(ang + 0.48));
+  ctx.closePath();
+  ctx.fill();
+
+  // Animated traveler dot on active edge
+  if (isActive) {
+    const travel = K.easeInOut(Math.min(1, prog * 1.45));
+    const ts = drawRev ? K.lerp(s1, s0, travel) : K.lerp(s0, s1, travel);
+    const dot = bez(ts);
+    ctx.beginPath();
+    ctx.arc(dot.x, dot.y, 9, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+
+  // Label at midpoint (edge pair or forward sequence #)
+  const mid = bez(0.5);
+  const offY = edge.curve === 0 ? 28 : 0;
+  const offX = edge.id === 0 ? 24 : edge.id === 1 ? -24 : 0;
+  const lx = mid.x + offX;
+  const ly = mid.y + offY;
+
+  if (doneOrder >= 0) {
+    K.roundRect(ctx, lx - 36, ly - 15, 72, 30, 15);
+    ctx.fillStyle = '#062018';
+    ctx.fill();
+    ctx.strokeStyle = EMERALD;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = EMERALD;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`#${doneOrder + 1}`, lx, ly + 1);
+  } else {
+    K.roundRect(ctx, lx - 30, ly - 14, 60, 28, 10);
+    ctx.fillStyle = 'rgba(7,11,24,0.92)';
+    ctx.fill();
+    ctx.strokeStyle = isActive ? color : 'rgba(148,163,184,0.3)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = isActive ? '#f8fafc' : 'rgba(203,213,225,0.82)';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${edge.u},${edge.v}`, lx, ly + 1);
+  }
+  ctx.restore();
+}
+
+function drawGraphStage(ctx, ph, p, t) {
+  // Card frame (x: 70..610, y: 222..618)
+  ctx.save();
+  K.roundRect(ctx, 70, 222, 540, 396, 20);
+  ctx.fillStyle = 'rgba(15,23,42,0.72)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Title strip
+  ctx.fillStyle = CYAN;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('REVERSED GRAPH  (into[to] arrows)', 92, 248);
+
+  if (ph.showLast) {
+    K.drawPill(ctx, 506, 254, 176, 40, 'last = 4', AMBER);
+  }
+
+  // Draw edges first
+  const ansMap = {};
+  ph.ans.forEach((pair, idx) => {
+    const e = EDGES.find((ed) => ed.u === pair[0] && ed.v === pair[1]);
+    if (e) ansMap[e.id] = idx;
+  });
+
+  EDGES.forEach((e, i) => {
+    const st = ph.edgeStates[i];
+    const isAct = ph.activeEdge === i;
+    const ord = Object.prototype.hasOwnProperty.call(ansMap, e.id) ? ansMap[e.id] : -1;
+    drawQuadEdge(ctx, e, st, isAct, ph.activeEdgeDir || 'rev', p, ord, t);
+  });
+
+  // Draw nodes
+  Object.keys(NODES).forEach((k) => {
+    const id = Number(k);
+    const nd = NODES[id];
+    const isActive = ph.activeNode === id;
+    const isSink = id === 4 && ph.showLast;
+    const pulse = isActive ? 1 + 0.06 * Math.sin(t * 7) : 1;
+    const r = 36 * pulse;
+
+    if (isActive || isSink) {
+      ctx.beginPath();
+      ctx.arc(nd.x, nd.y, r + 9, 0, Math.PI * 2);
+      ctx.fillStyle = K.hexAlpha(isActive ? ph.accent : AMBER, 0.16);
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.arc(nd.x, nd.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = '#0b1224';
+    ctx.fill();
+    ctx.lineWidth = isActive ? 4 : isSink ? 3 : 2.5;
+    ctx.strokeStyle = isActive ? ph.accent : isSink ? AMBER : 'rgba(203,213,225,0.65)';
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 28px "Adwaita Sans", "Inter", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(id), nd.x, nd.y + 1);
+
+    // in/out degree pill cleanly placed away from edges
+    const dy = id === 3 ? -54 : 58;
+    const degColor = isSink ? AMBER : '#94a3b8';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = degColor;
+    ctx.fillText(`in:${nd.inD} out:${nd.outD}`, nd.x, nd.y + dy);
+  });
+
+  // Mini sink-check callout inside graph card bottom
+  if (ph.sinkCheck) {
+    K.drawPill(ctx, 340, 584, 384, 44, ph.sinkCheck, AMBER);
+  } else if (ph.popTag) {
+    K.drawPill(ctx, 340, 584, 384, 44, ph.popTag, ph.accent);
+  } else {
+    ctx.fillStyle = 'rgba(148,163,184,0.8)';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('pairs: [2,3]  [3,2]  [1,2]  [2,4]', 340, 584);
+  }
+  ctx.restore();
+}
+
+function drawIntoAndStack(ctx, ph, t) {
+  // Top card: into[] adjacency map (x: 630..922, y: 222..406)
+  ctx.save();
+  K.roundRect(ctx, 630, 222, 292, 184, 18);
+  ctx.fillStyle = 'rgba(15,23,42,0.78)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(34,211,238,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = CYAN;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('into[b]  (pop from back)', 648, 248);
+
+  const orig = { 4: [2], 3: [2], 2: [3, 1], 1: [] };
+  const rows = [4, 3, 2, 1];
+  rows.forEach((node, ri) => {
+    const ry = 282 + ri * 31;
+    ctx.fillStyle = (node === 4 && ph.showLast) ? AMBER : '#e2e8f0';
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(`${node}:`, 648, ry);
+
+    const rem = ph.into[node] || [];
+    const base = orig[node];
+    if (base.length === 0) {
+      ctx.fillStyle = SLATE;
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('[ empty ]', 688, ry);
+    } else {
+      base.forEach((val, vi) => {
+        const alive = vi < rem.length;
+        const bx = 688 + vi * 56;
+        K.roundRect(ctx, bx, ry - 12, 46, 24, 7);
+        ctx.fillStyle = alive ? K.hexAlpha(CYAN, 0.22) : 'rgba(51,65,85,0.28)';
+        ctx.fill();
+        ctx.strokeStyle = alive ? CYAN : 'rgba(100,116,139,0.4)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = alive ? '#f8fafc' : 'rgba(148,163,184,0.45)';
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(String(val), bx + 23, ry + 1);
+
+        if (!alive) {
+          ctx.strokeStyle = ROSE;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(bx + 8, ry + 8);
+          ctx.lineTo(bx + 38, ry - 8);
+          ctx.stroke();
+        }
+      });
+    }
+    // exits pill on right
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`ex:${ph.exits[node]}`, 904, ry);
+  });
+
+  // Bottom card: DFS stack tower (x: 630..922, y: 422..618)
+  K.roundRect(ctx, 630, 422, 292, 196, 18);
+  ctx.fillStyle = 'rgba(15,23,42,0.78)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(167,139,250,0.32)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = VIOLET;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText('DFS stack  (bottom -> top)', 648, 446);
+
+  if (ph.stack.length === 0) {
+    ctx.fillStyle = ph.done ? EMERALD : SLATE;
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(ph.done ? 'EMPTY (DONE)' : '[ empty ]', 776, 534);
+  } else {
+    const baseY = 582;
+    const slotH = 31;
+    const gap = 5;
+    ph.stack.forEach((val, si) => {
+      const isTop = si === ph.stack.length - 1;
+      const sy = baseY - si * (slotH + gap);
+      K.roundRect(ctx, 680, sy - slotH / 2, 146, slotH, 9);
+      ctx.fillStyle = isTop ? K.hexAlpha(VIOLET, 0.34) : 'rgba(30,41,59,0.85)';
+      ctx.fill();
+      ctx.strokeStyle = isTop ? VIOLET : 'rgba(148,163,184,0.35)';
+      ctx.lineWidth = isTop ? 2.5 : 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(val), 753, sy + 1);
+
+      if (isTop) {
+        ctx.fillStyle = AMBER;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText('<- top', 836, sy + 1);
+      }
+    });
+  }
+  ctx.restore();
+}
+
+function drawAnswerChain(ctx, ph, p, t) {
+  // Bottom strip: x: 70..922, y: 644..904
+  ctx.save();
+  K.roundRect(ctx, 70, 644, 852, 260, 20);
+  ctx.fillStyle = 'rgba(15,23,42,0.78)';
+  ctx.fill();
+  ctx.strokeStyle = ph.done ? EMERALD : 'rgba(52,211,153,0.28)';
+  ctx.lineWidth = ph.done ? 2.5 : 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = EMERALD;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('ans  —  EMITTED DIRECTLY IN FORWARD ORDER  (return ans;)', 96, 680);
+
+  const slotW = 164;
+  const slotH = 92;
+  const gap = 38;
+  const startX = 96;
+  const cy = 774;
+
+  for (let i = 0; i < 4; i++) {
+    const sx = startX + i * (slotW + gap);
+    const pair = ph.ans[i];
+    const filled = Boolean(pair);
+    const justEmitted = ph.emitIdx === i;
+    const scale = justEmitted ? K.lerp(0.86, 1.0, K.easeBack(Math.min(1, p * 2.1))) : 1;
+
+    ctx.save();
+    ctx.translate(sx + slotW / 2, cy);
+    ctx.scale(scale, scale);
+
+    K.roundRect(ctx, -slotW / 2, -slotH / 2, slotW, slotH, 16);
+    ctx.fillStyle = filled ? K.hexAlpha(EMERALD, justEmitted ? 0.25 : 0.14) : 'rgba(15,23,42,0.7)';
+    ctx.fill();
+    ctx.strokeStyle = filled ? EMERALD : 'rgba(148,163,184,0.26)';
+    ctx.lineWidth = justEmitted ? 3 : 2;
+    if (!filled) ctx.setLineDash([7, 6]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (filled) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`[${pair[0]}, ${pair[1]}]`, 0, -4);
+      ctx.fillStyle = EMERALD;
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`ans[${i}]`, 0, 28);
+    } else {
+      ctx.fillStyle = SLATE;
+      ctx.font = '600 22px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('[ ?, ? ]', 0, -4);
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`slot ${i}`, 0, 28);
+    }
+    ctx.restore();
+
+    // Connector arrow + shared-endpoint proof
+    if (i < 3) {
+      const x1 = sx + slotW + 4;
+      const x2 = sx + slotW + gap - 4;
+      const linked = ph.ans[i] && ph.ans[i + 1];
+      K.drawArrow(ctx, x1, cy, x2, cy, linked ? EMERALD : 'rgba(100,116,139,0.45)', 3, 9);
+      if (linked) {
+        ctx.fillStyle = AMBER;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`${ph.ans[i][1]}=${ph.ans[i + 1][0]}`, (x1 + x2) / 2, cy - 26);
+      }
+    }
+  }
+
+  // Crisp bottom takeaway line
+  ctx.fillStyle = 'rgba(203,213,225,0.82)';
+  ctx.font = '600 16px "Adwaita Sans", "Inter", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    'Reverse walk from sink 4 + post-order pop emits {a, stack.back()} forward — zero reverse()!',
+    496,
+    866
+  );
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  const { ph, p } = getPhase(t);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 2097,
+    title: 'Valid Arrangement of Pairs',
+    tag: 'Reverse Hierholzer',
+    lang: 'C++',
+    accent: AMBER,
+  });
+
+  K.drawCaption(ctx, ph.cap, ph.accent, 1);
+  drawGraphStage(ctx, ph, p, t);
+  drawIntoAndStack(ctx, ph, t);
+  drawAnswerChain(ctx, ph, p, t);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 610, CODE, ph.line, ph.accent, 'YOUR SOLUTION  •  solution.cpp');
+
+  // Crisp return summary bar under code panel
+  ctx.save();
+  const retLabel = ph.done
+    ? 'return  [[1,2], [2,3], [3,2], [2,4]]'
+    : 'Insight: walking into[] backward emits forward!';
+  K.roundRect(ctx, 960, 876, 896, 44, 14);
+  ctx.fillStyle = ph.done ? K.hexAlpha(EMERALD, 0.16) : 'rgba(15,23,42,0.72)';
+  ctx.fill();
+  ctx.strokeStyle = ph.done ? EMERALD : 'rgba(148,163,184,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = ph.done ? EMERALD : '#cbd5e1';
+  ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(retLabel, 1408, 899);
+  ctx.restore();
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, AMBER);
+
+  // Outro overlay last 3.6s
+  const outroA = K.easeOut(K.seg(t, 30.4, 31.1));
+  K.drawOutroBadge(ctx, outroA, {
+    title: '[[1,2], [2,3], [3,2], [2,4]]',
+    subtitle: 'Reverse Hierholzer DFS emits forward pairs with no reverse()',
+    time: 'O(E)',
+    space: 'O(E)',
+    accent: EMERALD,
+  });
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

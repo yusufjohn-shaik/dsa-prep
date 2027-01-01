@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 3500 — Minimum Cost to Divide Array Into Subarrays</title>
+<style>html,body{margin:0;background:#09101c;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+// Distinct palette: Blueprint Slate & Amber Brass
+const PAL = {
+  bg0: '#09101c',
+  bg1: '#111d2f',
+  glow: 'rgba(245,158,11,0.10)',
+  grid: 'rgba(148,163,184,0.045)',
+};
+const AMBER = '#f59e0b';
+const CYAN = '#22d3ee';
+const LIME = '#84cc16';
+const ROSE = '#f43f5e';
+const SLATE = '#64748b';
+const MUTED = '#94a3b8';
+const INK = '#f8fafc';
+
+window.SCENE_DURATION = 32;
+window.PREVIEW_TIME = 20.8;
+
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Problem Setup',      sfx: 'tick' },
+  { t: 4.0,  label: 'Prefix Sums s, c',   sfx: 'step' },
+  { t: 8.0,  label: 'Suffix-Shift +k',    sfx: 'chime' },
+  { t: 11.2, label: 'Solve f[1] = 28',    sfx: 'step' },
+  { t: 14.0, label: 'Solve f[2] = 56',    sfx: 'step' },
+  { t: 18.6, label: 'Test Cuts for f[3]', sfx: 'tick' },
+  { t: 23.6, label: 'Lock f[3] = 110',    sfx: 'chime' },
+  { t: 28.4, label: 'Solved: 110',        sfx: 'solved' },
+];
+
+// Exact user solution (solution.py)
+const CODE = [
+  'def minimumCost(nums, cost, k):',
+  '    n = len(nums)',
+  '    s = [0] * (n + 1)',
+  '    c = [0] * (n + 1)',
+  '    for i in range(n):',
+  '        s[i + 1] = s[i] + nums[i]',
+  '        c[i + 1] = c[i] + cost[i]',
+  '    f = [0] * (n + 1)',
+  '    for i in range(1, n + 1):',
+  '        f[i] = min(',
+  '            f[j]',
+  '            + s[i] * (c[i] - c[j])',
+  '            + k * (c[n] - c[j])',
+  '            for j in range(i)',
+  '        )',
+  '    return f[n]',
+];
+
+// Verified concrete example: official LC 3500 Example 1
+const NUMS = [3, 1, 4];
+const COST = [4, 6, 6];
+const KVAL = 1;
+const N = 3;
+const S = [0, 3, 4, 8];
+const C = [0, 4, 10, 16];
+const F = [0, 28, 56, 110];
+
+// Exact candidate evaluations: { i, j, fj, base, shift, total, win }
+const CANDS = {
+  1: [
+    { j: 0, fj: 0,  base: 12,  shift: 16, total: 28,  win: true },
+  ],
+  2: [
+    { j: 0, fj: 0,  base: 40,  shift: 16, total: 56,  win: true },
+    { j: 1, fj: 28, base: 24,  shift: 12, total: 64,  win: false },
+  ],
+  3: [
+    { j: 0, fj: 0,  base: 128, shift: 16, total: 144, win: false },
+    { j: 1, fj: 28, base: 96,  shift: 12, total: 136, win: false },
+    { j: 2, fj: 56, base: 48,  shift: 6,  total: 110, win: true },
+  ],
+};
+
+// Stage geometry strictly inside x:[70..925], y:[215..920]
+const RULER_X = 96;
+const RULER_W = 800; // 16 units of cost -> 50 px per cost unit!
+const UNIT_PX = RULER_W / 16; // 50px
+const SEG_X = [
+  RULER_X,
+  RULER_X + COST[0] * UNIT_PX,
+  RULER_X + (COST[0] + COST[1]) * UNIT_PX,
+];
+const SEG_W = COST.map(v => v * UNIT_PX); // [200, 300, 300]
+
+function getTimeline(t) {
+  if (t < 4.0) {
+    return {
+      phase: 'intro', activeLine: 0, i: 0, j: -1,
+      caption: 'Partition nums: cost_m = (sum(nums[0..r]) + k*m) * sum(cost)',
+      prefixStep: 0, showShift: 0, fReady: 0, candList: [], showFinal: false,
+    };
+  }
+  if (t < 8.0) {
+    const step = Math.min(3, Math.floor((t - 4.0) / 1.15) + 1);
+    return {
+      phase: 'prefix', activeLine: t < 5.15 ? 5 : 6, i: 0, j: -1,
+      caption: `Build prefix sums: s[${step}] = ${S[step]},  c[${step}] = ${C[step]}`,
+      prefixStep: step, showShift: 0, fReady: 0, candList: [], showFinal: false,
+    };
+  }
+  if (t < 11.2) {
+    const p = K.easeInOut(K.seg(t, 8.2, 10.6));
+    return {
+      phase: 'trick', activeLine: 12, i: 0, j: 0,
+      caption: 'Each cut at j adds +k surcharge to all remaining cost[j..n-1]',
+      prefixStep: 3, showShift: p, fReady: 0, candList: [], showFinal: false,
+    };
+  }
+  if (t < 14.0) {
+    return {
+      phase: 'dp', activeLine: t < 12.6 ? 11 : 12, i: 1, j: 0,
+      caption: 'i = 1, j = 0:  0 + 3*(4-0) + 1*(16-0) = 28  ->  f[1] = 28',
+      prefixStep: 3, showShift: 1, fReady: t >= 13.0 ? 1 : 0,
+      candList: CANDS[1], showFinal: false, focusJ: 0,
+    };
+  }
+  if (t < 18.4) {
+    const showSecond = t >= 15.8;
+    const locked = t >= 17.4;
+    return {
+      phase: 'dp', activeLine: locked ? 9 : (showSecond ? 12 : 11),
+      i: 2, j: showSecond ? (locked ? 0 : 1) : 0,
+      caption: locked
+        ? 'f[2] = min(56, 64) = 56   (best cut j = 0: keep [3, 1])'
+        : showSecond
+          ? 'i = 2, j = 1:  28 + 4*(10-4) + 1*(16-4) = 64'
+          : 'i = 2, j = 0:  0 + 4*(10-0) + 1*(16-0) = 56',
+      prefixStep: 3, showShift: 1, fReady: locked ? 2 : 1,
+      candList: showSecond ? CANDS[2] : CANDS[2].slice(0, 1),
+      showFinal: false, focusJ: locked ? 0 : (showSecond ? 1 : 0),
+    };
+  }
+  if (t < 24.4) {
+    const kIdx = t < 20.3 ? 0 : (t < 22.1 ? 1 : 2);
+    const locked = t >= 23.6;
+    const c = CANDS[3][kIdx];
+    const captions = [
+      'i = 3, j = 0:  0 + 8*(16-0) + 1*(16-0) = 144  (1 block)',
+      'i = 3, j = 1:  28 + 8*(16-4) + 1*(16-4) = 136',
+      'i = 3, j = 2:  56 + 8*(16-10) + 1*(16-10) = 110  (NEW MIN!)',
+    ];
+    return {
+      phase: 'dp', activeLine: locked ? 9 : 11 + (kIdx === 2 ? 1 : 0),
+      i: 3, j: c.j,
+      caption: locked ? 'f[3] = min(144, 136, 110) = 110  (cut at j = 2)' : captions[kIdx],
+      prefixStep: 3, showShift: 1, fReady: locked ? 3 : 2,
+      candList: CANDS[3].slice(0, kIdx + 1),
+      showFinal: false, focusJ: c.j,
+    };
+  }
+  return {
+    phase: 'final', activeLine: 15, i: 3, j: 2,
+    caption: 'Check [3,1] | [4]: (4+1)*10 + (8+2)*6 = 50 + 60 = 110',
+    prefixStep: 3, showShift: 1, fReady: 3,
+    candList: CANDS[3], showFinal: true, focusJ: 2,
+  };
+}
+
+function drawRulerStage(st, t) {
+  // Section Card Frame: x:72..922, y:220..500
+  K.roundRect(ctx, 72, 220, 850, 282, 18);
+  ctx.fillStyle = 'rgba(13,22,38,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.18)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Top label row
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = AMBER;
+  ctx.fillText('COST-SCALED RULER  +  DEFERRED +k SURCHARGE TIERS', 96, 248);
+
+  // k badge on right of card
+  ctx.textAlign = 'right';
+  ctx.fillStyle = CYAN;
+  ctx.fillText('k = 1   |   c[n] = 16', 896, 248);
+
+  const barBaseY = 382;
+  const barH = 50;
+
+  // Draw surcharge +k tier blocks stacked above cost segments!
+  // Determine which cut pattern to display
+  let tiers = [0, 0, 0]; // number of +k layers over each element 0,1,2
+  let cutMarks = [];
+  if (st.phase === 'trick') {
+    const p = st.showShift;
+    tiers = [p, p, p];
+    cutMarks = [0];
+  } else if (st.phase === 'dp') {
+    if (st.i === 1) {
+      tiers = [1, 1, 1];
+      cutMarks = [0];
+    } else if (st.i === 2) {
+      tiers = st.focusJ === 1 ? [1, 2, 2] : [1, 1, 1];
+      cutMarks = st.focusJ === 1 ? [0, 1] : [0];
+    } else if (st.i === 3) {
+      if (st.focusJ === 0) { tiers = [1, 1, 1]; cutMarks = [0]; }
+      else if (st.focusJ === 1) { tiers = [1, 2, 2]; cutMarks = [0, 1]; }
+      else { tiers = [1, 1, 2]; cutMarks = [0, 2]; }
+    }
+  } else if (st.phase === 'final') {
+    tiers = [1, 1, 2];
+    cutMarks = [0, 2];
+  }
+
+  // Highlight active prefix [0..i) and current subarray [j..i)
+  if (st.phase === 'dp' || st.phase === 'final') {
+    const sx = SEG_X[st.focusJ];
+    const ex = st.i === 3 ? RULER_X + RULER_W : SEG_X[st.i];
+    K.roundRect(ctx, sx - 2, 294, ex - sx + 4, 166, 10);
+    ctx.fillStyle = st.showFinal ? K.hexAlpha(LIME, 0.08) : K.hexAlpha(CYAN, 0.07);
+    ctx.fill();
+    ctx.strokeStyle = st.showFinal ? K.hexAlpha(LIME, 0.55) : K.hexAlpha(CYAN, 0.45);
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Draw the 3 element blocks scaled by cost width
+  const segColors = ['#1e3a5f', '#1b4353', '#233c5d'];
+  for (let idx = 0; idx < N; idx++) {
+    const x = SEG_X[idx];
+    const w = SEG_W[idx];
+    const inSub = (st.phase === 'dp' || st.phase === 'final') && idx >= st.focusJ && idx < st.i;
+    const isPrefixed = st.phase === 'prefix' && idx < st.prefixStep;
+
+    // Stacked +k layers above segment
+    const tierH = 30;
+    const totalLayers = tiers[idx];
+    for (let layer = 0; layer < Math.ceil(totalLayers); layer++) {
+      const frac = K.clamp(totalLayers - layer);
+      const ly = barBaseY - (layer + 1) * (tierH + 4);
+      const drawH = tierH * frac;
+      const topY = ly + (tierH - drawH);
+      K.roundRect(ctx, x + 3, topY, w - 6, drawH, 7);
+      const col = layer === 0 ? AMBER : ROSE;
+      ctx.fillStyle = K.hexAlpha(col, 0.24);
+      ctx.fill();
+      ctx.strokeStyle = K.hexAlpha(col, 0.9);
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      if (frac > 0.65) {
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillStyle = layer === 0 ? '#fde68a' : '#fecdd3';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const multTxt = layer === 0 ? `+1k * ${COST[idx]} = +${COST[idx]}` : `+1k * ${COST[idx]} = +${COST[idx]}`;
+        ctx.fillText(multTxt, x + w / 2, topY + drawH / 2 + 1);
+      }
+    }
+
+    // Main array cell
+    K.roundRect(ctx, x + 2, barBaseY, w - 4, barH, 10);
+    ctx.fillStyle = inSub
+      ? K.hexAlpha(CYAN, 0.25)
+      : isPrefixed
+        ? K.hexAlpha(AMBER, 0.18)
+        : segColors[idx];
+    ctx.fill();
+    ctx.strokeStyle = inSub ? CYAN : (isPrefixed ? AMBER : 'rgba(148,163,184,0.45)');
+    ctx.lineWidth = inSub ? 2.8 : 1.8;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = INK;
+    ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`num=${NUMS[idx]}`, x + w / 2, barBaseY + 16);
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`cost=${COST[idx]}`, x + w / 2, barBaseY + 37);
+
+    // Index tick below
+    ctx.fillStyle = MUTED;
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`idx ${idx}`, x + w / 2, barBaseY + barH + 16);
+  }
+
+  // Vertical cut markers
+  cutMarks.forEach((cm) => {
+    const cx = SEG_X[cm];
+    ctx.save();
+    ctx.strokeStyle = cm === 2 && st.showFinal ? LIME : ROSE;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, 294);
+    ctx.lineTo(cx, barBaseY + barH + 6);
+    ctx.stroke();
+    // Tiny label badge
+    const lbl = cm === 0 ? 'j=0' : `cut j=${cm}`;
+    const bw = cm === 0 ? 50 : 88;
+    K.roundRect(ctx, cx - bw / 2, 268, bw, 24, 12);
+    ctx.fillStyle = cm === 2 && st.showFinal ? LIME : ROSE;
+    ctx.fill();
+    ctx.fillStyle = '#09101c';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(lbl, cx, 281);
+    ctx.restore();
+  });
+
+  // Final partition summary pill along bottom of card
+  if (st.showFinal) {
+    K.drawPill(ctx, 280, 476, 355, 40, '[3,1]: (4+1)*10 = 50', CYAN);
+    K.drawPill(ctx, 695, 476, 325, 40, '[4]: (8+2)*6 = 60', LIME);
+  } else if (st.phase === 'trick') {
+    const txt = 'Suffix shift: every cut at j adds +k*(c[n]-c[j])';
+    K.drawPill(ctx, 496, 476, 760, 40, txt, AMBER);
+  } else if (st.phase === 'dp') {
+    const info = `Active prefix [0..${st.i-1}]  |  s[${st.i}]=${S[st.i]}  c[${st.i}]=${C[st.i]}  cut j=${st.focusJ}`;
+    ctx.textAlign = 'center';
+    ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(info, 496, 482);
+  } else {
+    ctx.textAlign = 'center';
+    ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = MUTED;
+    ctx.fillText('Width is proportional to cost[idx]   •   Goal: min total cost', 496, 482);
+  }
+}
+
+function drawPrefixTables(st) {
+  // x:72..922, y:518..672
+  K.roundRect(ctx, 72, 518, 850, 154, 16);
+  ctx.fillStyle = 'rgba(13,22,38,0.86)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const cols = [0, 1, 2, 3];
+  const labelX = 112;
+  const startX = 246;
+  const cellW = 158;
+  const rows = [
+    { name: 's[idx]', vals: S, col: CYAN,  ready: st.prefixStep, hi: st.i },
+    { name: 'c[idx]', vals: C, col: AMBER, ready: st.prefixStep, hi: st.i },
+    { name: 'f[idx]', vals: F, col: LIME,  ready: st.fReady,     hi: st.phase === 'dp' ? st.i : -1 },
+  ];
+
+  // Header indices
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = MUTED;
+  cols.forEach((idx) => {
+    ctx.fillText(`idx = ${idx}`, startX + idx * cellW + cellW / 2 - 4, 539);
+  });
+
+  rows.forEach((r, ri) => {
+    const ry = 556 + ri * 38;
+    ctx.textAlign = 'left';
+    ctx.fillStyle = r.col;
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(r.name, labelX, ry + 16);
+
+    cols.forEach((idx) => {
+      const cx = startX + idx * cellW;
+      const isPop = idx <= r.ready || (ri < 2 && idx === 0);
+      const isF0 = ri === 2 && idx === 0;
+      const filled = isPop || isF0;
+      const isActive = (ri === 2 && idx === st.i && st.phase === 'dp')
+        || (ri < 2 && idx === st.prefixStep && st.phase === 'prefix')
+        || (ri === 2 && idx === st.focusJ && st.phase === 'dp');
+      const isFinalAns = ri === 2 && idx === 3 && st.showFinal;
+
+      K.roundRect(ctx, cx, ry, cellW - 10, 32, 8);
+      ctx.fillStyle = isFinalAns
+        ? K.hexAlpha(LIME, 0.28)
+        : isActive
+          ? K.hexAlpha(r.col, 0.22)
+          : 'rgba(30,41,59,0.55)';
+      ctx.fill();
+      ctx.strokeStyle = isFinalAns
+        ? LIME
+        : isActive
+          ? r.col
+          : 'rgba(148,163,184,0.22)';
+      ctx.lineWidth = (isActive || isFinalAns) ? 2.2 : 1.2;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = filled ? INK : 'rgba(148,163,184,0.35)';
+      ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(filled ? String(r.vals[idx]) : '—', cx + (cellW - 10) / 2, ry + 17);
+    });
+  });
+}
+
+function drawCandidateBoard(st) {
+  // x:72..922, y:688..912
+  K.roundRect(ctx, 72, 688, 850, 224, 16);
+  ctx.fillStyle = 'rgba(13,22,38,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Header + legend
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = INK;
+  const boardTitle = st.phase === 'dp'
+    ? `CANDIDATES FOR f[${st.i}] = min over j < ${st.i}`
+    : st.phase === 'final'
+      ? 'FINAL i = 3 CANDIDATE BREAKDOWN  (f[3] = 110)'
+      : 'RECURRENCE STACK:  f[j]  +  s[i]*(c[i]-c[j])  +  k*(c[n]-c[j])';
+  ctx.fillText(boardTitle, 96, 714);
+
+  // Color legend pills
+  const leg = [
+    { label: 'f[j]', col: LIME, x: 136 },
+    { label: 's[i]*(c[i]-c[j])', col: CYAN, x: 356 },
+    { label: 'k*(c[n]-c[j])', col: AMBER, x: 642 },
+  ];
+  leg.forEach((l) => {
+    ctx.fillStyle = l.col;
+    ctx.fillRect(l.x - 16, 738, 12, 12);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(l.label, l.x + 2, 745);
+  });
+
+  if (st.candList.length === 0) {
+    ctx.textAlign = 'center';
+    ctx.fillStyle = MUTED;
+    ctx.font = '600 20px "Adwaita Sans", "Inter", sans-serif';
+    ctx.fillText('Building prefix sums & surcharge rule before DP loop...', 496, 825);
+    return;
+  }
+
+  const maxTotal = 152;
+  const barX = 188;
+  const maxW = 555;
+  const rowH = 38;
+  const startY = 768;
+
+  st.candList.forEach((c, idx) => {
+    const ry = startY + idx * 46;
+    const isFocus = c.j === st.focusJ;
+    const isWin = c.win && (st.phase === 'final' || (st.i === 3 && st.candList.length === 3) || (st.i === 2 && st.candList.length === 2) || st.i === 1);
+
+    // Row label j=...
+    ctx.textAlign = 'left';
+    ctx.fillStyle = isWin ? LIME : (isFocus ? INK : MUTED);
+    ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`j = ${c.j}`, 96, ry + rowH / 2 + 1);
+
+    // Stacked bar segments
+    let curX = barX;
+    const segs = [
+      { v: c.fj,    col: LIME,  txt: c.fj > 0 ? String(c.fj) : '' },
+      { v: c.base,  col: CYAN,  txt: String(c.base) },
+      { v: c.shift, col: AMBER, txt: c.shift > 0 ? String(c.shift) : '' },
+    ];
+    segs.forEach((sg) => {
+      if (sg.v <= 0) return;
+      const w = Math.max(28, (sg.v / maxTotal) * maxW);
+      K.roundRect(ctx, curX, ry, w - 3, rowH, 7);
+      ctx.fillStyle = K.hexAlpha(sg.col, isWin ? 0.42 : (isFocus ? 0.30 : 0.16));
+      ctx.fill();
+      ctx.strokeStyle = isWin ? sg.col : K.hexAlpha(sg.col, isFocus ? 0.9 : 0.5);
+      ctx.lineWidth = isFocus || isWin ? 2 : 1.2;
+      ctx.stroke();
+
+      if (w >= 34) {
+        ctx.fillStyle = INK;
+        ctx.textAlign = 'center';
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(sg.txt, curX + (w - 3) / 2, ry + rowH / 2 + 1);
+      }
+      curX += w;
+    });
+
+    // Total badge on right
+    const badgeX = curX + 14;
+    ctx.textAlign = 'left';
+    ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = isWin ? LIME : '#e2e8f0';
+    ctx.fillText(`= ${c.total}${isWin ? ' ★' : ''}`, badgeX, ry + rowH / 2 + 1);
+  });
+}
+
+window.renderFrame = function (t) {
+  ctx.clearRect(0, 0, K.W, K.H);
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 3500,
+    title: 'Min Cost to Divide Array Into Subarrays',
+    tag: 'HARD • PREFIX DP',
+    lang: 'Python3',
+    accent: AMBER,
+  });
+
+  const st = getTimeline(t);
+  K.drawCaption(ctx, st.caption, st.showFinal ? LIME : AMBER, 1);
+
+  drawRulerStage(st, t);
+  drawPrefixTables(st);
+  drawCandidateBoard(st);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 610, CODE, st.activeLine, AMBER, 'YOUR SOLUTION  •  solution.py');
+
+  // Mini complexity footnote beneath code panel
+  ctx.save();
+  ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = MUTED;
+  ctx.textAlign = 'center';
+  ctx.fillText('nums=[3, 1, 4]   cost=[4, 6, 6]   k=1   →   f[3] = 110', 1408, 890);
+  ctx.restore();
+
+  // Outro overlay in last 3.6s
+  const outroA = K.easeOut(K.seg(t, 28.4, 29.0));
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Minimum Cost = 110',
+    subtitle: 'Optimal split: [3, 1] | [4]   •   Deferred +k*(c[n] - c[j])',
+    time: 'O(n²)',
+    space: 'O(n)',
+    accent: AMBER,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, AMBER);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

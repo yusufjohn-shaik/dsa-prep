@@ -2321,7 +2321,7 @@
     "leetcode_url": "https://leetcode.com/problems/sort-items-by-groups-respecting-dependencies/",
     "folder": "problems/1203-sort-items-by-groups-respecting-dependencies",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3546,7 +3546,7 @@
     "leetcode_url": "https://leetcode.com/problems/check-if-an-original-string-exists-given-two-encoded-strings/",
     "folder": "problems/2060-check-if-an-original-string-exists-given-two-encoded-strings",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3600,7 +3600,7 @@
     "leetcode_url": "https://leetcode.com/problems/count-fertile-pyramids-in-a-land/",
     "folder": "problems/2088-count-fertile-pyramids-in-a-land",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3654,7 +3654,7 @@
     "leetcode_url": "https://leetcode.com/problems/valid-arrangement-of-pairs/",
     "folder": "problems/2097-valid-arrangement-of-pairs",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3816,7 +3816,7 @@
     "leetcode_url": "https://leetcode.com/problems/total-appeal-of-a-string/",
     "folder": "problems/2262-total-appeal-of-a-string",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3907,7 +3907,7 @@
     "leetcode_url": "https://leetcode.com/problems/match-substring-after-replacement/",
     "folder": "problems/2301-match-substring-after-replacement",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -4792,7 +4792,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-cost-to-divide-array-into-subarrays/",
     "folder": "problems/3500-minimum-cost-to-divide-array-into-subarrays",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -4846,7 +4846,7 @@
     "leetcode_url": "https://leetcode.com/problems/maximum-profit-from-valid-topological-order-in-dag/",
     "folder": "problems/3530-maximum-profit-from-valid-topological-order-in-dag",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -6091,7 +6091,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-cost-to-delete-array/",
     "folder": "problems/4123-minimum-cost-to-delete-array",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   }
 ]

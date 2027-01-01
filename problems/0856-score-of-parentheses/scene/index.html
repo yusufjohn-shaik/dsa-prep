@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 856 — Score of Parentheses</title>
+<style>html,body{margin:0;background:#120a1b;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#120a1b',
+  bg1: '#1f112e',
+  glow: 'rgba(245,158,11,0.10)',
+  grid: 'rgba(216,180,254,0.036)',
+};
+const ACCENT = '#f59e0b';
+const VIOLET = '#a78bfa';
+const TEAL = '#2dd4bf';
+const ROSE = '#fb7185';
+const GOLD = '#fde047';
+
+window.SCENE_DURATION = 32;
+window.PREVIEW_TIME = 22.4;
+
+const STR = '(()(()))';
+const PAIRS = [
+  { o: 1, c: 2, h: 36,  val: 1, label: '1' },
+  { o: 4, c: 5, h: 36,  val: 1, label: '1' },
+  { o: 3, c: 6, h: 64,  val: 2, label: '2' },
+  { o: 0, c: 7, h: 94,  val: 6, label: '6' },
+];
+
+// Exact step trace matching user's stack<int> st + int ans solution
+const STEPS = [
+  { i: 0, ch: '(', stBefore: [],        stAfter: [0],       ansBefore: 0, ansAfter: 0, top: null, dbl: null, rule: 'push 0, reset ans=0' },
+  { i: 1, ch: '(', stBefore: [0],       stAfter: [0, 0],    ansBefore: 0, ansAfter: 0, top: null, dbl: null, rule: 'push 0, reset ans=0' },
+  { i: 2, ch: ')', stBefore: [0, 0],    stAfter: [0],       ansBefore: 0, ansAfter: 1, top: 0,    dbl: 1,    rule: '0 + max(0,1) = 1' },
+  { i: 3, ch: '(', stBefore: [0],       stAfter: [0, 1],    ansBefore: 1, ansAfter: 0, top: null, dbl: null, rule: 'push 1, reset ans=0' },
+  { i: 4, ch: '(', stBefore: [0, 1],    stAfter: [0, 1, 0], ansBefore: 0, ansAfter: 0, top: null, dbl: null, rule: 'push 0, reset ans=0' },
+  { i: 5, ch: ')', stBefore: [0, 1, 0], stAfter: [0, 1],    ansBefore: 0, ansAfter: 1, top: 0,    dbl: 1,    rule: '0 + max(0,1) = 1' },
+  { i: 6, ch: ')', stBefore: [0, 1],    stAfter: [0],       ansBefore: 1, ansAfter: 3, top: 1,    dbl: 2,    rule: '1 + max(2,1) = 3' },
+  { i: 7, ch: ')', stBefore: [0],       stAfter: [],        ansBefore: 3, ansAfter: 6, top: 0,    dbl: 6,    rule: '0 + max(6,1) = 6' },
+];
+
+const CODE = [
+  'stack<int> st;',
+  'int ans = 0;',
+  'for (int i = 0; i < s.size(); i++) {',
+  "  if (s[i] == '(') {",
+  '    st.push(ans);',
+  '    ans = 0;',
+  '  } else {',
+  '    ans = st.top() + max(2 * ans, 1);',
+  '    st.pop();',
+  '  }',
+  '}',
+  'return ans;',
+];
+
+const STEP_START = 2.6;
+const STEP_DUR = 3.0; // 8 steps = 24s -> ends at 26.6s
+
+window.SCENE_BEATS = [
+  { t: 0.2,  label: 'Setup stack & ans', sfx: 'step' },
+  { t: 2.6,  label: 'Open frames 0, 1',  sfx: 'tick' },
+  { t: 8.6,  label: 'Close () → +1',     sfx: 'chime' },
+  { t: 11.6, label: 'Save outer ans=1',  sfx: 'tick' },
+  { t: 17.6, label: 'Inner () → +1',     sfx: 'tick' },
+  { t: 20.6, label: 'Double → 1+2 = 3',  sfx: 'chime' },
+  { t: 23.6, label: 'Outer → 2×3 = 6',   sfx: 'chime' },
+  { t: 26.6, label: 'Return score 6',    sfx: 'solved' },
+];
+
+function tileX(i) {
+  return 122 + i * 96; // 8*78 + 7*18 = 750 -> right edge 872
+}
+
+function drawStringStrip(curIdx, showDone) {
+  const bx = 74, by = 226, bw = 846, bh = 220;
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 20);
+  ctx.fillStyle = 'rgba(20,11,30,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.11)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Nesting arches above tiles
+  PAIRS.forEach((p) => {
+    const x1 = tileX(p.o) + 39;
+    const x2 = tileX(p.c) + 39;
+    const baseY = 342;
+    const closed = showDone || curIdx >= p.c;
+    const opened = curIdx >= p.o;
+    const col = closed ? (p.val === 1 ? ROSE : TEAL) : opened ? VIOLET : 'rgba(148,163,184,0.22)';
+
+    ctx.save();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = closed ? 3.5 : opened ? 2.8 : 1.5;
+    if (!opened) ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    ctx.moveTo(x1, baseY);
+    ctx.bezierCurveTo(x1, baseY - p.h, x2, baseY - p.h, x2, baseY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (closed) {
+      const mx = (x1 + x2) / 2;
+      const my = baseY - p.h * 0.76;
+      K.roundRect(ctx, mx - 20, my - 13, 40, 26, 13);
+      ctx.fillStyle = '#120a1b';
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = GOLD;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(p.label, mx, my + 1);
+    }
+    ctx.restore();
+  });
+
+  // Character tiles
+  for (let i = 0; i < STR.length; i++) {
+    const x = tileX(i), y = 340, w = 78, h = 62;
+    const ch = STR[i];
+    const isCur = !showDone && i === curIdx;
+    const past = showDone || i < curIdx;
+    const col = isCur ? (ch === '(' ? VIOLET : TEAL) : past ? (ch === '(' ? '#7c3aed' : '#0f766e') : 'rgba(255,255,255,0.14)';
+
+    ctx.save();
+    if (isCur) {
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 18;
+    }
+    K.roundRect(ctx, x, y, w, h, 14);
+    ctx.fillStyle = isCur ? K.hexAlpha(col, 0.28) : past ? K.hexAlpha(col, 0.16) : 'rgba(255,255,255,0.04)';
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isCur ? 3.5 : 2;
+    ctx.stroke();
+
+    ctx.fillStyle = isCur ? '#ffffff' : past ? '#f1f5f9' : 'rgba(203,213,225,0.55)';
+    ctx.font = '700 34px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ch, x + w / 2, y + h / 2 + 1);
+
+    // Index beneath
+    ctx.fillStyle = isCur ? GOLD : '#94a3b8';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`${i}`, x + w / 2, y + h + 28);
+    ctx.restore();
+  }
+
+  // Active scan badge
+  if (!showDone && curIdx >= 0) {
+    const sx = tileX(curIdx) + 39;
+    ctx.fillStyle = GOLD;
+    ctx.beginPath();
+    ctx.moveTo(sx, 405);
+    ctx.lineTo(sx - 7, 415);
+    ctx.lineTo(sx + 7, 415);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawStackChamber(stArr, highlightTop, popVal) {
+  const bx = 74, by = 468, bw = 320, bh = 432;
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 20);
+  ctx.fillStyle = 'rgba(20,11,30,0.90)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(167,139,250,0.35)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = VIOLET;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('SAVED STACK  (st)', bx + bw / 2, by + 32);
+
+  // Cylinder walls
+  const wx = bx + 52, wy = by + 76, ww = bw - 104, wh = 290;
+  ctx.strokeStyle = 'rgba(167,139,250,0.45)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(wx, wy);
+  ctx.lineTo(wx, wy + wh);
+  ctx.lineTo(wx + ww, wy + wh);
+  ctx.lineTo(wx + ww, wy);
+  ctx.stroke();
+
+  if (stArr.length === 0) {
+    ctx.fillStyle = 'rgba(148,163,184,0.5)';
+    ctx.font = '600 18px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('empty', bx + bw / 2, wy + wh / 2);
+  } else {
+    const slotH = 68, gap = 12;
+    stArr.forEach((v, idx) => {
+      const sy = wy + wh - 14 - slotH - idx * (slotH + gap);
+      const isTop = idx === stArr.length - 1;
+      const col = isTop && highlightTop ? ACCENT : VIOLET;
+      K.roundRect(ctx, wx + 12, sy, ww - 24, slotH, 12);
+      ctx.fillStyle = K.hexAlpha(col, isTop ? 0.28 : 0.16);
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = isTop ? 3 : 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 30px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`${v}`, bx + bw / 2, sy + slotH / 2 + 1);
+
+      if (isTop) {
+        ctx.fillStyle = col;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('top', wx - 8, sy + slotH / 2);
+        ctx.textAlign = 'center';
+      }
+    });
+  }
+
+  // Footer info
+  ctx.fillStyle = popVal !== null ? ACCENT : '#94a3b8';
+  ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(popVal !== null ? `popped st.top() = ${popVal}` : `size = ${stArr.length}`, bx + bw / 2, by + 398);
+  ctx.restore();
+}
+
+function drawReactorCore(ans, modeCol, fLine1, fLine2, badgeText) {
+  const bx = 422, by = 468, bw = 498, bh = 432;
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 20);
+  ctx.fillStyle = 'rgba(20,11,30,0.90)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(modeCol, 0.55);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  const cx = bx + bw / 2;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = modeCol;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('ACTIVE ACCUMULATOR  (ans)', cx, by + 32);
+
+  // Glowing reactor ring
+  ctx.save();
+  ctx.shadowColor = modeCol;
+  ctx.shadowBlur = 24;
+  ctx.beginPath();
+  ctx.arc(cx, by + 148, 76, 0, Math.PI * 2);
+  ctx.fillStyle = K.hexAlpha(modeCol, 0.14);
+  ctx.fill();
+  ctx.strokeStyle = modeCol;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 62px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(`${ans}`, cx, by + 150);
+
+  // Formula box
+  K.roundRect(ctx, bx + 28, by + 258, bw - 56, 140, 16);
+  ctx.fillStyle = 'rgba(9,6,18,0.86)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(modeCol, 0.45);
+  ctx.lineWidth = 1.8;
+  ctx.stroke();
+
+  ctx.fillStyle = modeCol;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(badgeText, cx, by + 290);
+
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(fLine1, cx, by + 332);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 18px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(fLine2, cx, by + 370);
+  ctx.restore();
+}
+
+function drawStepHistory(lastStepIdx) {
+  const bx = 960, by = 702, bw = 896, bh = 178;
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 18);
+  ctx.fillStyle = 'rgba(14,8,24,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = ACCENT;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('RECENT OPERATIONS', bx + 22, by + 24);
+
+  const start = Math.max(0, lastStepIdx - 3);
+  const shown = lastStepIdx < 0 ? [] : STEPS.slice(start, lastStepIdx + 1);
+  shown.forEach((st, idx) => {
+    const ry = by + 58 + idx * 30;
+    const isCur = start + idx === lastStepIdx;
+    if (isCur) {
+      K.roundRect(ctx, bx + 14, ry - 13, bw - 28, 26, 6);
+      ctx.fillStyle = K.hexAlpha(st.ch === '(' ? VIOLET : TEAL, 0.14);
+      ctx.fill();
+    }
+    ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillStyle = isCur ? '#f8fafc' : '#cbd5e1';
+    ctx.fillText(`i=${st.i} '${st.ch}'`, bx + 26, ry);
+    ctx.fillStyle = st.ch === '(' ? VIOLET : TEAL;
+    ctx.fillText(st.rule, bx + 152, ry);
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(`st=[${st.stAfter.join(',')}]`, bx + 485, ry);
+    ctx.fillStyle = GOLD;
+    ctx.fillText(`ans=${st.ansAfter}`, bx + 740, ry);
+  });
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 856,
+    title: 'Score of Parentheses',
+    tag: 'Stack • Depth',
+    lang: 'C++',
+    accent: ACCENT,
+  });
+
+  let curIdx = -1;
+  let stArr = [];
+  let ans = 0;
+  let activeCode = 0;
+  let modeCol = ACCENT;
+  let caption = 'Empty "()" scores 1; wrapping "(A)" doubles it to 2×A';
+  let badgeText = 'READY';
+  let fLine1 = 'st = [],  ans = 0';
+  let fLine2 = 'Scan s = "(()(()))" left to right';
+  let popVal = null;
+  let highlightTop = false;
+  let showDone = false;
+  let histIdx = -1;
+
+  if (t < STEP_START) {
+    activeCode = t < 1.3 ? 0 : 1;
+    caption = t < 1.3
+      ? 'Rule: () = 1, AB = A + B, and (A) = 2 × A'
+      : 'Use stack st to pause outer scores when entering "("';
+  } else if (t < STEP_START + STEPS.length * STEP_DUR) {
+    const idx = Math.floor((t - STEP_START) / STEP_DUR);
+    const p = ((t - STEP_START) - idx * STEP_DUR) / STEP_DUR;
+    const s = STEPS[idx];
+    curIdx = s.i;
+    histIdx = idx;
+
+    if (s.ch === '(') {
+      modeCol = VIOLET;
+      if (p < 0.45) {
+        stArr = s.stBefore;
+        ans = s.ansBefore;
+        activeCode = 3;
+        badgeText = "OPEN  '('";
+        fLine1 = `save outer ans = ${s.ansBefore}`;
+        fLine2 = 'Entering deeper nesting level';
+        caption = `i=${s.i} '(' : pause current score (${s.ansBefore}) on stack`;
+      } else {
+        stArr = s.stAfter;
+        ans = 0;
+        activeCode = p < 0.72 ? 4 : 5;
+        badgeText = 'PUSH & RESET';
+        fLine1 = `st.push(${s.ansBefore});  ans = 0;`;
+        fLine2 = 'Fresh accumulator for the inner group';
+        caption = `Pushed ${s.ansBefore} → st = [${s.stAfter.join(', ')}], reset ans = 0`;
+        highlightTop = true;
+      }
+    } else {
+      const isBase = s.ansBefore === 0;
+      modeCol = isBase ? ROSE : TEAL;
+      if (p < 0.35) {
+        stArr = s.stBefore;
+        ans = s.ansBefore;
+        highlightTop = true;
+        activeCode = 6;
+        badgeText = "CLOSE  ')'";
+        fLine1 = `${s.top} + max(2 * ${s.ansBefore}, 1)`;
+        fLine2 = isBase ? 'Empty "()" detected → inner = 1' : `Double inner score: 2 × ${s.ansBefore} = ${s.dbl}`;
+        caption = isBase
+          ? `i=${s.i} ')' closes empty "()" → max(0, 1) = 1`
+          : `i=${s.i} ')' doubles inner ${s.ansBefore} → ${s.dbl}`;
+      } else if (p < 0.72) {
+        stArr = s.stBefore;
+        ans = s.ansAfter;
+        highlightTop = true;
+        activeCode = 7;
+        badgeText = isBase ? 'BASE SCORE = 1' : 'DOUBLED  2 × ans';
+        fLine1 = `${s.top} + max(2*${s.ansBefore}, 1) = ${s.ansAfter}`;
+        fLine2 = `Add popped outer frame (${s.top}) + ${s.dbl}`;
+        caption = `ans = ${s.top} + ${s.dbl} = ${s.ansAfter}`;
+      } else {
+        stArr = s.stAfter;
+        ans = s.ansAfter;
+        popVal = s.top;
+        activeCode = 8;
+        badgeText = 'FRAME POPPED';
+        fLine1 = `st.pop()  →  ans = ${s.ansAfter}`;
+        fLine2 = `Returned to nesting depth ${s.stAfter.length}`;
+        caption = `Pop ${s.top} from stack; running score is ${s.ansAfter}`;
+      }
+    }
+  } else {
+    showDone = true;
+    histIdx = STEPS.length - 1;
+    stArr = [];
+    ans = 6;
+    modeCol = GOLD;
+    activeCode = 11;
+    badgeText = 'COMPLETE';
+    fLine1 = 'return ans  →  6';
+    fLine2 = '2 × (1 + 2 × 1) = 2 × 3 = 6';
+    caption = 'All brackets closed — final score is 6!';
+  }
+
+  K.drawCaption(ctx, caption, modeCol, 1);
+  drawStringStrip(curIdx, showDone);
+  drawStackChamber(stArr, highlightTop, popVal);
+  drawReactorCore(ans, modeCol, fLine1, fLine2, badgeText);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 430, CODE, activeCode, ACCENT, 'YOUR SOLUTION  •  solution.cpp');
+  drawStepHistory(histIdx);
+
+  K.drawOutroBadge(ctx, K.seg(t, 28.4, 29.1), {
+    title: 'Score = 6',
+    subtitle: '"(()(()))"  →  2 × (1 + 2) = 6',
+    time: 'O(n)',
+    space: 'O(n)',
+    accent: ACCENT,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ACCENT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

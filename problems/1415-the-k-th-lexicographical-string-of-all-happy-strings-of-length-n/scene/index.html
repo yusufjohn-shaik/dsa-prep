@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 1415 — k-th Lexicographical Happy String</title>
+<style>html,body{margin:0;background:#120b1f;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#120b1f',
+  bg1: '#1d1230',
+  glow: 'rgba(192,132,252,0.12)',
+  grid: 'rgba(192,132,252,0.035)',
+};
+const VIOLET = '#c084fc';
+const ROSE = '#fb7185';   // 'a'
+const AMBER = '#fbbf24';  // 'b'
+const MINT = '#34d399';   // 'c'
+const CYAN = '#22d3ee';   // match k=9
+
+const CHAR_COL = { a: ROSE, b: AMBER, c: MINT };
+
+window.SCENE_DURATION = 32;
+window.PREVIEW_TIME = 22.6;
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'n=3, k=9 tree',     sfx: 'tick' },
+  { t: 4.0,  label: 'Explore "a" branch',sfx: 'step' },
+  { t: 9.8,  label: 'Explore "b" branch',sfx: 'step' },
+  { t: 15.8, label: 'Enter "c" branch',  sfx: 'tick' },
+  { t: 18.8, label: '#9 = "cab" MATCH!', sfx: 'chime' },
+  { t: 21.8, label: 'Early return skip', sfx: 'error' },
+  { t: 26.2, label: 'Return "cab"',      sfx: 'solved' },
+];
+
+const CODE = [
+  'count = 0',
+  'ans = ""',
+  'def backtrack(s):',
+  '    nonlocal count, ans',
+  '    if len(s) == n:',
+  '        count += 1',
+  '        if count == k:',
+  '            ans = s',
+  '        return',
+  "    for ch in ['a', 'b', 'c']:",
+  '        if not s or s[-1] != ch:',
+  '            backtrack(s + ch)',
+  '        if ans:',
+  '            return',
+  'backtrack("")',
+  'return ans',
+];
+
+// Build exact DFS tree nodes for n = 3
+const ROOT = { s: '', x: 497, y: 298, parent: null };
+const L1_LIST = ['a', 'b', 'c'];
+const L1_X = [225, 497, 769];
+const L1 = L1_LIST.map((ch, idx) => ({ s: ch, x: L1_X[idx], y: 396, parent: ROOT }));
+const L2 = [];
+const L3 = [];
+
+const LEAVES = [
+  'aba', 'abc', 'aca', 'acb',
+  'bab', 'bac', 'bca', 'bcb',
+  'cab', 'cac', 'cba', 'cbc',
+];
+// Leaf x coordinates spaced cleanly inside [110..884] (12 leaves -> 70px pitch)
+const LEAF_X0 = 112;
+const LEAF_STEP = 70;
+const L3_MAP = {};
+LEAVES.forEach((s, idx) => {
+  L3_MAP[s] = { s, ord: idx + 1, x: LEAF_X0 + idx * LEAF_STEP, y: 650, parent: null };
+  L3.push(L3_MAP[s]);
+});
+// Position L2 parents centered above their two leaves
+const L2_STRS = ['ab', 'ac', 'ba', 'bc', 'ca', 'cb'];
+const L2_MAP = {};
+L2_STRS.forEach((s, idx) => {
+  const c0 = L3[idx * 2];
+  const c1 = L3[idx * 2 + 1];
+  const p = L1.find((n) => n.s === s[0]);
+  const node = { s, x: (c0.x + c1.x) / 2, y: 520, parent: p };
+  c0.parent = node;
+  c1.parent = node;
+  L2_MAP[s] = node;
+  L2.push(node);
+});
+// Recenter L1 directly over its L2 children for perfect symmetry
+L1.forEach((p, idx) => {
+  p.x = (L2[idx * 2].x + L2[idx * 2 + 1].x) / 2;
+});
+ROOT.x = L1[1].x;
+
+// Exact leaf visit timing (matches DFS order stopping at #9 "cab")
+const VISIT_TIMES = [
+  3.8,  // #1 aba
+  5.2,  // #2 abc
+  6.7,  // #3 aca
+  8.2,  // #4 acb
+  10.0, // #5 bab
+  11.4, // #6 bac
+  12.9, // #7 bca
+  14.4, // #8 bcb
+  17.4, // #9 cab -> MATCH!
+];
+
+function getNodeColor(s) {
+  if (!s) return VIOLET;
+  return CHAR_COL[s[s.length - 1]] || VIOLET;
+}
+
+window.renderFrame = function (t) {
+  const dur = window.SCENE_DURATION;
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 1415,
+    title: 'k-th Lexicographical Happy String',
+    tag: 'DFS • Backtracking',
+    lang: 'Python3',
+    accent: VIOLET,
+  });
+
+  // Current DFS state
+  let visitedLeaves = 0;
+  for (let i = 0; i < VISIT_TIMES.length; i++) {
+    if (t >= VISIT_TIMES[i]) visitedLeaves = i + 1;
+  }
+  const activeLeaf = visitedLeaves > 0 && visitedLeaves <= 9 ? L3[visitedLeaves - 1] : null;
+  const matched = t >= VISIT_TIMES[8];
+  const pruneReveal = K.seg(t, 20.6, 22.4);
+
+  let activePath = [];
+  let activeLine = 14;
+  let caption = 'Build happy strings of length 3 (no equal neighbors)';
+  let capColor = VIOLET;
+
+  if (t < 3.2) {
+    activeLine = t < 1.5 ? 2 : 14;
+    caption = 'Find k=9 in lexicographical order (a < b < c)';
+  } else if (t < 9.5) {
+    activePath = activeLeaf ? ['', activeLeaf.s[0], activeLeaf.s.slice(0, 2), activeLeaf.s] : ['', 'a'];
+    activeLine = visitedLeaves > 0 && t - VISIT_TIMES[visitedLeaves - 1] < 0.85 ? 5 : 11;
+    caption = `Explore 'a' subtree: count = ${visitedLeaves} / 9`;
+    capColor = ROSE;
+  } else if (t < 15.8) {
+    activePath = activeLeaf ? ['', activeLeaf.s[0], activeLeaf.s.slice(0, 2), activeLeaf.s] : ['', 'b'];
+    activeLine = t - VISIT_TIMES[Math.max(0, visitedLeaves - 1)] < 0.85 ? 5 : 11;
+    caption = `Explore 'b' subtree: count = ${visitedLeaves} / 9`;
+    capColor = AMBER;
+  } else if (t < 20.5) {
+    activePath = t < 16.5 ? ['', 'c'] : t < 17.4 ? ['', 'c', 'ca'] : ['', 'c', 'ca', 'cab'];
+    activeLine = matched ? 7 : 11;
+    caption = matched ? 'count == 9 -> MATCH! ans = "cab"' : 'Enter "c" -> "ca" -> try "b"';
+    capColor = matched ? CYAN : MINT;
+  } else if (t < 24.8) {
+    activePath = ['', 'c', 'ca', 'cab'];
+    activeLine = 13;
+    caption = 'if ans: return -> skips cac, cba, cbc immediately!';
+    capColor = CYAN;
+  } else {
+    activePath = ['', 'c', 'ca', 'cab'];
+    activeLine = 15;
+    caption = 'Done! 9th happy string of length 3 is "cab"';
+    capColor = CYAN;
+  }
+
+  K.drawCaption(ctx, caption, capColor, t < dur - 3.2 ? 1 : 0.25);
+  K.drawCodePanel(ctx, 960, 250, 896, 564, CODE, activeLine, VIOLET, 'YOUR SOLUTION  •  solution.py');
+
+  // --- Left Stage x:[70..925], y:[215..920] ---
+
+  // Legend & params bar (y: 222..264)
+  K.drawPill(ctx, 164, 244, 166, 38, 'n=3,k=9', CYAN);
+  K.drawPill(ctx, 360, 244, 180, 38, "'a' rose", ROSE);
+  K.drawPill(ctx, 570, 244, 196, 38, "'b' amber", AMBER);
+  K.drawPill(ctx, 780, 244, 180, 38, "'c' mint", MINT);
+
+  // Tree background box
+  ctx.save();
+  K.roundRect(ctx, 74, 270, 846, 456, 18);
+  ctx.fillStyle = 'rgba(20,12,35,0.72)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(192,132,252,0.18)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  const isVisitedPrefix = (s) => {
+    if (!s) return t >= 0.4;
+    if (matched && (s === 'cac' || s === 'cba' || s === 'cbc' || s === 'cb')) return false;
+    if (activePath.includes(s)) return true;
+    for (let i = 0; i < visitedLeaves; i++) {
+      if (L3[i].s.startsWith(s)) return true;
+    }
+    return false;
+  };
+  const isActiveEdge = (fromS, toS) => {
+    const i1 = activePath.indexOf(fromS);
+    return i1 >= 0 && activePath[i1 + 1] === toS;
+  };
+
+  // Draw edges
+  const drawEdge = (p, c) => {
+    const pruned = c.s === 'cb' || c.s === 'cac' || c.s === 'cba' || c.s === 'cbc';
+    const vis = isVisitedPrefix(c.s);
+    const act = isActiveEdge(p.s, c.s);
+    ctx.save();
+    if (pruned && pruneReveal > 0.05) {
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = K.hexAlpha(ROSE, 0.35 * (0.4 + 0.6 * pruneReveal));
+      ctx.lineWidth = 2;
+    } else if (act) {
+      ctx.strokeStyle = matched ? CYAN : getNodeColor(c.s);
+      ctx.lineWidth = 4;
+    } else if (vis) {
+      ctx.strokeStyle = K.hexAlpha(getNodeColor(c.s), 0.58);
+      ctx.lineWidth = 2.4;
+    } else {
+      ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+      ctx.lineWidth = 1.6;
+    }
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y + 18);
+    ctx.lineTo(c.x, c.y - 18);
+    ctx.stroke();
+    ctx.restore();
+  };
+  L1.forEach((n) => drawEdge(ROOT, n));
+  L2.forEach((n) => drawEdge(n.parent, n));
+  L3.forEach((n) => drawEdge(n.parent, n));
+
+  // Level guides on left margin
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(148,163,184,0.5)';
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('len=0', 84, 298);
+  ctx.fillText('len=1', 84, 396);
+  ctx.fillText('len=2', 84, 520);
+  ctx.restore();
+
+  // Draw internal nodes
+  const drawNode = (node, w, h, label, isLeaf = false) => {
+    const pruned = node.s === 'cb' || node.s === 'cac' || node.s === 'cba' || node.s === 'cbc';
+    const isMatch = node.s === 'cab' && matched;
+    const isAct = activePath.includes(node.s);
+    const vis = isVisitedPrefix(node.s);
+    const col = isMatch ? CYAN : getNodeColor(node.s);
+
+    ctx.save();
+    if (isMatch) {
+      ctx.shadowColor = CYAN;
+      ctx.shadowBlur = 24;
+    }
+    if (pruned && pruneReveal > 0.1) ctx.setLineDash([5, 5]);
+    K.roundRect(ctx, node.x - w / 2, node.y - h / 2, w, h, isLeaf ? 10 : 17);
+    ctx.fillStyle = isMatch
+      ? K.hexAlpha(CYAN, 0.34)
+      : isAct
+        ? K.hexAlpha(col, 0.32)
+        : vis
+          ? K.hexAlpha(col, 0.16)
+          : pruned && pruneReveal > 0.1
+            ? 'rgba(251,113,133,0.06)'
+            : 'rgba(255,255,255,0.04)';
+    ctx.fill();
+    ctx.strokeStyle = isMatch
+      ? '#f8fafc'
+      : isAct
+        ? col
+        : vis
+          ? K.hexAlpha(col, 0.78)
+          : pruned && pruneReveal > 0.1
+            ? K.hexAlpha(ROSE, 0.45)
+            : 'rgba(148,163,184,0.22)';
+    ctx.lineWidth = isMatch ? 3.5 : isAct ? 2.8 : 1.6;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.shadowBlur = 0;
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = isMatch || isAct || vis ? '#f8fafc' : 'rgba(203,213,225,0.42)';
+    ctx.font = `700 ${isLeaf ? 17 : 18}px "Adwaita Mono", "Source Code Pro", monospace`;
+    ctx.fillText(label, node.x, node.y + 1);
+    ctx.restore();
+  };
+
+  drawNode(ROOT, 64, 34, '""');
+  L1.forEach((n) => drawNode(n, 52, 34, n.s));
+  L2.forEach((n) => drawNode(n, 60, 34, n.s));
+  L3.forEach((n) => {
+    drawNode(n, 56, 36, n.s, true);
+    // Ordinal or SKIP badge below leaf
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    if (n.ord <= visitedLeaves) {
+      ctx.fillStyle = n.ord === 9 ? CYAN : getNodeColor(n.s);
+      ctx.fillText(`#${n.ord}`, n.x, n.y + 34);
+    } else if (n.ord > 9 && pruneReveal > 0.2) {
+      ctx.fillStyle = K.hexAlpha(ROSE, pruneReveal);
+      ctx.fillText('skip', n.x, n.y + 34);
+    }
+    ctx.restore();
+  });
+
+  // Early-return badge over pruned leaves
+  if (pruneReveal > 0.15) {
+    ctx.save();
+    ctx.globalAlpha = pruneReveal;
+    K.drawPill(ctx, 780, 588, 260, 38, 'if ans: return', ROSE);
+    ctx.restore();
+  }
+
+  // Telemetry Dock: active call stack + count + ans (y: 746..900)
+  ctx.save();
+  K.roundRect(ctx, 74, 748, 846, 150, 18);
+  ctx.fillStyle = 'rgba(20,12,35,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(192,132,252,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Call stack chips
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('CALL STACK (depth ≤ n):', 98, 774);
+
+  const stack = activePath.length ? activePath : ['""'];
+  let sxCursor = 98;
+  stack.forEach((st, idx) => {
+    const lbl = st === '' || st === '""' ? '""' : `"${st}"`;
+    const pw = Math.ceil(lbl.length * 14.5 + 48);
+    const cx = sxCursor + pw / 2;
+    const cy = 816;
+    const col = st === 'cab' && matched ? CYAN : getNodeColor(st === '""' ? '' : st);
+    K.drawPill(ctx, cx, cy, pw, 42, lbl, col);
+    sxCursor += pw;
+    if (idx < stack.length - 1) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.textAlign = 'center';
+      ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('→', sxCursor + 15, cy + 1);
+      sxCursor += 30;
+    }
+  });
+
+  // Rule note
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(
+    matched ? 'Matched k=9 -> unwind all frames via "if ans: return"' : 'Rule: skip ch when ch == s[-1]  (blocks aa, bb, cc)',
+    98, 868
+  );
+
+  // Right-side count & ans mini-cards inside dock
+  K.roundRect(ctx, 616, 766, 130, 82, 12);
+  ctx.fillStyle = 'rgba(192,132,252,0.14)';
+  ctx.fill();
+  ctx.strokeStyle = VIOLET;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('count', 681, 788);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(`${visitedLeaves}/9`, 681, 822);
+
+  K.roundRect(ctx, 762, 766, 136, 82, 12);
+  ctx.fillStyle = matched ? K.hexAlpha(CYAN, 0.24) : 'rgba(255,255,255,0.05)';
+  ctx.fill();
+  ctx.strokeStyle = matched ? CYAN : 'rgba(148,163,184,0.28)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('ans', 830, 788);
+  ctx.fillStyle = matched ? CYAN : '#94a3b8';
+  ctx.font = '700 26px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(matched ? '"cab"' : '""', 830, 822);
+  ctx.restore();
+
+  // Bottom bar under code panel
+  ctx.save();
+  K.roundRect(ctx, 960, 834, 896, 58, 14);
+  ctx.fillStyle = 'rgba(20,12,35,0.86)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(192,132,252,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('Total happy strings = 3 · 2^(n-1) = 12   |   Visited: 9   |   Pruned: 3', 1408, 863);
+  ctx.restore();
+
+  const outroA = K.seg(t, dur - 3.6, dur - 2.9);
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Output: "cab"',
+    subtitle: 'Lexicographical DFS stops at leaf #9 with early return',
+    time: 'O(n · 2^n)',
+    space: 'O(n²)',
+    accent: VIOLET,
+  });
+
+  K.drawProgress(ctx, t, dur, VIOLET);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

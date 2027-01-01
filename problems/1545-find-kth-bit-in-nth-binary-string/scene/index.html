@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>LC 1545 — Find Kth Bit in Nth Binary String</title>
+  <style>
+    html, body { margin: 0; padding: 0; background: #070816; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="../../../scripts/scene_kit.js"></script>
+  <script>
+    const K = window.Kit;
+    const ctx = K.setupCanvas();
+
+    const PAL = {
+      bg0: '#070816',
+      bg1: '#12132e',
+      glow: 'rgba(232,121,249,0.11)',
+      grid: 'rgba(255,255,255,0.032)',
+      mirror: '#e879f9',   // right-half mirror & invert
+      left: '#38bdf8',     // left-half recurse
+      mid: '#fbbf24',      // center pivot '1'
+      solved: '#34d399',   // final answer '0'
+      muted: '#94a3b8',
+    };
+
+    const CODE = [
+      'def findKthBit(self, n: int, k: int) -> str:',
+      '    if n == 1:',
+      '        return "0"',
+      '    length = (1 << n) - 1',
+      '    mid = (length // 2) + 1',
+      '    if k == mid:',
+      '        return "1"',
+      '    elif k < mid:',
+      '        return self.findKthBit(n - 1, k)',
+      '    else:',
+      '        new_k = length - k + 1',
+      '        bit = self.findKthBit(n - 1, new_k)',
+      '        return "1" if bit == "0" else "0"',
+    ];
+
+    const STRINGS = {
+      4: '011100110110001',
+      3: '0111001',
+      2: '011',
+      1: '0',
+    };
+
+    // Call trace for n=4, k=14 -> "0" (hits mirror+invert, left-recurse, and mid=="1"!)
+    const PHASES = [
+      {
+        t0: 0.0, t1: 2.8, line: 3, activeLvl: 4, activeK: 14,
+        caption: 'Find S4[14]: S4 = S3 + "1" + rev(inv(S3))',
+        col: PAL.mirror, stage: 'init',
+        stack: ['f(4, 14)   len=15, mid=8'],
+      },
+      {
+        t0: 2.8, t1: 6.8, line: 10, activeLvl: 4, activeK: 14, mirrorTo: 2,
+        caption: 'k=14 > mid=8 -> mirror to 15-14+1 = 2 (flip!)',
+        col: PAL.mirror, stage: 'fold4',
+        stack: ['f(4, 14)   14>8 => ~f(3, 2)', '  new_k = 15 - 14 + 1 = 2'],
+      },
+      {
+        t0: 6.8, t1: 10.6, line: 8, activeLvl: 3, activeK: 2,
+        caption: 'f(3, 2): k=2 < mid=4 -> left half, keep k=2',
+        col: PAL.left, stage: 'left3',
+        stack: ['f(4, 14)   ~f(3, 2)', 'f(3, 2)    2<4 => f(2, 2)'],
+      },
+      {
+        t0: 10.6, t1: 14.4, line: 6, activeLvl: 2, activeK: 2,
+        caption: 'f(2, 2): k=2 == mid=2 -> center pivot is "1"!',
+        col: PAL.mid, stage: 'mid2',
+        stack: ['f(4, 14)   ~f(3, 2)', 'f(3, 2)    f(2, 2)', 'f(2, 2)    k==mid => "1"'],
+      },
+      {
+        t0: 14.4, t1: 17.8, line: 8, activeLvl: 3, activeK: 2, retBit: '1',
+        caption: 'Unwind f(3, 2): no flip on left -> returns "1"',
+        col: PAL.left, stage: 'ret3',
+        stack: ['f(4, 14)   ~f(3, 2)', 'f(3, 2)    returns "1" (keep)'],
+      },
+      {
+        t0: 17.8, t1: 21.8, line: 12, activeLvl: 4, activeK: 14, retBit: '0',
+        caption: 'Unwind f(4, 14): invert "1" -> returns "0"!',
+        col: PAL.solved, stage: 'ret4',
+        stack: ['f(4, 14)   invert("1") => "0"'],
+      },
+    ];
+
+    const OUTRO_START = 22.0;
+    const DURATION = 25.8;
+
+    window.SCENE_DURATION = DURATION;
+    window.PREVIEW_TIME = 5.2; // Shows the neon mirror-fold arc across S4's golden hinge!
+    window.SCENE_BEATS = [
+      { t: 0.2,  label: 'Start f(4, 14)',    sfx: 'tick' },
+      { t: 2.8,  label: 'Mirror 14 -> 2',    sfx: 'chime' },
+      { t: 6.8,  label: 'Left half f(3,2)',  sfx: 'step' },
+      { t: 10.6, label: 'Hit mid=2 => "1"',  sfx: 'chime' },
+      { t: 14.4, label: 'Return "1" up',     sfx: 'step' },
+      { t: 17.8, label: 'Invert "1" -> "0"', sfx: 'chime' },
+      { t: 22.0, label: 'Answer: "0"',       sfx: 'solved' },
+    ];
+
+    function getPhase(t) {
+      for (let i = PHASES.length - 1; i >= 0; i--) {
+        if (t >= PHASES[i].t0) return PHASES[i];
+      }
+      return PHASES[0];
+    }
+
+    function ribbonMetrics(lvl) {
+      const s = STRINGS[lvl];
+      const len = s.length;
+      const cellW = lvl === 4 ? 46 : (lvl === 3 ? 62 : 76);
+      const gap = lvl === 4 ? 5 : 8;
+      const totalW = len * cellW + (len - 1) * gap;
+      const x0 = 76 + (842 - totalW) / 2;
+      const yMap = { 4: 332, 3: 506, 2: 674, 1: 808 };
+      return { s, len, cellW, gap, totalW, x0, cy: yMap[lvl] };
+    }
+
+    function cellCenterX(m, k1) {
+      return m.x0 + (k1 - 1) * (m.cellW + m.gap) + m.cellW / 2;
+    }
+
+    function drawRibbon(lvl, phase, localP) {
+      const m = ribbonMetrics(lvl);
+      const midK = (m.len + 1) / 2;
+      const isActive = phase.activeLvl === lvl;
+      const isVisited = (
+        (lvl === 4) ||
+        (lvl === 3 && phase.t0 >= 2.8) ||
+        (lvl === 2 && phase.t0 >= 6.8) ||
+        (lvl === 1)
+      );
+      const fade = lvl === 1 ? 0.58 : (isVisited ? 1 : 0.35);
+
+      ctx.save();
+      ctx.globalAlpha = fade;
+
+      // Level label + meta
+      ctx.fillStyle = isActive ? phase.col : PAL.muted;
+      ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`S${lvl} (len=${m.len}, mid=${midK})`, 84, m.cy - (lvl === 4 ? 46 : 54));
+
+      if (lvl === 1) {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = PAL.muted;
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('base case: S1 = "0" (not reached here)', 912, m.cy - 54);
+      }
+
+      // Highlight bracket for active half
+      if (lvl >= 2 && isActive) {
+        if (phase.stage === 'fold4' || phase.stage === 'ret4') {
+          const rx = cellCenterX(m, midK + 1) - m.cellW / 2 - 4;
+          const rw = (m.len - midK) * (m.cellW + m.gap) - m.gap + 8;
+          K.roundRect(ctx, rx, m.cy - 34, rw, 68, 12);
+          ctx.fillStyle = K.hexAlpha(PAL.mirror, 0.08);
+          ctx.fill();
+          ctx.strokeStyle = K.hexAlpha(PAL.mirror, 0.45);
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        } else if (phase.stage === 'left3' || phase.stage === 'ret3') {
+          const lx = m.x0 - 4;
+          const lw = (midK - 1) * (m.cellW + m.gap) - m.gap + 8;
+          K.roundRect(ctx, lx, m.cy - 34, lw, 68, 12);
+          ctx.fillStyle = K.hexAlpha(PAL.left, 0.09);
+          ctx.fill();
+          ctx.strokeStyle = K.hexAlpha(PAL.left, 0.45);
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      }
+
+      // Draw each bit cell
+      for (let i = 0; i < m.len; i++) {
+        const k1 = i + 1;
+        const cx = cellCenterX(m, k1);
+        const isMid = lvl >= 2 && k1 === midK;
+        const isTarget =
+          (lvl === 4 && k1 === 14) ||
+          (lvl === 3 && k1 === 2 && phase.t0 >= 2.8) ||
+          (lvl === 2 && k1 === 2 && phase.t0 >= 6.8);
+        const isMirrorSpot = (lvl === 4 && k1 === 2 && phase.t0 >= 2.8);
+
+        let bg = 'rgba(255,255,255,0.04)';
+        let border = 'rgba(255,255,255,0.16)';
+        let lw = 1.5;
+
+        if (isMid) {
+          bg = K.hexAlpha(PAL.mid, 0.16);
+          border = PAL.mid;
+          lw = (lvl === 2 && phase.stage === 'mid2') ? 3.5 : 2;
+        }
+        if (isMirrorSpot) {
+          bg = K.hexAlpha(PAL.left, 0.22);
+          border = PAL.left;
+          lw = 2.5;
+        }
+        if (isTarget) {
+          const tc = (lvl === 4 && phase.stage === 'ret4') ? PAL.solved
+            : (lvl === 2 && phase.stage === 'mid2') ? PAL.mid
+            : (lvl === 3) ? PAL.left
+            : PAL.mirror;
+          bg = K.hexAlpha(tc, 0.28);
+          border = tc;
+          lw = 3.2;
+        }
+
+        // Reveal target bit with crisp mystery '?' until unwound (except mid pivot)
+        let shown = m.s[i];
+        if (lvl === 4 && k1 === 14 && phase.stage !== 'ret4') shown = '?';
+        if (lvl === 3 && k1 === 2 && phase.t0 < 14.4) shown = '?';
+        if (lvl === 2 && k1 === 2 && phase.t0 < 10.6) shown = '?';
+
+        K.roundRect(ctx, cx - m.cellW / 2, m.cy - 26, m.cellW, 52, 9);
+        ctx.fillStyle = bg;
+        ctx.fill();
+        ctx.strokeStyle = border;
+        ctx.lineWidth = lw;
+        ctx.stroke();
+
+        ctx.fillStyle = shown === '?' ? PAL.muted : (isMid ? PAL.mid : '#f8fafc');
+        ctx.font = `700 ${lvl === 4 ? 22 : 26}px "Adwaita Mono", "Source Code Pro", monospace`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(shown, cx, m.cy + 1);
+
+        // 1-indexed position under ribbon
+        const showIdx = (lvl === 4 && (k1 === 1 || k1 === 2 || k1 === 8 || k1 === 14 || k1 === 15))
+          || (lvl === 3 && (k1 === 1 || k1 === 2 || k1 === 4 || k1 === 7))
+          || (lvl === 2)
+          || (lvl === 1);
+        if (showIdx) {
+          ctx.fillStyle = isTarget ? border : (isMid ? PAL.mid : 'rgba(148,163,184,0.8)');
+          ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.fillText(String(k1), cx, m.cy + 44);
+        }
+      }
+
+      // Draw golden vertical hinge line through mid
+      if (lvl >= 2) {
+        const hx = cellCenterX(m, midK);
+        ctx.fillStyle = PAL.mid;
+        ctx.beginPath();
+        ctx.moveTo(hx, m.cy - 40);
+        ctx.lineTo(hx + 7, m.cy - 32);
+        ctx.lineTo(hx, m.cy - 26);
+        ctx.lineTo(hx - 7, m.cy - 32);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawMirrorArc(phase, localP) {
+      const m4 = ribbonMetrics(4);
+      const xSrc = cellCenterX(m4, 14);
+      const xDst = cellCenterX(m4, 2);
+      const xMid = cellCenterX(m4, 8);
+      const yTop = m4.cy - 28;
+      const arcH = 68;
+
+      const prog = phase.stage === 'fold4' ? K.easeInOut(K.seg(localP, 0.08, 0.62)) : 1;
+      ctx.save();
+      ctx.strokeStyle = PAL.mirror;
+      ctx.lineWidth = 3.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      // Partial quadratic curve via sampling
+      const steps = 40;
+      const maxS = Math.floor(steps * prog);
+      for (let i = 0; i <= maxS; i++) {
+        const u = i / steps;
+        const px = (1 - u) * (1 - u) * xSrc + 2 * (1 - u) * u * xMid + u * u * xDst;
+        const py = (1 - u) * (1 - u) * yTop + 2 * (1 - u) * u * (yTop - arcH) + u * u * yTop;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Moving dot
+      const u = prog;
+      const dx = (1 - u) * (1 - u) * xSrc + 2 * (1 - u) * u * xMid + u * u * xDst;
+      const dy = (1 - u) * (1 - u) * yTop + 2 * (1 - u) * u * (yTop - arcH) + u * u * yTop;
+      ctx.fillStyle = PAL.mirror;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Label above arc
+      if (prog > 0.25) {
+        const lbl = 'mirror: 15-14+1 = 2  (~invert)';
+        const bw = 310;
+        const lx = xMid + 12;
+        K.roundRect(ctx, lx - bw / 2, yTop - 74, bw, 32, 16);
+        ctx.fillStyle = '#1b0f2e';
+        ctx.fill();
+        ctx.strokeStyle = PAL.mirror;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(lbl, lx, yTop - 58);
+      }
+      ctx.restore();
+    }
+
+    function drawVerticalLinks(phase, localP) {
+      const m4 = ribbonMetrics(4);
+      const m3 = ribbonMetrics(3);
+      const m2 = ribbonMetrics(2);
+
+      // S4[2] -> S3[2] (down)
+      if (phase.t0 >= 2.8) {
+        const x1 = cellCenterX(m4, 2);
+        const y1 = m4.cy + 56;
+        const x2 = cellCenterX(m3, 2);
+        const y2 = m3.cy - 68;
+        const p = phase.stage === 'fold4' ? K.easeOut(K.seg(localP, 0.55, 0.95)) : 1;
+        if (p > 0.05) {
+          K.drawArrow(ctx, x1, y1, K.lerp(x1, x2, p), K.lerp(y1, y2, p), PAL.mirror, 3, 12);
+          ctx.fillStyle = PAL.mirror;
+          ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText('call f(3,2)  [flip]', Math.min(x1, x2) + 18, (y1 + y2) / 2);
+        }
+      }
+
+      // S3[2] -> S2[2] (down)
+      if (phase.t0 >= 6.8) {
+        const x1 = cellCenterX(m3, 2);
+        const y1 = m3.cy + 56;
+        const x2 = cellCenterX(m2, 2);
+        const y2 = m2.cy - 68;
+        const p = phase.stage === 'left3' ? K.easeOut(K.seg(localP, 0.15, 0.72)) : 1;
+        if (p > 0.05) {
+          K.drawArrow(ctx, x1, y1, K.lerp(x1, x2, p), K.lerp(y1, y2, p), PAL.left, 3, 12);
+          ctx.fillStyle = PAL.left;
+          ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText('call f(2,2)  [keep]', (x1 + x2) / 2 + 16, (y1 + y2) / 2);
+        }
+      }
+
+      // Return arrow S2[2] -> S3[2]
+      if (phase.t0 >= 14.4) {
+        const x1 = cellCenterX(m2, 2) - 42;
+        const y1 = m2.cy - 34;
+        const x2 = cellCenterX(m3, 2) - 42;
+        const y2 = m3.cy + 34;
+        const p = phase.stage === 'ret3' ? K.easeOut(K.seg(localP, 0.1, 0.65)) : 1;
+        K.drawArrow(ctx, x1, y1, K.lerp(x1, x2, p), K.lerp(y1, y2, p), PAL.left, 3.5, 13);
+        ctx.fillStyle = PAL.left;
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText('ret "1"', Math.min(x1, x2) - 14, (y1 + y2) / 2);
+      }
+
+      // Return & flip arrow S3[2] -> S4[14]
+      if (phase.t0 >= 17.8) {
+        const x1 = cellCenterX(m3, 2) + 28;
+        const y1 = m3.cy - 28;
+        const x2 = cellCenterX(m4, 14);
+        const y2 = m4.cy + 58;
+        const p = K.easeOut(K.seg(localP, 0.08, 0.68));
+        K.drawArrow(ctx, x1, y1, K.lerp(x1, x2, p), K.lerp(y1, y2, p), PAL.solved, 3.5, 13);
+        ctx.save();
+        ctx.fillStyle = '#071c16';
+        const lx = (x1 + x2) / 2;
+        const ly = (y1 + y2) / 2;
+        K.roundRect(ctx, lx - 96, ly - 18, 192, 36, 18);
+        ctx.fill();
+        ctx.strokeStyle = PAL.solved;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = PAL.solved;
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('~"1"  =>  "0"', lx, ly);
+        ctx.restore();
+      }
+    }
+
+    function drawCallStackCard(phase) {
+      const x = 960, y = 720, w = 896, h = 160;
+      K.roundRect(ctx, x, y, w, h, 20);
+      ctx.fillStyle = 'rgba(13,14,34,0.90)';
+      ctx.fill();
+      ctx.strokeStyle = K.hexAlpha(phase.col, 0.4);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = phase.col;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('CALL STACK  •  O(n) DEPTH', x + 26, y + 28);
+
+      phase.stack.forEach((line, i) => {
+        ctx.fillStyle = i === phase.stack.length - 1 ? '#f8fafc' : 'rgba(203,213,225,0.75)';
+        ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(line, x + 26, y + 66 + i * 32);
+      });
+    }
+
+    window.renderFrame = function (t) {
+      const tc = K.clamp(t, 0, DURATION);
+      K.drawBg(ctx, PAL);
+      K.drawHeader(ctx, {
+        lc: '1545',
+        title: 'Find Kth Bit in Nth Binary String',
+        tag: 'RECURSION',
+        lang: 'PYTHON3',
+        accent: PAL.mirror,
+      });
+
+      const phase = getPhase(tc);
+      const localP = K.seg(tc, phase.t0, phase.t1);
+
+      K.drawCaption(ctx, phase.caption, phase.col, 1);
+
+      // Left stage framing panel
+      K.roundRect(ctx, 70, 214, 855, 686, 24);
+      ctx.fillStyle = 'rgba(12,14,34,0.62)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      drawRibbon(4, phase, localP);
+      drawRibbon(3, phase, localP);
+      drawRibbon(2, phase, localP);
+      drawRibbon(1, phase, localP);
+
+      if (phase.t0 >= 2.8) drawMirrorArc(phase, localP);
+      drawVerticalLinks(phase, localP);
+
+      K.drawCodePanel(ctx, 960, 250, 896, 444, CODE, phase.line, PAL.mirror, 'YOUR SOLUTION  •  PYTHON3');
+      drawCallStackCard(phase);
+
+      K.drawProgress(ctx, tc, DURATION, PAL.mirror);
+
+      const outroA = K.easeOut(K.seg(tc, OUTRO_START, OUTRO_START + 0.6));
+      K.drawOutroBadge(ctx, outroA, {
+        title: 'Answer: "0"',
+        subtitle: 'S4[14] -> ~S3[2] -> ~S2[2] -> ~"1" = "0"',
+        time: 'O(n)',
+        space: 'O(n)',
+        accent: PAL.mirror,
+      });
+    };
+
+    window.__SCENE_READY = true;
+    window.renderFrame(window.PREVIEW_TIME);
+  </script>
+</body>
+</html>

@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>LC 1680 — Concatenation of Consecutive Binary Numbers</title>
+  <style>
+    html, body { margin: 0; padding: 0; background: #050c17; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="../../../scripts/scene_kit.js"></script>
+  <script>
+    const K = window.Kit;
+    const ctx = K.setupCanvas();
+
+    const PAL = {
+      bg0: '#050c17',
+      bg1: '#0b1a2e',
+      glow: 'rgba(34,211,238,0.10)',
+      grid: 'rgba(255,255,255,0.032)',
+      cyan: '#22d3ee',     // shifted register bits
+      lime: '#84cc16',     // power-of-2 trigger (length += 1)
+      amber: '#fbbf24',    // incoming i bits
+      violet: '#a78bfa',   // % MOD accumulator
+      muted: '#94a3b8',
+    };
+
+    const CODE = [
+      'def concatenatedBinary(self, n: int) -> int:',
+      '    MOD = 10**9 + 7',
+      '    result = 0',
+      '    length = 0',
+      '    for i in range(1, n + 1):',
+      '        if (i & (i - 1)) == 0:',
+      '            length += 1',
+      '        result = ((result << length) | i) % MOD',
+      '    return result',
+    ];
+
+    // Verified trace for n = 5 -> 1765
+    const STEPS = [
+      {
+        i: 0, iBin: '', m1Bin: '', andVal: null, isPow2: false,
+        prevBits: '', newBits: '', length: 0, prevLen: 0,
+        prevRes: 0, res: 0, line: 3, t0: 0.0, t1: 2.2,
+        caption: 'Start: result = 0, bit-width length = 0 (n = 5)',
+      },
+      {
+        i: 1, iBin: '1', m1Bin: '0', andVal: 0, isPow2: true,
+        prevBits: '', newBits: '1', length: 1, prevLen: 0,
+        prevRes: 0, res: 1, line: 6, t0: 2.2, t1: 5.8,
+        caption: 'i=1 (1): 1&0==0 -> len=1, 0<<1 | 1 = 1',
+      },
+      {
+        i: 2, iBin: '10', m1Bin: '01', andVal: 0, isPow2: true,
+        prevBits: '1', newBits: '10', length: 2, prevLen: 1,
+        prevRes: 1, res: 6, line: 6, t0: 5.8, t1: 9.6,
+        caption: 'i=2 (10): power of 2! len=2, 1<<2 | 2 = 6',
+      },
+      {
+        i: 3, iBin: '11', m1Bin: '10', andVal: 2, isPow2: false,
+        prevBits: '110', newBits: '11', length: 2, prevLen: 2,
+        prevRes: 6, res: 27, line: 7, t0: 9.6, t1: 13.4,
+        caption: 'i=3 (11): 3&2=2!=0 -> keep len=2, 6<<2 | 3 = 27',
+      },
+      {
+        i: 4, iBin: '100', m1Bin: '011', andVal: 0, isPow2: true,
+        prevBits: '11011', newBits: '100', length: 3, prevLen: 2,
+        prevRes: 27, res: 220, line: 6, t0: 13.4, t1: 17.6,
+        caption: 'i=4 (100): power of 2! len=3, 27<<3 | 4 = 220',
+      },
+      {
+        i: 5, iBin: '101', m1Bin: '100', andVal: 4, isPow2: false,
+        prevBits: '11011100', newBits: '101', length: 3, prevLen: 3,
+        prevRes: 220, res: 1765, line: 7, t0: 17.6, t1: 21.8,
+        caption: 'i=5 (101): 5&4=4!=0 -> len=3, 220<<3 | 5 = 1765',
+      },
+      {
+        i: 5, iBin: '101', m1Bin: '100', andVal: 4, isPow2: false,
+        prevBits: '11011100', newBits: '101', length: 3, prevLen: 3,
+        prevRes: 220, res: 1765, line: 8, t0: 21.8, t1: 23.6, final: true,
+        caption: 'Final bits 11011100101 = 1765 mod (10^9+7)',
+      },
+    ];
+
+    const OUTRO_START = 23.8;
+    const DURATION = 27.6;
+
+    window.SCENE_DURATION = DURATION;
+    window.PREVIEW_TIME = 15.8; // Shows i=4 power-of-2 gate firing + bits sliding left by 3!
+    window.SCENE_BEATS = [
+      { t: 0.2,  label: 'Init result=0, len=0', sfx: 'tick' },
+      { t: 2.2,  label: 'i=1: pow2 -> len=1',   sfx: 'chime' },
+      { t: 5.8,  label: 'i=2: pow2 -> len=2',   sfx: 'chime' },
+      { t: 9.6,  label: 'i=3: res = 27',        sfx: 'step' },
+      { t: 13.4, label: 'i=4: pow2 -> len=3',   sfx: 'chime' },
+      { t: 17.6, label: 'i=5: res = 1765',      sfx: 'step' },
+      { t: 21.8, label: 'Return 1765',          sfx: 'chime' },
+      { t: 23.8, label: 'Answer: 1765',         sfx: 'solved' },
+    ];
+
+    function getStep(t) {
+      for (let i = STEPS.length - 1; i >= 0; i--) {
+        if (t >= STEPS[i].t0) return STEPS[i];
+      }
+      return STEPS[0];
+    }
+
+    function drawPow2Gate(step, localP) {
+      const x = 76, y = 220, w = 842, h = 212;
+      K.roundRect(ctx, x, y, w, h, 20);
+      ctx.fillStyle = 'rgba(10,23,42,0.90)';
+      ctx.fill();
+      ctx.strokeStyle = step.isPow2 ? K.hexAlpha(PAL.lime, 0.72) : 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = step.isPow2 ? 2.5 : 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.lime;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('POWER-OF-2 DETECTOR   •   (i & (i - 1)) == 0', x + 26, y + 30);
+
+      // Right pill: length
+      const lenLabel = `length = ${step.length}`;
+      const lw = lenLabel.length * 14.5 + 48;
+      K.drawPill(ctx, x + w - lw / 2 - 22, y + 32, lw, 38, lenLabel, step.isPow2 ? PAL.lime : PAL.cyan);
+
+      if (step.i === 0) {
+        ctx.fillStyle = PAL.muted;
+        ctx.font = '600 22px "Adwaita Sans", "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Every power of 2 adds 1 extra bit to the binary representation.', x + w / 2, y + 122);
+        return;
+      }
+
+      // Bitwise AND rows: i, i-1, result
+      const width = 3;
+      const b1 = step.i.toString(2).padStart(width, '0');
+      const b2 = (step.i - 1).toString(2).padStart(width, '0');
+      const band = step.andVal.toString(2).padStart(width, '0');
+
+      const bx0 = x + 158;
+      const bw = 54, bg = 12;
+
+      const drawBitRow = (lbl, bits, ry, col) => {
+        ctx.fillStyle = PAL.muted;
+        ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(lbl, bx0 - 18, ry);
+        for (let k = 0; k < width; k++) {
+          const cx = bx0 + k * (bw + bg);
+          const bit = bits[k];
+          K.roundRect(ctx, cx, ry - 18, bw, 36, 8);
+          ctx.fillStyle = bit === '1' ? K.hexAlpha(col, 0.24) : 'rgba(255,255,255,0.04)';
+          ctx.fill();
+          ctx.strokeStyle = bit === '1' ? col : 'rgba(255,255,255,0.16)';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.fillStyle = bit === '1' ? '#f8fafc' : PAL.muted;
+          ctx.font = '700 21px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(bit, cx + bw / 2, ry + 1);
+        }
+      };
+
+      drawBitRow(`i = ${step.i}`, b1, y + 84, PAL.amber);
+      drawBitRow(`i-1 = ${step.i - 1}`, b2, y + 126, PAL.cyan);
+
+      // Horizontal divider
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(bx0 - 6, y + 150);
+      ctx.lineTo(bx0 + width * bw + (width - 1) * bg + 6, y + 150);
+      ctx.stroke();
+
+      drawBitRow('AND', band, y + 176, step.isPow2 ? PAL.lime : '#fb7185');
+
+      // Verdict box on right side of detector
+      const vx = x + 422, vy = y + 72, vw = 392, vh = 114;
+      K.roundRect(ctx, vx, vy, vw, vh, 16);
+      const vcol = step.isPow2 ? PAL.lime : '#64748b';
+      ctx.fillStyle = K.hexAlpha(vcol, step.isPow2 ? 0.16 : 0.10);
+      ctx.fill();
+      ctx.strokeStyle = vcol;
+      ctx.lineWidth = step.isPow2 ? 2.5 : 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = step.isPow2 ? PAL.lime : '#e2e8f0';
+      ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(
+        step.isPow2 ? `${step.i} & ${step.i - 1} == 0   TRUE` : `${step.i} & ${step.i - 1} = ${step.andVal}   FALSE`,
+        vx + vw / 2,
+        vy + 38
+      );
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 20px "Adwaita Sans", "Inter", sans-serif';
+      ctx.fillText(
+        step.isPow2 ? `length++  (${step.prevLen} -> ${step.length} bits)` : `keep length = ${step.length} bits`,
+        vx + vw / 2,
+        vy + 78
+      );
+    }
+
+    function drawShiftRegister(step, localP) {
+      const x = 76, y = 458, w = 842, h = 236;
+      K.roundRect(ctx, x, y, w, h, 20);
+      ctx.fillStyle = 'rgba(8,19,36,0.92)';
+      ctx.fill();
+      ctx.strokeStyle = K.hexAlpha(PAL.cyan, 0.35);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.cyan;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('BIT-SHIFT CONVEYOR REGISTER   •   (result << length) | i', x + 26, y + 30);
+
+      // 11 bit slots aligned from right edge inside box
+      const totalSlots = 11;
+      const cellW = 58, cellH = 68, gap = 10;
+      const totalW = totalSlots * cellW + (totalSlots - 1) * gap;
+      const sx0 = x + (w - totalW) / 2;
+      const cy = y + 114;
+
+      // Empty faint slot guide
+      for (let s = 0; s < totalSlots; s++) {
+        const sx = sx0 + s * (cellW + gap);
+        K.roundRect(ctx, sx, cy - cellH / 2, cellW, cellH, 10);
+        ctx.fillStyle = 'rgba(255,255,255,0.025)';
+        ctx.fill();
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      if (step.i > 0) {
+        const shiftP = step.final ? 1 : K.easeInOut(K.seg(localP, 0.14, 0.56));
+        const dropP = step.final ? 1 : K.easeOut(K.seg(localP, 0.50, 0.88));
+        const prevLen = step.prevBits.length;
+        const newLen = step.newBits.length;
+
+        // Draw existing prevBits sliding left by newLen slots!
+        for (let k = 0; k < prevLen; k++) {
+          const fromIdx = totalSlots - prevLen + k;
+          const toIdx = totalSlots - prevLen - newLen + k;
+          const curIdx = K.lerp(fromIdx, toIdx, shiftP);
+          const cx = sx0 + curIdx * (cellW + gap);
+          const bit = step.prevBits[k];
+
+          K.roundRect(ctx, cx, cy - cellH / 2, cellW, cellH, 10);
+          ctx.fillStyle = bit === '1' ? K.hexAlpha(PAL.cyan, 0.24) : 'rgba(34,211,238,0.07)';
+          ctx.fill();
+          ctx.strokeStyle = PAL.cyan;
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(bit, cx + cellW / 2, cy + 1);
+        }
+
+        // Draw incoming i bits dropping into the rightmost newLen slots!
+        if (dropP > 0.02) {
+          for (let k = 0; k < newLen; k++) {
+            const idx = totalSlots - newLen + k;
+            const cx = sx0 + idx * (cellW + gap);
+            const bit = step.newBits[k];
+            const dy = K.lerp(-44, 0, dropP);
+
+            ctx.save();
+            ctx.globalAlpha = dropP;
+            K.roundRect(ctx, cx, cy - cellH / 2 + dy, cellW, cellH, 10);
+            ctx.fillStyle = bit === '1' ? K.hexAlpha(PAL.amber, 0.28) : 'rgba(251,191,36,0.09)';
+            ctx.fill();
+            ctx.strokeStyle = PAL.amber;
+            ctx.lineWidth = 2.8;
+            ctx.stroke();
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(bit, cx + cellW / 2, cy + dy + 1);
+            ctx.restore();
+          }
+        }
+
+        // Under-labels showing << length and | i
+        if (prevLen > 0) {
+          const pLeft = sx0 + (totalSlots - prevLen - newLen) * (cellW + gap);
+          const pW = prevLen * (cellW + gap) - gap;
+          ctx.fillStyle = PAL.cyan;
+          ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(`<< ${step.length}`, pLeft + pW / 2, cy + 54);
+        }
+        const nLeft = sx0 + (totalSlots - newLen) * (cellW + gap);
+        const nW = newLen * (cellW + gap) - gap;
+        ctx.fillStyle = PAL.amber;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`| i=${step.i}`, nLeft + nW / 2, cy + 54);
+      } else {
+        ctx.fillStyle = PAL.muted;
+        ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('result = 0   (empty register)', x + w / 2, cy);
+      }
+
+      // Live decimal equation strip inside bottom of register panel
+      const eq = step.i === 0
+        ? 'result = 0'
+        : `(${step.prevRes} << ${step.length}) | ${step.i}  =  ${step.prevRes * (1 << step.length)} | ${step.i}  =  ${step.res}`;
+      K.roundRect(ctx, x + 28, y + 178, w - 56, 42, 12);
+      ctx.fillStyle = K.hexAlpha(PAL.violet, 0.14);
+      ctx.fill();
+      ctx.strokeStyle = K.hexAlpha(PAL.violet, 0.55);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(eq, x + w / 2, y + 199);
+    }
+
+    function drawAccumulatorCard(step) {
+      const x = 76, y = 718, w = 842, h = 170;
+      K.roundRect(ctx, x, y, w, h, 20);
+      ctx.fillStyle = 'rgba(11,22,40,0.90)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.11)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.violet;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('DECIMAL ACCUMULATOR   (% 10^9 + 7)', x + 26, y + 32);
+
+      // Show sequence of result tiles for i = 1..5
+      const rows = [
+        { i: 1, val: 1, bin: '1', p2: true },
+        { i: 2, val: 6, bin: '10', p2: true },
+        { i: 3, val: 27, bin: '11', p2: false },
+        { i: 4, val: 220, bin: '100', p2: true },
+        { i: 5, val: 1765, bin: '101', p2: false },
+      ];
+
+      const cw = 148, ch = 92, gap = 14;
+      const sx = x + 26, sy = y + 58;
+      rows.forEach((r, idx) => {
+        const cx = sx + idx * (cw + gap);
+        const reached = step.i >= r.i;
+        const active = step.i === r.i;
+        K.roundRect(ctx, cx, sy, cw, ch, 14);
+        ctx.fillStyle = active
+          ? K.hexAlpha(r.p2 ? PAL.lime : PAL.cyan, 0.18)
+          : reached
+            ? 'rgba(255,255,255,0.06)'
+            : 'rgba(255,255,255,0.02)';
+        ctx.fill();
+        ctx.strokeStyle = active
+          ? (r.p2 ? PAL.lime : PAL.cyan)
+          : reached
+            ? 'rgba(255,255,255,0.2)'
+            : 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = active ? 2.8 : 1.4;
+        ctx.stroke();
+
+        ctx.fillStyle = r.p2 && reached ? PAL.lime : PAL.muted;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`i=${r.i} (${r.bin})`, cx + cw / 2, sy + 24);
+
+        ctx.fillStyle = reached ? '#f8fafc' : 'rgba(148,163,184,0.4)';
+        ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(reached ? String(r.val) : '?', cx + cw / 2, sy + 64);
+      });
+    }
+
+    function drawRightNote(step) {
+      const x = 960, y = 640, w = 896, h = 240;
+      K.roundRect(ctx, x, y, w, h, 20);
+      ctx.fillStyle = 'rgba(9,20,36,0.90)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(34,211,238,0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.lime;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('WHY  (i & (i - 1)) == 0  WORKS', x + 28, y + 34);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 22px "Adwaita Sans", "Inter", sans-serif';
+      ctx.fillText('Powers of 2 have exactly one set bit (1, 10, 100, ...).', x + 28, y + 82);
+      ctx.fillText('Subtracting 1 flips that bit to 0 and all lower bits to 1,', x + 28, y + 118);
+      ctx.fillText('so their bitwise AND is zero — no math.log2 needed!', x + 28, y + 154);
+
+      const finalBits = '1 10 11 100 101  =  1765';
+      const pw = Math.max(380, finalBits.length * 14.5 + 48);
+      K.drawPill(ctx, x + w / 2, y + 204, pw, 44, finalBits, step.final ? PAL.lime : PAL.cyan);
+    }
+
+    window.renderFrame = function (t) {
+      const tc = K.clamp(t, 0, DURATION);
+      K.drawBg(ctx, PAL);
+      K.drawHeader(ctx, {
+        lc: '1680',
+        title: 'Concatenation of Consecutive Binary Numbers',
+        tag: 'BIT MANIPULATION',
+        lang: 'PYTHON3',
+        accent: PAL.cyan,
+      });
+
+      const step = getStep(tc);
+      const localP = K.seg(tc, step.t0, step.t1);
+
+      K.drawCaption(ctx, step.caption, step.isPow2 ? PAL.lime : PAL.cyan, 1);
+      drawPow2Gate(step, localP);
+      drawShiftRegister(step, localP);
+      drawAccumulatorCard(step);
+
+      K.drawCodePanel(ctx, 960, 250, 896, 360, CODE, step.line, PAL.cyan, 'YOUR SOLUTION  •  PYTHON3');
+      drawRightNote(step);
+
+      K.drawProgress(ctx, tc, DURATION, PAL.cyan);
+
+      const outroA = K.easeOut(K.seg(tc, OUTRO_START, OUTRO_START + 0.6));
+      K.drawOutroBadge(ctx, outroA, {
+        title: 'Answer: 1765',
+        subtitle: '11011100101₂  =  1765  (n = 5, mod 10⁹+7)',
+        time: 'O(n)',
+        space: 'O(1)',
+        accent: PAL.cyan,
+      });
+    };
+
+    window.__SCENE_READY = true;
+    window.renderFrame(window.PREVIEW_TIME);
+  </script>
+</body>
+</html>

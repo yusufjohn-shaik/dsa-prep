@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 921 — Minimum Add to Make Parentheses Valid</title>
+<style>html,body{margin:0;background:#0d0f15;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#0d0f15',
+  bg1: '#171b26',
+  glow: 'rgba(163,230,53,0.09)',
+  grid: 'rgba(226,232,240,0.032)',
+};
+const ACCENT = '#a3e635';
+const SKY = '#38bdf8';
+const ROSE = '#fb7185';
+const YELLOW = '#facc15';
+const GREEN = '#4ade80';
+
+window.SCENE_DURATION = 26;
+window.PREVIEW_TIME = 13.8;
+
+const STR = '()))((';
+
+// Exact trace matching user's o / c counters
+const STEPS = [
+  { i: 0, ch: '(', oB: 0, cB: 0, oA: 1, cA: 0, act: 'open',  t0: 2.8,  t1: 5.8 },
+  { i: 1, ch: ')', oB: 1, cB: 0, oA: 0, cA: 0, act: 'match', t0: 5.8,  t1: 9.0 },
+  { i: 2, ch: ')', oB: 0, cB: 0, oA: 0, cA: 1, act: 'miss',  t0: 9.0,  t1: 12.0 },
+  { i: 3, ch: ')', oB: 0, cB: 1, oA: 0, cA: 2, act: 'miss',  t0: 12.0, t1: 15.0 },
+  { i: 4, ch: '(', oB: 0, cB: 2, oA: 1, cA: 2, act: 'open',  t0: 15.0, t1: 18.0 },
+  { i: 5, ch: '(', oB: 1, cB: 2, oA: 2, cA: 2, act: 'open',  t0: 18.0, t1: 20.8 },
+];
+
+const CODE = [
+  'int o = 0, c = 0;',
+  'for (int i = 0; i < s.size(); i++) {',
+  "  if (s[i] == '(') {",
+  '    o++;',
+  '  } else {',
+  '    if (o > 0) {',
+  '      o--;',
+  '    } else {',
+  '      c++;',
+  '    }',
+  '  }',
+  '}',
+  'return c + o;',
+];
+
+window.SCENE_BEATS = [
+  { t: 0.2,  label: 'Init o=0, c=0',    sfx: 'step' },
+  { t: 2.8,  label: "i=0 '(' → o=1",    sfx: 'tick' },
+  { t: 5.8,  label: "i=1 ')' matches",  sfx: 'chime' },
+  { t: 9.0,  label: "i=2 ')' → c=1",    sfx: 'error' },
+  { t: 12.0, label: "i=3 ')' → c=2",    sfx: 'error' },
+  { t: 15.0, label: "i=4 '(' → o=1",    sfx: 'tick' },
+  { t: 18.0, label: "i=5 '(' → o=2",    sfx: 'tick' },
+  { t: 20.8, label: 'Return c+o = 4',   sfx: 'solved' },
+];
+
+function tileX(i) {
+  return 120 + i * 130; // 6*104 + 5*26 = 754 -> right 874
+}
+
+function drawConveyor(curIdx, showDone) {
+  const bx = 74, by = 228, bw = 846, bh = 198;
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 20);
+  ctx.fillStyle = 'rgba(19,23,34,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.11)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Green arc between matched pair (0, 1) once i >= 1
+  if (showDone || curIdx >= 1) {
+    const x1 = tileX(0) + 52;
+    const x2 = tileX(1) + 52;
+    ctx.save();
+    ctx.strokeStyle = GREEN;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.moveTo(x1, 294);
+    ctx.bezierCurveTo(x1, 240, x2, 240, x2, 294);
+    ctx.stroke();
+    ctx.fillStyle = GREEN;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('OK', (x1 + x2) / 2, 241);
+    ctx.restore();
+  }
+
+  for (let i = 0; i < STR.length; i++) {
+    const x = tileX(i), y = 296, w = 104, h = 84;
+    const ch = STR[i];
+    const isCur = !showDone && i === curIdx;
+    const matched = (showDone || curIdx >= 1) && (i === 0 || i === 1);
+    const badClose = (showDone || curIdx >= i) && (i === 2 || i === 3);
+    const openLeft = (showDone || curIdx >= i) && (i === 4 || i === 5);
+
+    let col = 'rgba(255,255,255,0.16)';
+    if (isCur) col = ch === '(' ? SKY : (i === 1 ? GREEN : ROSE);
+    else if (matched) col = GREEN;
+    else if (badClose) col = ROSE;
+    else if (openLeft) col = SKY;
+
+    ctx.save();
+    if (isCur) {
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 18;
+    }
+    K.roundRect(ctx, x, y, w, h, 16);
+    ctx.fillStyle = (isCur || matched || badClose || openLeft) ? K.hexAlpha(col, isCur ? 0.28 : 0.14) : 'rgba(255,255,255,0.03)';
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = isCur ? 3.5 : 2.2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 40px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ch, x + w / 2, y + h / 2 + 1);
+
+    // Status tag above unmatched tokens
+    if (!matched && (showDone || curIdx >= i)) {
+      if (badClose) {
+        ctx.fillStyle = YELLOW;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText("need '('", x + w / 2, y - 16);
+      } else if (openLeft) {
+        ctx.fillStyle = YELLOW;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText("need ')'", x + w / 2, y - 16);
+      }
+    }
+
+    ctx.fillStyle = isCur ? YELLOW : '#94a3b8';
+    ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`${i}`, x + w / 2, y + h + 24);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawBucket(bx, by, bw, bh, title, subtitle, count, tokenChar, color, isActive, tokenDesc) {
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 20);
+  ctx.fillStyle = 'rgba(19,23,34,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = isActive ? color : K.hexAlpha(color, 0.35);
+  ctx.lineWidth = isActive ? 3.2 : 1.8;
+  ctx.stroke();
+
+  const cx = bx + bw / 2;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.fillStyle = color;
+  ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(title, cx, by + 32);
+
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '600 15px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(subtitle, cx, by + 60);
+
+  // Big counter
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 66px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(`${count}`, cx, by + 122);
+
+  // Slot tray holding tokens
+  const trayX = bx + 36, trayY = by + 178, trayW = bw - 72, trayH = 108;
+  K.roundRect(ctx, trayX, trayY, trayW, trayH, 16);
+  ctx.fillStyle = 'rgba(9,11,17,0.85)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(color, 0.4);
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  if (count === 0) {
+    ctx.fillStyle = 'rgba(148,163,184,0.45)';
+    ctx.font = '600 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('0 tokens', cx, trayY + trayH / 2);
+  } else {
+    const gap = 22, tw = 88;
+    const totalW = count * tw + (count - 1) * gap;
+    const sx = cx - totalW / 2;
+    for (let k = 0; k < count; k++) {
+      K.roundRect(ctx, sx + k * (tw + gap), trayY + 18, tw, 72, 14);
+      ctx.fillStyle = K.hexAlpha(color, 0.24);
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 36px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(tokenChar, sx + k * (tw + gap) + tw / 2, trayY + 55);
+    }
+  }
+
+  ctx.fillStyle = K.hexAlpha(color, 0.9);
+  ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(tokenDesc, cx, by + 314);
+  ctx.restore();
+}
+
+function drawPatchedPreview(cCount, oCount, showDone) {
+  const bx = 960, by = 736, bw = 896, bh = 144;
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 18);
+  ctx.fillStyle = 'rgba(15,18,28,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = showDone ? K.hexAlpha(ACCENT, 0.65) : 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = showDone ? 2.2 : 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = ACCENT;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('MINIMAL REPAIRED STRING  (yellow = inserted)', bx + 24, by + 28);
+
+  const tokens = [];
+  for (let k = 0; k < cCount; k++) tokens.push({ ch: '(', ghost: true });
+  for (let k = 0; k < STR.length; k++) tokens.push({ ch: STR[k], ghost: false });
+  for (let k = 0; k < oCount; k++) tokens.push({ ch: ')', ghost: true });
+
+  const tw = 56, gap = 12;
+  const totalW = tokens.length * tw + (tokens.length - 1) * gap;
+  const sx = bx + (bw - totalW) / 2;
+
+  tokens.forEach((tk, idx) => {
+    const x = sx + idx * (tw + gap), y = by + 56, h = 62;
+    const col = tk.ghost ? YELLOW : 'rgba(203,213,225,0.55)';
+    ctx.save();
+    if (tk.ghost) ctx.setLineDash([5, 4]);
+    K.roundRect(ctx, x, y, tw, h, 12);
+    ctx.fillStyle = tk.ghost ? K.hexAlpha(YELLOW, 0.16) : 'rgba(255,255,255,0.05)';
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = tk.ghost ? 2.4 : 1.6;
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = tk.ghost ? YELLOW : '#f8fafc';
+    ctx.font = '700 30px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(tk.ch, x + tw / 2, y + h / 2 + 1);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 921,
+    title: 'Minimum Add to Make Parentheses Valid',
+    tag: 'Greedy',
+    lang: 'C++',
+    accent: ACCENT,
+  });
+
+  let curIdx = -1, o = 0, c = 0;
+  let activeCode = 0;
+  let caption = 'Track unmatched "(" in o, and unmatched ")" in c';
+  let capCol = ACCENT;
+  let cActive = false, oActive = false, showDone = false;
+  let bridgeText = '';
+  let bridgeCol = '#64748b';
+
+  if (t < 2.8) {
+    activeCode = t < 1.4 ? 0 : 1;
+    caption = t < 1.4
+      ? 'Only two counters needed: o (open) and c (missing open)'
+      : 'Scan s = "()))((" once in O(n) time and O(1) space';
+  } else if (t < 20.8) {
+    for (let i = 0; i < STEPS.length; i++) {
+      const s = STEPS[i];
+      if (t >= s.t0 && t < s.t1) {
+        curIdx = s.i;
+        const p = (t - s.t0) / (s.t1 - s.t0);
+        if (s.act === 'open') {
+          o = p < 0.42 ? s.oB : s.oA;
+          c = s.cA;
+          oActive = true;
+          activeCode = p < 0.42 ? 2 : 3;
+          capCol = SKY;
+          caption = `i=${s.i} '(' : increment open counter o → ${s.oA}`;
+          bridgeText = 'o++';
+          bridgeCol = SKY;
+        } else if (s.act === 'match') {
+          o = p < 0.48 ? s.oB : s.oA;
+          c = s.cA;
+          oActive = true;
+          activeCode = p < 0.48 ? 5 : 6;
+          capCol = GREEN;
+          caption = `i=${s.i} ')' : o=${s.oB} > 0, cancel a pair → o=${s.oA}`;
+          bridgeText = 'o--';
+          bridgeCol = GREEN;
+        } else {
+          o = s.oB;
+          c = p < 0.48 ? s.cB : s.cA;
+          cActive = true;
+          activeCode = p < 0.48 ? 7 : 8;
+          capCol = ROSE;
+          caption = `i=${s.i} ')' : o == 0! Unmatched → c = ${s.cA}`;
+          bridgeText = 'o=0!';
+          bridgeCol = ROSE;
+        }
+        break;
+      }
+    }
+  } else {
+    showDone = true;
+    o = 2; c = 2;
+    activeCode = 12;
+    capCol = ACCENT;
+    caption = 'Done! Insert c = 2 "(" and o = 2 ")" → return 4';
+    bridgeText = '2+2';
+    bridgeCol = YELLOW;
+  }
+
+  K.drawCaption(ctx, caption, capCol, 1);
+  drawConveyor(curIdx, showDone);
+
+  drawBucket(74, 456, 384, 344, 'COUNTER  c', 'unmatched ")" found', c, ')', ROSE, cActive, `need ${c} × '('`);
+  drawBucket(536, 456, 384, 344, 'COUNTER  o', 'unclosed "(" waiting', o, '(', SKY, oActive, `need ${o} × ')'`);
+
+  // Middle status bridge badge
+  if (bridgeText) {
+    ctx.save();
+    K.roundRect(ctx, 466, 600, 62, 56, 14);
+    ctx.fillStyle = K.hexAlpha(bridgeCol, 0.20);
+    ctx.fill();
+    ctx.strokeStyle = bridgeCol;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = bridgeCol;
+    ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(bridgeText, 497, 629);
+    ctx.restore();
+  }
+
+  // Bottom pills (w >= len*14.5 + 48)
+  K.drawPill(ctx, 200, 862, 224, 52, `c = ${c}`, ROSE);
+  K.drawPill(ctx, 497, 862, 224, 52, `o = ${o}`, SKY);
+  K.drawPill(ctx, 794, 862, 240, 52, `c + o = ${c + o}`, ACCENT);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 462, CODE, activeCode, ACCENT, 'YOUR SOLUTION  •  solution.cpp');
+  drawPatchedPreview(c, o, showDone);
+
+  K.drawOutroBadge(ctx, K.seg(t, 22.4, 23.1), {
+    title: 'Minimum Adds = 4',
+    subtitle: '2 missing "("  +  2 missing ")"  →  "((()))(())"',
+    time: 'O(n)',
+    space: 'O(1)',
+    accent: ACCENT,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ACCENT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 1536 — Min Swaps to Arrange a Binary Grid</title>
+<style>html,body{margin:0;background:#14110f;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#14110f',
+  bg1: '#211b17',
+  glow: 'rgba(245,158,11,0.11)',
+  grid: 'rgba(245,158,11,0.032)',
+};
+const AMBER = '#f59e0b';
+const ICE = '#38bdf8';
+const EMERALD = '#22c55e';
+const CORAL = '#fb7185';
+const MUTED = '#64748b';
+
+window.SCENE_DURATION = 32;
+window.PREVIEW_TIME = 15.2;
+window.SCENE_BEATS = [
+  { t: 0.4,  label: '4x4 binary grid',   sfx: 'tick' },
+  { t: 3.0,  label: 'Count trailing 0s', sfx: 'step' },
+  { t: 8.6,  label: 'i=0: need 3 zeros', sfx: 'tick' },
+  { t: 12.6, label: 'swap(2,1) swaps=1', sfx: 'step' },
+  { t: 15.4, label: 'swap(1,0) swaps=2', sfx: 'chime' },
+  { t: 20.6, label: 'swap(2,1) swaps=3', sfx: 'chime' },
+  { t: 24.4, label: 'Rows 2 & 3 valid',  sfx: 'step' },
+  { t: 27.6, label: 'return 3 swaps',    sfx: 'solved' },
+];
+
+const CODE = [
+  'trailing = []',
+  'for row in grid:',
+  '    c = 0',
+  '    for num in reversed(row):',
+  '        if num == 0: c += 1',
+  '        else: break',
+  '    trailing.append(c)',
+  'swaps = 0',
+  'for i in range(n):',
+  '    req, j = n - 1 - i, i',
+  '    while j < n and trailing[j] < req: j += 1',
+  '    if j == n: return -1',
+  '    while j > i:',
+  '        t = trailing; t[j],t[j-1] = t[j-1],t[j]',
+  '        swaps += 1; j -= 1',
+  'return swaps',
+];
+
+const ROWS_ORIG = [
+  { id: 0, bits: [0, 1, 1, 0], tz: 1 },
+  { id: 1, bits: [0, 1, 0, 0], tz: 2 },
+  { id: 2, bits: [1, 0, 0, 0], tz: 3 },
+  { id: 3, bits: [0, 0, 0, 1], tz: 0 },
+];
+
+// Order states: initial [0,1,2,3], swap(2,1)->[0,2,1,3], swap(1,0)->[2,0,1,3], swap(2,1)->[2,1,0,3]
+function getRowSlots(t) {
+  // Returns array mapping row.id -> visual slot y index (0..3)
+  let pos = [0, 1, 2, 3]; // id 0 at 0, id 1 at 1, id 2 at 2, id 3 at 3
+  let swapping = null;
+  if (t >= 12.2 && t < 14.8) {
+    const u = K.easeInOut(K.seg(t, 12.4, 14.1));
+    pos = [0, 1 + u, 2 - u, 3];
+    swapping = [1, 2];
+  } else if (t >= 14.8 && t < 17.6) {
+    const u = K.easeInOut(K.seg(t, 15.0, 16.7));
+    pos = [0 + u, 2, 1 - u, 3];
+    swapping = [2, 0];
+  } else if (t >= 17.6 && t < 20.4) {
+    pos = [1, 2, 0, 3];
+  } else if (t >= 20.4 && t < 23.2) {
+    const u = K.easeInOut(K.seg(t, 20.6, 22.3));
+    pos = [1 + u, 2 - u, 0, 3];
+    swapping = [0, 1];
+  } else if (t >= 23.2) {
+    pos = [2, 1, 0, 3];
+  }
+  return { pos, swapping };
+}
+
+function getTrailingArray(t) {
+  if (t < 13.4) return [1, 2, 3, 0];
+  if (t < 16.0) return [1, 3, 2, 0];
+  if (t < 21.6) return [3, 1, 2, 0];
+  return [3, 2, 1, 0];
+}
+
+window.renderFrame = function (t) {
+  const dur = window.SCENE_DURATION;
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 1536,
+    title: 'Min Swaps for Binary Grid',
+    tag: 'Greedy • Adjacent Bubble',
+    lang: 'Python3',
+    accent: AMBER,
+  });
+
+  // Determine phase
+  let activeLine = 0;
+  let caption = 'Goal: make every cell above the diagonal equal 0';
+  let capColor = AMBER;
+  let iPtr = -1;
+  let jPtr = -1;
+  let req = -1;
+  let swaps = 0;
+  let lockedCount = 0;
+  let countReveal = [false, false, false, false];
+  let scanRow = -1;
+  let scanCol = -1;
+
+  if (t < 2.8) {
+    activeLine = 0;
+    caption = 'Row i needs at least (n - 1 - i) trailing zeros';
+  } else if (t < 8.2) {
+    countReveal = [t >= 3.8, t >= 5.1, t >= 6.4, t >= 7.6];
+    const local = t - 2.8;
+    scanRow = Math.min(3, Math.floor(local / 1.35));
+    const sub = (local % 1.35) / 1.35;
+    scanCol = 3 - Math.min(3, Math.floor(sub * 4));
+    activeLine = 4;
+    caption = `Step 1: count trailing 0s right-to-left (row ${scanRow})`;
+    capColor = ICE;
+  } else if (t < 12.2) {
+    countReveal = [true, true, true, true];
+    iPtr = 0; req = 3;
+    jPtr = t < 9.5 ? 0 : t < 10.7 ? 1 : 2;
+    activeLine = 10;
+    caption = `i=0, req=3: check j=${jPtr} (${[1,2,3,0][jPtr]} ${jPtr===2?'≥':'<'} 3)`;
+    capColor = jPtr === 2 ? EMERALD : AMBER;
+  } else if (t < 14.8) {
+    countReveal = [true, true, true, true];
+    iPtr = 0; req = 3; jPtr = 2;
+    swaps = t >= 13.4 ? 1 : 0;
+    activeLine = 13;
+    caption = 'Bubble row 2 up: swap(2, 1) -> swaps = 1';
+    capColor = CORAL;
+  } else if (t < 17.6) {
+    countReveal = [true, true, true, true];
+    iPtr = 0; req = 3; jPtr = 1;
+    swaps = t >= 16.0 ? 2 : 1;
+    lockedCount = t >= 16.8 ? 1 : 0;
+    activeLine = 14;
+    caption = 'Bubble row 1 up: swap(1, 0) -> swaps = 2 (row 0 locked!)';
+    capColor = CORAL;
+  } else if (t < 20.4) {
+    countReveal = [true, true, true, true];
+    iPtr = 1; req = 2; lockedCount = 1; swaps = 2;
+    jPtr = t < 19.0 ? 1 : 2;
+    activeLine = 10;
+    caption = `i=1, req=2: check j=${jPtr} (${[3,1,2,0][jPtr]} ${jPtr===2?'≥':'<'} 2)`;
+    capColor = jPtr === 2 ? EMERALD : AMBER;
+  } else if (t < 23.2) {
+    countReveal = [true, true, true, true];
+    iPtr = 1; req = 2; jPtr = 2; lockedCount = t >= 22.4 ? 2 : 1;
+    swaps = t >= 21.6 ? 3 : 2;
+    activeLine = 13;
+    caption = 'Bubble row 2 up: swap(2, 1) -> swaps = 3 (row 1 locked!)';
+    capColor = CORAL;
+  } else if (t < 26.2) {
+    countReveal = [true, true, true, true];
+    swaps = 3;
+    iPtr = t < 24.7 ? 2 : 3;
+    req = 3 - iPtr;
+    jPtr = iPtr;
+    lockedCount = t < 24.7 ? 3 : 4;
+    activeLine = 10;
+    caption = `i=${iPtr}, req=${req}: trailing[${jPtr}] ≥ ${req} -> 0 swaps needed!`;
+    capColor = EMERALD;
+  } else {
+    countReveal = [true, true, true, true];
+    swaps = 3;
+    lockedCount = 4;
+    activeLine = 15;
+    caption = 'All upper-triangle cells are 0! return 3 swaps';
+    capColor = EMERALD;
+  }
+
+  K.drawCaption(ctx, caption, capColor, t < dur - 3.2 ? 1 : 0.25);
+  K.drawCodePanel(ctx, 960, 250, 896, 560, CODE, activeLine, AMBER, 'YOUR SOLUTION  •  solution.py');
+
+  // --- Left Stage x:[70..925], y:[215..920] ---
+
+  // Titles above grid & trailing bars
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('BINARY GRID  (4 × 4)', 338, 256);
+  ctx.fillText('trailing[r]  vs  req', 736, 256);
+  ctx.restore();
+
+  // Grid geometry
+  const cellS = 88;
+  const gGap = 8;
+  const gx0 = 148;
+  const gy0 = 290;
+  const rowStep = cellS + gGap;
+
+  // Column indices above grid
+  for (let c = 0; c < 4; c++) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`c=${c}`, gx0 + c * rowStep + cellS / 2, gy0 - 13);
+    ctx.restore();
+  }
+
+  // Row backdrop + diagonal highlight
+  ctx.save();
+  K.roundRect(ctx, gx0 - 10, gy0 - 6, 4 * rowStep + 12, 4 * rowStep + 4, 14);
+  ctx.fillStyle = 'rgba(20,16,13,0.75)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(245,158,11,0.18)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // Draw rows smoothly animated vertically
+  const { pos, swapping } = getRowSlots(t);
+  const drawOrder = [...ROWS_ORIG].sort((a, b) => {
+    const aSw = swapping && swapping.includes(a.id) ? 1 : 0;
+    const bSw = swapping && swapping.includes(b.id) ? 1 : 0;
+    return aSw - bSw;
+  });
+
+  drawOrder.forEach((row) => {
+    const slot = pos[row.id];
+    const y = gy0 + slot * rowStep;
+    const isMoving = swapping && swapping.includes(row.id) && Math.abs(slot - Math.round(slot)) > 0.02;
+    const isLocked = Math.round(slot) < lockedCount && !isMoving;
+    const isJ = jPtr >= 0 && Math.abs(slot - jPtr) < 0.08 && !isMoving;
+    const liftX = isMoving && swapping[0] === row.id ? 6 : isMoving ? -6 : 0;
+
+    for (let c = 0; c < 4; c++) {
+      const bit = row.bits[c];
+      const x = gx0 + c * rowStep + liftX;
+      const isTrailingZero = c >= 4 - row.tz;
+      const inUpper = c > Math.round(slot);
+      const violated = inUpper && bit === 1 && !isMoving;
+
+      ctx.save();
+      if (isMoving) {
+        ctx.shadowColor = CORAL;
+        ctx.shadowBlur = 14;
+      }
+      K.roundRect(ctx, x, y, cellS, cellS, 12);
+      if (isLocked && inUpper) {
+        ctx.fillStyle = K.hexAlpha(EMERALD, 0.24);
+        ctx.strokeStyle = EMERALD;
+      } else if (violated) {
+        ctx.fillStyle = K.hexAlpha(CORAL, 0.24);
+        ctx.strokeStyle = CORAL;
+      } else if (countReveal[row.id] && isTrailingZero) {
+        ctx.fillStyle = K.hexAlpha(ICE, 0.22);
+        ctx.strokeStyle = ICE;
+      } else if (bit === 1) {
+        ctx.fillStyle = K.hexAlpha(AMBER, 0.16);
+        ctx.strokeStyle = K.hexAlpha(AMBER, 0.65);
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,0.04)';
+        ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+      }
+      ctx.lineWidth = isMoving || isJ ? 3 : 2;
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Scan beam ring during Step 1
+      if (scanRow === row.id && scanCol === c) {
+        K.roundRect(ctx, x + 4, y + 4, cellS - 8, cellS - 8, 9);
+        ctx.strokeStyle = '#f8fafc';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = violated ? '#ffe4e6' : isLocked && inUpper ? '#dcfce7' : bit === 1 ? '#fef3c7' : '#e2e8f0';
+      ctx.font = '700 34px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(String(bit), x + cellS / 2, y + cellS / 2 + 2);
+      ctx.restore();
+    }
+  });
+
+  // Left-margin i / j pointers
+  for (let r = 0; r < 4; r++) {
+    const ry = gy0 + r * rowStep + cellS / 2;
+    ctx.save();
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    if (r === iPtr && r === jPtr) {
+      ctx.fillStyle = EMERALD;
+      ctx.fillText('i,j▶', gx0 - 16, ry);
+    } else if (r === iPtr) {
+      ctx.fillStyle = AMBER;
+      ctx.fillText('i ▶', gx0 - 16, ry);
+    } else if (r === jPtr) {
+      ctx.fillStyle = CORAL;
+      ctx.fillText('j ▶', gx0 - 16, ry);
+    } else {
+      ctx.fillStyle = '#64748b';
+      ctx.fillText(`r${r}`, gx0 - 20, ry);
+    }
+    ctx.restore();
+  }
+
+  // Diagonal staircase overlay line (shows upper-triangle boundary)
+  ctx.save();
+  ctx.strokeStyle = lockedCount === 4 ? EMERALD : 'rgba(248,250,252,0.52)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([8, 6]);
+  ctx.beginPath();
+  ctx.moveTo(gx0 + rowStep - 4, gy0);
+  ctx.lineTo(gx0 + rowStep - 4, gy0 + rowStep - 4);
+  ctx.lineTo(gx0 + 2 * rowStep - 4, gy0 + rowStep - 4);
+  ctx.lineTo(gx0 + 2 * rowStep - 4, gy0 + 2 * rowStep - 4);
+  ctx.lineTo(gx0 + 3 * rowStep - 4, gy0 + 2 * rowStep - 4);
+  ctx.lineTo(gx0 + 3 * rowStep - 4, gy0 + 3 * rowStep - 4);
+  ctx.lineTo(gx0 + 4 * rowStep - 4, gy0 + 3 * rowStep - 4);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Right-side Trailing-Zero Horizontal Bar Chart aligned with rows
+  const bxBase = 588;
+  const unitW = 84;
+  ctx.save();
+  K.roundRect(ctx, 566, gy0 - 6, 344, 4 * rowStep + 4, 14);
+  ctx.fillStyle = 'rgba(20,16,13,0.75)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56,189,248,0.18)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  // Axis ticks 0,1,2,3
+  for (let u = 0; u <= 3; u++) {
+    const tx = bxBase + u * unitW;
+    ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(tx, gy0 + 4);
+    ctx.lineTo(tx, gy0 + 4 * rowStep - 8);
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(String(u), tx, gy0 - 13);
+  }
+  ctx.restore();
+
+  // Bars drawn smoothly following row slots
+  drawOrder.forEach((row) => {
+    const slot = pos[row.id];
+    const y = gy0 + slot * rowStep + 19;
+    const shown = countReveal[row.id];
+    const isLocked = Math.round(slot) < lockedCount && !(swapping && swapping.includes(row.id));
+    const satisfies = req >= 0 && row.tz >= req;
+    const col = isLocked ? EMERALD : satisfies && Math.round(slot) === jPtr ? EMERALD : ICE;
+
+    if (shown) {
+      const bw = Math.max(18, row.tz * unitW);
+      ctx.save();
+      K.roundRect(ctx, bxBase, y, bw, 50, 10);
+      ctx.fillStyle = K.hexAlpha(col, 0.28);
+      ctx.fill();
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(String(row.tz), bxBase + bw + 12, y + 25);
+      ctx.restore();
+    } else {
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#64748b';
+      ctx.font = '600 18px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('?', bxBase + 14, y + 25);
+      ctx.restore();
+    }
+  });
+
+  // Dashed vertical threshold line for req = n - 1 - i
+  if (req >= 0) {
+    const rx = bxBase + req * unitW;
+    ctx.save();
+    ctx.strokeStyle = AMBER;
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.moveTo(rx, gy0 + 2);
+    ctx.lineTo(rx, gy0 + 4 * rowStep - 6);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    K.drawPill(ctx, Math.min(826, Math.max(648, rx)), gy0 + 4 * rowStep + 30, 160, 38, `req = ${req}`, AMBER);
+    ctx.restore();
+  }
+
+  // Bottom Telemetry Dock (y: 742..900)
+  const trArr = getTrailingArray(t);
+  ctx.save();
+  K.roundRect(ctx, 82, 748, 828, 146, 18);
+  ctx.fillStyle = 'rgba(20,16,13,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(245,158,11,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('LIVE STATE:', 108, 778);
+
+  const shownArr = t >= 7.6 ? `[${trArr.join(', ')}]` : `[${ROWS_ORIG.map((r, k) => countReveal[k] ? r.tz : '?').join(', ')}]`;
+  ctx.fillStyle = ICE;
+  ctx.font = '700 26px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(`trailing = ${shownArr}`, 108, 822);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(
+    iPtr >= 0
+      ? `i = ${iPtr}   |   req = 3 − ${iPtr} = ${req}   |   j = ${jPtr}`
+      : 'Count consecutive 0s from the right end of each row',
+    108, 864
+  );
+
+  // Swaps counter card
+  K.roundRect(ctx, 680, 768, 206, 106, 14);
+  ctx.fillStyle = swaps === 3 && lockedCount === 4 ? K.hexAlpha(EMERALD, 0.24) : K.hexAlpha(AMBER, 0.16);
+  ctx.fill();
+  ctx.strokeStyle = swaps === 3 && lockedCount === 4 ? EMERALD : AMBER;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('swaps', 783, 796);
+  ctx.fillStyle = swaps === 3 && lockedCount === 4 ? EMERALD : AMBER;
+  ctx.font = '700 46px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(String(swaps), 783, 842);
+  ctx.restore();
+
+  // Footer note under code panel
+  ctx.save();
+  K.roundRect(ctx, 960, 832, 896, 62, 14);
+  ctx.fillStyle = 'rgba(20,16,13,0.86)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(245,158,11,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('Greedy choice: pick the CLOSEST row with trailing[j] ≥ req to minimize swaps', 1408, 863);
+  ctx.restore();
+
+  const outroA = K.seg(t, dur - 3.6, dur - 2.9);
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Answer: 3 swaps',
+    subtitle: 'trailing [1, 2, 3, 0] → [3, 2, 1, 0] in 3 adjacent swaps',
+    time: 'O(n²)',
+    space: 'O(n)',
+    accent: AMBER,
+  });
+
+  K.drawProgress(ctx, t, dur, AMBER);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

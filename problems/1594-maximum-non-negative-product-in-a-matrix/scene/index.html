@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>LC 1594 — Maximum Non Negative Product in a Matrix</title>
+  <style>
+    html, body { margin: 0; padding: 0; background: #06100f; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="../../../scripts/scene_kit.js"></script>
+  <script>
+    const K = window.Kit;
+    const ctx = K.setupCanvas();
+
+    const PAL = {
+      bg0: '#06100f',
+      bg1: '#0c1f1b',
+      glow: 'rgba(16,185,129,0.10)',
+      grid: 'rgba(255,255,255,0.032)',
+      pos: '#10b981',     // max_dp / emerald
+      neg: '#fb7185',     // min_dp / crimson
+      flip: '#fbbf24',    // sign-flip miracle / optimal path
+      muted: '#94a3b8',
+    };
+
+    // Faithful condensation of user's solution.py (16 lines, <= 52 chars each)
+    const CODE = [
+      'MOD = 10**9 + 7',
+      'max_dp = [[0]*n for _ in range(m)]',
+      'min_dp = [[0]*n for _ in range(m)]',
+      'max_dp[0][0] = min_dp[0][0] = grid[0][0]',
+      'for i in range(1, m):  # first col',
+      '    p = max_dp[i-1][0] * grid[i][0]',
+      '    max_dp[i][0] = min_dp[i][0] = p',
+      'for j in range(1, n):  # first row',
+      '    p = max_dp[0][j-1] * grid[0][j]',
+      '    max_dp[0][j] = min_dp[0][j] = p',
+      'for i in range(1, m):',
+      '  for j in range(1, n):',
+      '    v = grid[i][j]',
+      '    c = [max_dp[i-1][j]*v, min_dp[i-1][j]*v,',
+      '         max_dp[i][j-1]*v, min_dp[i][j-1]*v]',
+      '    max_dp[i][j], min_dp[i][j] = max(c), min(c)',
+    ];
+
+    const GRID = [
+      [1, -2, 1],
+      [1, -2, 1],
+      [3, -4, 1],
+    ];
+
+    // Exact DP states verified against solution.py
+    const MAX_DP = [
+      [1, -2, -2],
+      [1,  4,  4],
+      [3,  8,  8],
+    ];
+    const MIN_DP = [
+      [1, -2, -2],
+      [1, -2, -2],
+      [3, -16, -16],
+    ];
+
+    const WIN_PATH = [[0,0],[1,0],[1,1],[2,1],[2,2]];
+
+    // Order of reveal steps
+    const STEPS = [
+      {
+        t0: 0.0, t1: 2.6, type: 'init', cell: [0,0], line: 3,
+        shown: [[0,0]],
+        caption: 'Seed (0,0): max_dp = min_dp = grid[0][0] = 1',
+        cands: null,
+      },
+      {
+        t0: 2.6, t1: 5.8, type: 'border', cell: [2,0], line: 6,
+        shown: [[0,0],[1,0],[2,0],[0,1],[0,2]],
+        caption: 'Edges have 1 way: col 0 (1,3), row 0 (-2,-2)',
+        cands: null,
+      },
+      {
+        t0: 5.8, t1: 9.8, type: 'dp', cell: [1,1], line: 15,
+        shown: [[0,0],[1,0],[2,0],[0,1],[0,2],[1,1]],
+        caption: 'Cell (1,1) v=-2: from up/left => max=4, min=-2',
+        cands: [
+          { lbl: 'up max (-2)*(-2)', val: 4, role: 'max' },
+          { lbl: 'up min (-2)*(-2)', val: 4, role: '' },
+          { lbl: 'left max (1)*(-2)', val: -2, role: 'min' },
+          { lbl: 'left min (1)*(-2)', val: -2, role: '' },
+        ],
+      },
+      {
+        t0: 9.8, t1: 13.2, type: 'dp', cell: [1,2], line: 15,
+        shown: [[0,0],[1,0],[2,0],[0,1],[0,2],[1,1],[1,2]],
+        caption: 'Cell (1,2) v=1: carries max=4, min=-2 right',
+        cands: [
+          { lbl: 'up max (-2)*(1)', val: -2, role: 'min' },
+          { lbl: 'up min (-2)*(1)', val: -2, role: '' },
+          { lbl: 'left max (4)*(1)', val: 4, role: 'max' },
+          { lbl: 'left min (-2)*(1)', val: -2, role: '' },
+        ],
+      },
+      {
+        t0: 13.2, t1: 18.0, type: 'dp', cell: [2,1], line: 15, hero: true,
+        shown: [[0,0],[1,0],[2,0],[0,1],[0,2],[1,1],[1,2],[2,1]],
+        caption: 'SIGN FLIP! min(-2) * (-4) = +8 beats all!',
+        cands: [
+          { lbl: 'up max (4)*(-4)', val: -16, role: 'min' },
+          { lbl: 'up min (-2)*(-4)', val: 8, role: 'max', hero: true },
+          { lbl: 'left max (3)*(-4)', val: -12, role: '' },
+          { lbl: 'left min (3)*(-4)', val: -12, role: '' },
+        ],
+      },
+      {
+        t0: 18.0, t1: 21.8, type: 'dp', cell: [2,2], line: 15,
+        shown: [[0,0],[1,0],[2,0],[0,1],[0,2],[1,1],[1,2],[2,1],[2,2]],
+        caption: 'Cell (2,2) v=1: max_dp=8, min_dp=-16',
+        cands: [
+          { lbl: 'up max (4)*(1)', val: 4, role: '' },
+          { lbl: 'up min (-2)*(1)', val: -2, role: '' },
+          { lbl: 'left max (8)*(1)', val: 8, role: 'max' },
+          { lbl: 'left min (-16)*(1)', val: -16, role: 'min' },
+        ],
+      },
+      {
+        t0: 21.8, t1: 25.4, type: 'done', cell: [2,2], line: 15, showPath: true,
+        shown: [[0,0],[1,0],[2,0],[0,1],[0,2],[1,1],[1,2],[2,1],[2,2]],
+        caption: 'Path 1 * 1 * (-2) * (-4) * 1 = 8 (non-negative!)',
+        cands: null,
+      },
+    ];
+
+    const OUTRO_START = 25.6;
+    const DURATION = 29.4;
+
+    window.SCENE_DURATION = DURATION;
+    window.PREVIEW_TIME = 15.6; // Hero sign-flip frame at cell (2,1)!
+    window.SCENE_BEATS = [
+      { t: 0.2,  label: 'Seed (0,0) = 1',     sfx: 'tick' },
+      { t: 2.6,  label: 'Fill row 0 & col 0', sfx: 'step' },
+      { t: 5.8,  label: 'DP (1,1): 4 / -2',   sfx: 'step' },
+      { t: 9.8,  label: 'DP (1,2): 4 / -2',   sfx: 'step' },
+      { t: 13.2, label: 'Flip (-2)*(-4)=+8',  sfx: 'chime' },
+      { t: 18.0, label: 'DP (2,2): max=8',    sfx: 'step' },
+      { t: 21.8, label: 'Best path = 8',      sfx: 'chime' },
+      { t: 25.6, label: 'Answer: 8',          sfx: 'solved' },
+    ];
+
+    function getStep(t) {
+      for (let i = STEPS.length - 1; i >= 0; i--) {
+        if (t >= STEPS[i].t0) return STEPS[i];
+      }
+      return STEPS[0];
+    }
+
+    function hasCell(list, r, c) {
+      return list.some(([rr, cc]) => rr === r && cc === c);
+    }
+
+    function cellRect(r, c) {
+      const cw = 216, ch = 122, gap = 24;
+      const x0 = 148, y0 = 236;
+      return {
+        x: x0 + c * (cw + gap),
+        y: y0 + r * (ch + gap),
+        w: cw,
+        h: ch,
+      };
+    }
+
+    function drawMatrix(step, localP) {
+      // Subtle backing panel
+      K.roundRect(ctx, 74, 214, 844, 456, 22);
+      ctx.fillStyle = 'rgba(10,24,21,0.78)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // Row/col headers
+      ctx.fillStyle = PAL.muted;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (let c = 0; c < 3; c++) {
+        const cr = cellRect(0, c);
+        ctx.fillText(`j=${c}`, cr.x + cr.w / 2, cr.y - 12);
+      }
+      ctx.textAlign = 'right';
+      for (let r = 0; r < 3; r++) {
+        const cr = cellRect(r, 0);
+        ctx.fillText(`i=${r}`, cr.x - 16, cr.y + cr.h / 2);
+      }
+
+      // Draw incoming dependency arrows for dp step
+      if (step.type === 'dp') {
+        const [r, c] = step.cell;
+        const dst = cellRect(r, c);
+        const up = cellRect(r - 1, c);
+        const lf = cellRect(r, c - 1);
+        K.drawArrow(ctx, up.x + up.w / 2, up.y + up.h + 2, dst.x + dst.w / 2, dst.y - 4, step.hero ? PAL.flip : PAL.pos, 3.5, 11);
+        K.drawArrow(ctx, lf.x + lf.w + 2, lf.y + lf.h / 2, dst.x - 4, dst.y + dst.h / 2, PAL.muted, 3, 11);
+      }
+
+      // Highlight winning path
+      if (step.showPath) {
+        ctx.save();
+        ctx.strokeStyle = PAL.flip;
+        ctx.lineWidth = 6;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        WIN_PATH.forEach(([r, c], i) => {
+          const cr = cellRect(r, c);
+          const px = cr.x + cr.w / 2, py = cr.y + cr.h / 2;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          const cr = cellRect(r, c);
+          const val = GRID[r][c];
+          const isCur = step.cell[0] === r && step.cell[1] === c;
+          const isShown = hasCell(step.shown, r, c);
+          const onPath = step.showPath && hasCell(WIN_PATH, r, c);
+
+          K.roundRect(ctx, cr.x, cr.y, cr.w, cr.h, 16);
+          ctx.fillStyle = onPath
+            ? 'rgba(251,191,36,0.16)'
+            : isCur
+              ? K.hexAlpha(step.hero ? PAL.flip : PAL.pos, 0.16)
+              : 'rgba(15,32,28,0.92)';
+          ctx.fill();
+          ctx.strokeStyle = onPath
+            ? PAL.flip
+            : isCur
+              ? (step.hero ? PAL.flip : PAL.pos)
+              : (isShown ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.09)');
+          ctx.lineWidth = (onPath || isCur) ? 3.2 : 1.5;
+          ctx.stroke();
+
+          // Cell multiplier badge at top
+          const vCol = val >= 0 ? PAL.pos : PAL.neg;
+          K.roundRect(ctx, cr.x + cr.w / 2 - 42, cr.y + 8, 84, 28, 14);
+          ctx.fillStyle = K.hexAlpha(vCol, 0.18);
+          ctx.fill();
+          ctx.strokeStyle = K.hexAlpha(vCol, 0.6);
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`× ${val}`, cr.x + cr.w / 2, cr.y + 22);
+
+          if (isShown) {
+            const mx = MAX_DP[r][c];
+            const mn = MIN_DP[r][c];
+            // Dual-polarity chips: max (left) | min (right)
+            const bw = 88, bh = 58, by = cr.y + 49;
+            const lx = cr.x + 14;
+            const rx = cr.x + cr.w - 14 - bw;
+
+            // MAX box
+            K.roundRect(ctx, lx, by, bw, bh, 10);
+            ctx.fillStyle = K.hexAlpha(mx >= 0 ? PAL.pos : PAL.neg, 0.18);
+            ctx.fill();
+            ctx.strokeStyle = mx >= 0 ? PAL.pos : PAL.neg;
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(226,232,240,0.78)';
+            ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.fillText('max', lx + bw / 2, by + 16);
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.fillText(String(mx), lx + bw / 2, by + 41);
+
+            // MIN box
+            K.roundRect(ctx, rx, by, bw, bh, 10);
+            ctx.fillStyle = K.hexAlpha(mn >= 0 ? PAL.pos : PAL.neg, 0.14);
+            ctx.fill();
+            ctx.strokeStyle = mn >= 0 ? PAL.pos : PAL.neg;
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(226,232,240,0.78)';
+            ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.fillText('min', rx + bw / 2, by + 16);
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.fillText(String(mn), rx + bw / 2, by + 41);
+          } else {
+            ctx.fillStyle = 'rgba(148,163,184,0.45)';
+            ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.fillText('?  |  ?', cr.x + cr.w / 2, cr.y + 78);
+          }
+        }
+      }
+    }
+
+    function drawCandidateTray(step, localP) {
+      const x = 74, y = 694, w = 844, h = 198;
+      K.roundRect(ctx, x, y, w, h, 20);
+      ctx.fillStyle = 'rgba(9,21,19,0.92)';
+      ctx.fill();
+      ctx.strokeStyle = step.hero ? PAL.flip : 'rgba(255,255,255,0.11)';
+      ctx.lineWidth = step.hero ? 2.5 : 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = step.hero ? PAL.flip : PAL.pos;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+
+      if (step.cands) {
+        const title = step.hero
+          ? '4 CANDIDATES FOR (2,1)   —   NEGATIVE × NEGATIVE FLIPS SIGN!'
+          : `4 CANDIDATES FOR (${step.cell[0]},${step.cell[1]})`;
+        ctx.fillText(title, x + 26, y + 30);
+
+        const cw = 186, ch = 114, gap = 16;
+        const sx = x + 26, sy = y + 58;
+        step.cands.forEach((cand, i) => {
+          const cx = sx + i * (cw + gap);
+          const appear = K.easeOut(K.seg(localP, i * 0.08, i * 0.08 + 0.35));
+          const isWinMax = cand.role === 'max';
+          const isWinMin = cand.role === 'min';
+          const col = cand.hero ? PAL.flip : (isWinMax ? PAL.pos : (isWinMin ? PAL.neg : PAL.muted));
+
+          ctx.save();
+          ctx.globalAlpha = appear;
+          K.roundRect(ctx, cx, sy, cw, ch, 14);
+          ctx.fillStyle = K.hexAlpha(col, (isWinMax || isWinMin) ? 0.18 : 0.07);
+          ctx.fill();
+          ctx.strokeStyle = (isWinMax || isWinMin) ? col : 'rgba(255,255,255,0.14)';
+          ctx.lineWidth = cand.hero ? 3 : ((isWinMax || isWinMin) ? 2.4 : 1.4);
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(226,232,240,0.85)';
+          ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(cand.lbl, cx + cw / 2, sy + 24);
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 38px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.fillText(cand.val > 0 ? `+${cand.val}` : String(cand.val), cx + cw / 2, sy + 64);
+
+          if (isWinMax || isWinMin) {
+            ctx.fillStyle = col;
+            ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.fillText(cand.hero ? '★ NEW MAX' : (isWinMax ? 'MAX' : 'MIN'), cx + cw / 2, sy + 96);
+          }
+          ctx.restore();
+        });
+      } else if (step.showPath) {
+        ctx.fillStyle = PAL.flip;
+        ctx.fillText('OPTIMAL NON-NEGATIVE PATH & RETURN CHECK', x + 26, y + 30);
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('1  ×  1  ×  (-2)  ×  (-4)  ×  1  =  +8', x + w / 2, y + 98);
+        ctx.fillStyle = PAL.pos;
+        ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('result = 8 >= 0   =>   return 8 % (10^9 + 7) = 8', x + w / 2, y + 150);
+      } else {
+        ctx.fillText('DUAL-POLARITY DP INVARIANT', x + 26, y + 30);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '600 21px "Adwaita Sans", "Inter", sans-serif';
+        ctx.fillText('A negative cell can turn the smallest min_dp into the', x + 26, y + 84);
+        ctx.fillText('largest max_dp — so every cell tracks both extremes.', x + 26, y + 120);
+        ctx.fillStyle = PAL.pos;
+        ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText('Watch cell (2,1) where grid[2][1] = -4 flips -2 into +8!', x + 26, y + 162);
+      }
+    }
+
+    function drawReturnCard() {
+      const x = 960, y = 786, w = 896, h = 94;
+      K.roundRect(ctx, x, y, w, h, 18);
+      ctx.fillStyle = 'rgba(10,24,21,0.92)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(16,185,129,0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.pos;
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('RETURN LINE', x + 24, y + 28);
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('result = max_dp[m-1][n-1]', x + 24, y + 60);
+      ctx.fillStyle = PAL.flip;
+      ctx.textAlign = 'right';
+      ctx.fillText('return result % MOD if result >= 0 else -1', x + w - 24, y + 60);
+    }
+
+    window.renderFrame = function (t) {
+      const tc = K.clamp(t, 0, DURATION);
+      K.drawBg(ctx, PAL);
+      K.drawHeader(ctx, {
+        lc: '1594',
+        title: 'Max Non-Negative Product in a Matrix',
+        tag: '2D DP',
+        lang: 'PYTHON3',
+        accent: PAL.pos,
+      });
+
+      const step = getStep(tc);
+      const localP = K.seg(tc, step.t0, step.t1);
+
+      K.drawCaption(ctx, step.caption, step.hero || step.showPath ? PAL.flip : PAL.pos, 1);
+      drawMatrix(step, localP);
+      drawCandidateTray(step, localP);
+
+      K.drawCodePanel(ctx, 960, 250, 896, 514, CODE, step.line, PAL.pos, 'YOUR SOLUTION  •  PYTHON3');
+      drawReturnCard();
+
+      K.drawProgress(ctx, tc, DURATION, PAL.pos);
+
+      const outroA = K.easeOut(K.seg(tc, OUTRO_START, OUTRO_START + 0.6));
+      K.drawOutroBadge(ctx, outroA, {
+        title: 'Answer: 8',
+        subtitle: 'Track max_dp & min_dp so (-2) * (-4) = +8 wins',
+        time: 'O(m * n)',
+        space: 'O(m * n)',
+        accent: PAL.pos,
+      });
+    };
+
+    window.__SCENE_READY = true;
+    window.renderFrame(window.PREVIEW_TIME);
+  </script>
+</body>
+</html>

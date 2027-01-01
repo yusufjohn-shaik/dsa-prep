@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 881 — Boats to Save People</title>
+<style>html,body{margin:0;background:#05121d;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#05121d',
+  bg1: '#0b2234',
+  glow: 'rgba(34,211,238,0.10)',
+  grid: 'rgba(125,211,252,0.036)',
+};
+const ACCENT = '#22d3ee';
+const SKY = '#38bdf8';
+const ROSE = '#fb7185';
+const EMERALD = '#34d399';
+const ORANGE = '#f97316';
+const GOLD = '#fde047';
+
+window.SCENE_DURATION = 28;
+window.PREVIEW_TIME = 12.6;
+
+const RAW = [3, 5, 1, 2, 4, 3];
+const SORTED = [1, 2, 3, 3, 4, 5];
+const LIMIT = 5;
+// Permutation mapping raw index -> sorted index
+// raw:    [3, 5, 1, 2, 4, 3]
+// sorted: [1, 2, 3, 3, 4, 5]
+const RAW_TO_SORTED = [2, 5, 0, 1, 4, 3];
+
+// Exact trace of user's greedy two-pointer solution
+const TRIPS = [
+  { l: 0, r: 5, sum: 6, pair: false, nl: 0, nr: 4, boats: 1, cargo: [5],    t0: 5.8,  t1: 10.2 },
+  { l: 0, r: 4, sum: 5, pair: true,  nl: 1, nr: 3, boats: 2, cargo: [1, 4], t0: 10.2, t1: 14.8 },
+  { l: 1, r: 3, sum: 5, pair: true,  nl: 2, nr: 2, boats: 3, cargo: [2, 3], t0: 14.8, t1: 19.4 },
+  { l: 2, r: 2, sum: 6, pair: false, nl: 2, nr: 1, boats: 4, cargo: [3],    t0: 19.4, t1: 23.6 },
+];
+
+const CODE = [
+  'import numpy as np',
+  'a = np.array(people)',
+  'a = np.sort(a)',
+  'boats = 0',
+  'left, right = 0, len(people) - 1',
+  'while left <= right:',
+  '    if a[left] + a[right] <= limit:',
+  '        left += 1',
+  '    right -= 1',
+  '    boats += 1',
+  'return boats',
+];
+
+window.SCENE_BEATS = [
+  { t: 0.2,  label: 'Harbor queue',     sfx: 'step' },
+  { t: 2.0,  label: 'np.sort(a)',       sfx: 'tick' },
+  { t: 5.8,  label: 'Boat 1: solo [5]', sfx: 'error' },
+  { t: 10.2, label: 'Boat 2: [1, 4]',   sfx: 'chime' },
+  { t: 14.8, label: 'Boat 3: [2, 3]',   sfx: 'chime' },
+  { t: 19.4, label: 'Boat 4: solo [3]', sfx: 'tick' },
+  { t: 23.6, label: 'Total 4 boats',    sfx: 'solved' },
+];
+
+function slotX(i) {
+  return 120 + i * 130; // 6*104 + 5*26 = 754 -> right 874
+}
+
+function drawPersonBadge(x, y, weight, borderCol, alpha = 1, label = '') {
+  const w = 104, h = 112;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  K.roundRect(ctx, x, y, w, h, 16);
+  ctx.fillStyle = K.hexAlpha(borderCol, 0.16);
+  ctx.fill();
+  ctx.strokeStyle = borderCol;
+  ctx.lineWidth = 2.8;
+  ctx.stroke();
+
+  // Minimal stylized person silhouette
+  ctx.fillStyle = borderCol;
+  ctx.beginPath();
+  ctx.arc(x + w / 2, y + 30, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(x + w / 2, y + 58, 22, Math.PI, 0, false);
+  ctx.closePath();
+  ctx.fill();
+
+  // Bold weight number
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 30px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`${weight}`, x + w / 2, y + 84);
+
+  if (label) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(label, x + w / 2, y + h + 18);
+  }
+  ctx.restore();
+}
+
+function drawPierCard(t, sortedBlend, l, r, boardingSet, isSortedPhase, activePairCol) {
+  const bx = 74, by = 228, bw = 846, bh = 256;
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 20);
+  ctx.fillStyle = 'rgba(7,23,36,0.90)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(34,211,238,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = ACCENT;
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(sortedBlend > 0.5 ? 'SORTED PIER  •  np.sort(a)' : 'UNSORTED ARRIVAL  •  people', bx + 26, by + 30);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = GOLD;
+  ctx.fillText(`limit = ${LIMIT}`, bx + bw - 26, by + 30);
+
+  // Wooden pier deck line
+  ctx.fillStyle = 'rgba(148,163,184,0.16)';
+  ctx.fillRect(bx + 32, by + 182, bw - 64, 6);
+
+  if (sortedBlend < 1) {
+    // Animate raw items gliding into sorted positions with vertical arc
+    RAW.forEach((w, rawIdx) => {
+      const dstIdx = RAW_TO_SORTED[rawIdx];
+      const p = K.easeInOut(sortedBlend);
+      const x = K.lerp(slotX(rawIdx), slotX(dstIdx), p);
+      const arcDir = dstIdx > rawIdx ? -28 : dstIdx < rawIdx ? 28 : 0;
+      const y = by + 62 + Math.sin(p * Math.PI) * arcDir;
+      drawPersonBadge(x, y, w, ACCENT, 1);
+    });
+  } else {
+    SORTED.forEach((w, idx) => {
+      const x = slotX(idx);
+      const y = by + 62;
+      const rescued = idx < l || idx > r;
+      const boarding = boardingSet.includes(idx);
+
+      if (rescued) {
+        ctx.save();
+        ctx.setLineDash([6, 6]);
+        K.roundRect(ctx, x, y, 104, 112, 16);
+        ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(148,163,184,0.38)';
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('saved', x + 52, y + 56);
+        ctx.restore();
+      } else {
+        const col = boarding
+          ? activePairCol
+          : idx === l && idx === r
+            ? GOLD
+            : idx === l
+              ? SKY
+              : idx === r
+                ? ROSE
+                : '#64748b';
+        drawPersonBadge(x, y, w, col, boarding ? 0.38 : 1);
+      }
+
+      // Index beneath pier
+      ctx.fillStyle = !rescued ? '#e2e8f0' : 'rgba(148,163,184,0.35)';
+      ctx.font = '600 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${idx}`, x + 52, by + 204);
+    });
+
+    // Pointer pills L / R
+    if (isSortedPhase && l <= r) {
+      if (l === r) {
+        const px = slotX(l) + 52;
+        K.roundRect(ctx, px - 42, by + 219, 84, 24, 12);
+        ctx.fillStyle = K.hexAlpha(GOLD, 0.24);
+        ctx.fill();
+        ctx.strokeStyle = GOLD;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.fillStyle = GOLD;
+        ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('L = R', px, by + 232);
+      } else {
+        [[l, 'L', SKY], [r, 'R', ROSE]].forEach(([idx, lbl, col]) => {
+          const px = slotX(idx) + 52;
+          K.roundRect(ctx, px - 26, by + 219, 52, 24, 12);
+          ctx.fillStyle = K.hexAlpha(col, 0.24);
+          ctx.fill();
+          ctx.strokeStyle = col;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(lbl, px, by + 232);
+        });
+      }
+    }
+  }
+  ctx.restore();
+}
+
+function drawHarborBoat(t, cargo, loadSum, statusCol, statusLine1, statusLine2, boatSlide, boatNum) {
+  const bx = 74, by = 504, bw = 846, bh = 286;
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 20);
+  ctx.fillStyle = 'rgba(6,22,36,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(statusCol, 0.45);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Clip water waves inside card
+  ctx.save();
+  K.roundRect(ctx, bx + 2, by + 2, bw - 4, bh - 4, 18);
+  ctx.clip();
+
+  // Decision banner top inside harbor card
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(statusLine1, bx + bw / 2, by + 34);
+
+  ctx.fillStyle = statusCol;
+  ctx.font = '700 20px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(statusLine2, bx + bw / 2, by + 68);
+
+  // Boat capacity meter (0..5)
+  const mw = 320, mh = 22, mx = bx + (bw - mw) / 2, my = by + 98;
+  K.roundRect(ctx, mx, my, mw, mh, 11);
+  ctx.fillStyle = 'rgba(15,23,42,0.85)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  const fillFrac = Math.min(1, loadSum / LIMIT);
+  if (fillFrac > 0) {
+    K.roundRect(ctx, mx + 2, my + 2, Math.max(12, (mw - 4) * fillFrac), mh - 4, 9);
+    ctx.fillStyle = loadSum > LIMIT ? ORANGE : statusCol;
+    ctx.fill();
+  }
+  for (let u = 1; u < LIMIT; u++) {
+    const tx = mx + (u / LIMIT) * mw;
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+    ctx.beginPath();
+    ctx.moveTo(tx, my);
+    ctx.lineTo(tx, my + mh);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillText(`load ${loadSum}/${LIMIT}`, mx + mw + 14, my + 12);
+
+  // Draw sleek rescue boat (slides out to right when launched)
+  const offsetX = boatSlide * 460;
+  const cx = bx + bw / 2 + offsetX;
+  const bob = Math.sin(t * 2.8) * 3.5;
+  const hullY = by + 206 + bob;
+
+  // Cargo passengers inside boat
+  if (cargo.length === 1) {
+    drawCargoChip(cx - 46, hullY - 58, 92, 54, cargo[0], statusCol);
+  } else if (cargo.length === 2) {
+    drawCargoChip(cx - 102, hullY - 58, 92, 54, cargo[0], SKY);
+    drawCargoChip(cx + 10, hullY - 58, 92, 54, cargo[1], ROSE);
+  }
+
+  // Boat hull polygon
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx - 150, hullY);
+  ctx.lineTo(cx + 150, hullY);
+  ctx.lineTo(cx + 112, hullY + 46);
+  ctx.lineTo(cx - 112, hullY + 46);
+  ctx.closePath();
+  ctx.fillStyle = '#1e3a4c';
+  ctx.fill();
+  ctx.strokeStyle = statusCol;
+  ctx.lineWidth = 3;
+  ctx.stroke();
+
+  // Stripes & boat label
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(boatNum > 0 ? `BOAT #${boatNum}` : 'RESCUE BOAT', cx, hullY + 24);
+  ctx.restore();
+
+  // Foreground animated waves
+  ctx.fillStyle = 'rgba(14,165,233,0.28)';
+  ctx.beginPath();
+  ctx.moveTo(bx, by + bh);
+  for (let x = 0; x <= bw; x += 20) {
+    const wy = by + 244 + Math.sin(x * 0.025 + t * 2.4) * 5;
+    ctx.lineTo(bx + x, wy);
+  }
+  ctx.lineTo(bx + bw, by + bh);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.restore();
+  ctx.restore();
+}
+
+function drawCargoChip(x, y, w, h, weight, col) {
+  K.roundRect(ctx, x, y, w, h, 12);
+  ctx.fillStyle = K.hexAlpha(col, 0.25);
+  ctx.fill();
+  ctx.strokeStyle = col;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 26px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`${weight}`, x + w / 2, y + h / 2 + 1);
+}
+
+function drawFleetManifest(launchedCount) {
+  const bx = 960, by = 680, bw = 896, bh = 200;
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 18);
+  ctx.fillStyle = 'rgba(6,20,33,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = ACCENT;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`LAUNCHED FLEET  (${launchedCount} / 4)`, bx + 24, by + 28);
+
+  TRIPS.forEach((tr, idx) => {
+    const cw = 198, gap = 18;
+    const cx = bx + 24 + idx * (cw + gap);
+    const cy = by + 56, ch = 122;
+    const launched = idx < launchedCount;
+    const col = launched ? (tr.pair ? EMERALD : tr.cargo[0] === 5 ? ORANGE : SKY) : 'rgba(255,255,255,0.12)';
+    K.roundRect(ctx, cx, cy, cw, ch, 14);
+    ctx.fillStyle = launched ? K.hexAlpha(col, 0.14) : 'rgba(255,255,255,0.03)';
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = launched ? 2.2 : 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = launched ? col : 'rgba(148,163,184,0.4)';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`BOAT #${idx + 1}`, cx + cw / 2, cy + 28);
+
+    if (launched) {
+      const s = tr.cargo.reduce((a, b) => a + b, 0);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 26px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`[${tr.cargo.join(', ')}]`, cx + cw / 2, cy + 68);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(`weight ${s}/${LIMIT}`, cx + cw / 2, cy + 100);
+    } else {
+      ctx.fillStyle = 'rgba(148,163,184,0.3)';
+      ctx.font = '600 18px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('waiting', cx + cw / 2, cy + 72);
+    }
+  });
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 881,
+    title: 'Boats to Save People',
+    tag: 'Two Pointers',
+    lang: 'Python3',
+    accent: ACCENT,
+  });
+
+  let sortedBlend = 0;
+  let isSortedPhase = false;
+  let l = 0, r = 5, boats = 0;
+  let activeCode = 0;
+  let caption = 'Each boat holds at most 2 people and total weight <= 5';
+  let boardingSet = [];
+  let cargo = [];
+  let loadSum = 0;
+  let statusCol = ACCENT;
+  let sLine1 = 'Sort weights first with np.sort(a)';
+  let sLine2 = 'Pair lightest (L) with heaviest (R) whenever they fit';
+  let boatSlide = 0;
+  let boatNum = 0;
+  let launchedCount = 0;
+
+  if (t < 1.8) {
+    activeCode = t < 0.9 ? 0 : 1;
+    caption = 'Goal: minimize rescue boats (max 2 people, limit = 5)';
+  } else if (t < 4.4) {
+    sortedBlend = K.seg(t, 1.8, 3.8);
+    activeCode = 2;
+    caption = 'a = np.sort(a)  →  [1, 2, 3, 3, 4, 5]';
+    sLine1 = 'Sorting unlocks the greedy pairing strategy';
+    sLine2 = 'Lightest stays at L, heaviest stays at R';
+  } else if (t < 5.8) {
+    sortedBlend = 1; isSortedPhase = true;
+    activeCode = t < 5.1 ? 3 : 4;
+    caption = 'Initialize boats = 0, left = 0, right = 5';
+  } else if (t < 23.6) {
+    sortedBlend = 1; isSortedPhase = true;
+    for (let i = 0; i < TRIPS.length; i++) {
+      const tr = TRIPS[i];
+      if (t >= tr.t0 && t < tr.t1) {
+        const p = (t - tr.t0) / (tr.t1 - tr.t0);
+        l = tr.l; r = tr.r;
+        boats = i;
+        launchedCount = i;
+        boatNum = i + 1;
+        const isLast = tr.l === tr.r;
+
+        if (p < 0.42) {
+          activeCode = 6;
+          if (isLast) {
+            statusCol = SKY;
+            sLine1 = `Only 1 person left: a[2] = 3`;
+            sLine2 = `Check 3+3 <= 5 (False) → solo boat`;
+            caption = `left == right == 2: last person [3] takes a solo boat`;
+            loadSum = 3;
+          } else {
+            statusCol = tr.pair ? EMERALD : ORANGE;
+            sLine1 = `a[${tr.l}] + a[${tr.r}] = ${SORTED[tr.l]} + ${SORTED[tr.r]} = ${tr.sum} ${tr.pair ? '<=' : '>'} ${LIMIT}`;
+            sLine2 = tr.pair ? 'Fits together! Pair both people in one boat' : 'Too heavy together → heaviest boards solo';
+            caption = tr.pair
+              ? `${SORTED[tr.l]} + ${SORTED[tr.r]} = ${tr.sum} <= ${LIMIT} — both board!`
+              : `${SORTED[tr.l]} + ${SORTED[tr.r]} = ${tr.sum} > ${LIMIT} — ${SORTED[tr.r]} goes solo`;
+            loadSum = tr.pair ? tr.sum : SORTED[tr.r];
+          }
+          cargo = tr.cargo;
+          boardingSet = tr.pair ? [tr.l, tr.r] : [tr.r];
+        } else if (p < 0.78) {
+          activeCode = tr.pair ? 7 : 8;
+          statusCol = isLast ? SKY : tr.pair ? EMERALD : ORANGE;
+          cargo = tr.cargo;
+          loadSum = tr.cargo.reduce((a, b) => a + b, 0);
+          boardingSet = tr.pair ? [tr.l, tr.r] : [tr.r];
+          sLine1 = `Launching Boat #${boatNum}: [${tr.cargo.join(', ')}]`;
+          sLine2 = tr.pair ? `left += 1 (${tr.nl}),  right -= 1 (${tr.nr}),  boats = ${tr.boats}` : `right -= 1 (${tr.nr}),  boats = ${tr.boats}`;
+          caption = tr.pair
+            ? `Boat #${boatNum} carries [${tr.cargo.join(', ')}] — advance both pointers`
+            : `Boat #${boatNum} carries [${tr.cargo.join(', ')}] — decrement right`;
+          boatSlide = K.easeInOut(K.seg(p, 0.56, 0.80)) * 0.65;
+        } else {
+          l = tr.nl; r = tr.nr; boats = tr.boats;
+          launchedCount = i + 1;
+          activeCode = 9;
+          statusCol = EMERALD;
+          cargo = [];
+          loadSum = 0;
+          boatSlide = 1.0;
+          sLine1 = `Boat #${boatNum} cleared the harbor!`;
+          sLine2 = `boats = ${tr.boats}   •   next window [${tr.nl} .. ${tr.nr}]`;
+          caption = `boats = ${tr.boats} launched`;
+        }
+        break;
+      }
+    }
+  } else {
+    sortedBlend = 1; isSortedPhase = true;
+    l = 2; r = 1; boats = 4; launchedCount = 4;
+    activeCode = 10;
+    statusCol = GOLD;
+    cargo = [];
+    boatSlide = 1.2;
+    sLine1 = 'left (2) > right (1)  →  loop ends';
+    sLine2 = 'return boats = 4';
+    caption = 'All 6 people rescued using exactly 4 boats!';
+  }
+
+  K.drawCaption(ctx, caption, statusCol, 1);
+  drawPierCard(t, sortedBlend, l, r, boardingSet, isSortedPhase, statusCol);
+  drawHarborBoat(t, cargo, loadSum, statusCol, sLine1, sLine2, boatSlide, boatNum);
+
+  // Bottom pills (w >= len*14.5 + 48)
+  K.drawPill(ctx, 210, 862, 240, 52, `left = ${l}`, SKY);
+  K.drawPill(ctx, 497, 862, 240, 52, `right = ${r}`, ROSE);
+  K.drawPill(ctx, 784, 862, 240, 52, `boats = ${boats}`, EMERALD);
+
+  K.drawCodePanel(ctx, 960, 250, 896, 405, CODE, activeCode, ACCENT, 'YOUR SOLUTION  •  solution.py');
+  drawFleetManifest(launchedCount);
+
+  K.drawOutroBadge(ctx, K.seg(t, 24.4, 25.1), {
+    title: 'Minimum Boats = 4',
+    subtitle: '[5],  [1, 4],  [2, 3],  [3]   (limit = 5)',
+    time: 'O(n log n)',
+    space: 'O(n)',
+    accent: ACCENT,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ACCENT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

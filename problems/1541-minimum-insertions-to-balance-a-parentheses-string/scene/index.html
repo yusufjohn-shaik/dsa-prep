@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>LC 1541 — Minimum Insertions to Balance a Parentheses String</title>
+  <style>
+    html, body { margin: 0; padding: 0; background: #0d0a14; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="../../../scripts/scene_kit.js"></script>
+  <script>
+    const K = window.Kit;
+    const ctx = K.setupCanvas();
+
+    const PAL = {
+      bg0: '#0d0a14',
+      bg1: '#181229',
+      glow: 'rgba(251,191,36,0.09)',
+      grid: 'rgba(255,255,255,0.032)',
+      open: '#38bdf8',     // '('
+      owed: '#fbbf24',     // pending ')' debt t
+      match: '#34d399',    // satisfied ')'
+      insert: '#fb7185',   // res++ forced insertion
+      accent: '#f59e0b',
+      muted: '#94a3b8',
+    };
+
+    const CODE = [
+      'int minInsertions(string s) {',
+      '    int res = 0, t = 0;',
+      '    for (char c : s) {',
+      "        if (c == '(') {",
+      '            if (t % 2) res++, t++;',
+      '            else t += 2;',
+      '        }',
+      '        else if (t == 0) res++, t = 1;',
+      '        else t--;',
+      '    }',
+      '    return res + t;',
+      '}',
+    ];
+
+    const STR = ')()(()';
+    // Exact trace of user's C++ code on s = ")()(()"
+    // Each step: { idx, c, prevRes, prevT, res, t, line, branch, caption, built }
+    // built items: { ch, kind: 'orig' | 'ins' }
+    const STEPS = [
+      {
+        idx: -1, c: '', prevRes: 0, prevT: 0, res: 0, t: 0, line: 1,
+        branch: 'init',
+        caption: "Track res (insertions) & t (closing ')' owed)",
+        built: [],
+        note: "Rule: every '(' needs two '))'",
+        noteColor: PAL.muted,
+      },
+      {
+        idx: 0, c: ')', prevRes: 0, prevT: 0, res: 1, t: 1, line: 7,
+        branch: 'close_zero',
+        caption: "i=0 ')': t==0, insert '(' (res=1) & owe 1 ')'",
+        built: [{ ch: '(', kind: 'ins' }, { ch: ')', kind: 'orig' }],
+        note: "t==0 -> insert '(' : res++, t=1",
+        noteColor: PAL.insert,
+      },
+      {
+        idx: 1, c: '(', prevRes: 1, prevT: 1, res: 2, t: 2, line: 4,
+        branch: 'odd_open',
+        caption: "i=1 '(': t=1 is odd! Patch ')' & owe 2 more",
+        built: [
+          { ch: '(', kind: 'ins' }, { ch: ')', kind: 'orig' },
+          { ch: ')', kind: 'ins' }, { ch: '(', kind: 'orig' },
+        ],
+        note: "t%2==1 -> patch ')' (-1+2): res++, t++",
+        noteColor: PAL.insert,
+      },
+      {
+        idx: 2, c: ')', prevRes: 2, prevT: 2, res: 2, t: 1, line: 8,
+        branch: 'close_dec',
+        caption: "i=2 ')': consumes 1 owed ')' (t: 2 -> 1)",
+        built: [
+          { ch: '(', kind: 'ins' }, { ch: ')', kind: 'orig' },
+          { ch: ')', kind: 'ins' }, { ch: '(', kind: 'orig' },
+          { ch: ')', kind: 'orig' },
+        ],
+        note: "t>0 -> match one ')': t--",
+        noteColor: PAL.match,
+      },
+      {
+        idx: 3, c: '(', prevRes: 2, prevT: 1, res: 3, t: 2, line: 4,
+        branch: 'odd_open',
+        caption: "i=3 '(': t=1 odd again! Patch ')' & add debt",
+        built: [
+          { ch: '(', kind: 'ins' }, { ch: ')', kind: 'orig' },
+          { ch: ')', kind: 'ins' }, { ch: '(', kind: 'orig' },
+          { ch: ')', kind: 'orig' }, { ch: ')', kind: 'ins' },
+          { ch: '(', kind: 'orig' },
+        ],
+        note: "t%2==1 -> patch ')' (-1+2): res++, t++",
+        noteColor: PAL.insert,
+      },
+      {
+        idx: 4, c: '(', prevRes: 3, prevT: 2, res: 3, t: 4, line: 5,
+        branch: 'even_open',
+        caption: "i=4 '(': t=2 is even, simply owe 2 more ')'",
+        built: [
+          { ch: '(', kind: 'ins' }, { ch: ')', kind: 'orig' },
+          { ch: ')', kind: 'ins' }, { ch: '(', kind: 'orig' },
+          { ch: ')', kind: 'orig' }, { ch: ')', kind: 'ins' },
+          { ch: '(', kind: 'orig' }, { ch: '(', kind: 'orig' },
+        ],
+        note: "t%2==0 -> clean pair debt: t += 2",
+        noteColor: PAL.open,
+      },
+      {
+        idx: 5, c: ')', prevRes: 3, prevT: 4, res: 3, t: 3, line: 8,
+        branch: 'close_dec',
+        caption: "i=5 ')': consumes 1 owed ')' (t: 4 -> 3)",
+        built: [
+          { ch: '(', kind: 'ins' }, { ch: ')', kind: 'orig' },
+          { ch: ')', kind: 'ins' }, { ch: '(', kind: 'orig' },
+          { ch: ')', kind: 'orig' }, { ch: ')', kind: 'ins' },
+          { ch: '(', kind: 'orig' }, { ch: '(', kind: 'orig' },
+          { ch: ')', kind: 'orig' },
+        ],
+        note: "t>0 -> match one ')': t--",
+        noteColor: PAL.match,
+      },
+      {
+        idx: 6, c: '', prevRes: 3, prevT: 3, res: 3, t: 3, line: 10,
+        branch: 'flush',
+        caption: "Flush 3 remaining owed ')' -> res + t = 6",
+        built: [
+          { ch: '(', kind: 'ins' }, { ch: ')', kind: 'orig' },
+          { ch: ')', kind: 'ins' }, { ch: '(', kind: 'orig' },
+          { ch: ')', kind: 'orig' }, { ch: ')', kind: 'ins' },
+          { ch: '(', kind: 'orig' }, { ch: '(', kind: 'orig' },
+          { ch: ')', kind: 'orig' }, { ch: ')', kind: 'ins' },
+          { ch: ')', kind: 'ins' }, { ch: ')', kind: 'ins' },
+        ],
+        note: "return res + t = 3 + 3 = 6 insertions",
+        noteColor: PAL.match,
+      },
+    ];
+
+    const STEP_START = [0.0, 2.2, 5.2, 8.6, 11.4, 14.6, 17.4, 20.0];
+    const OUTRO_START = 23.0;
+    const DURATION = 26.8;
+
+    window.SCENE_DURATION = DURATION;
+    window.PREVIEW_TIME = 7.0; // Mid-step at i=1 showing the odd-debt patch magic!
+    window.SCENE_BEATS = [
+      { t: 0.2,  label: 'Init res=0, t=0',    sfx: 'tick' },
+      { t: 2.2,  label: "i=0 ')' insert '('", sfx: 'error' },
+      { t: 5.2,  label: "i=1 odd t patch",    sfx: 'chime' },
+      { t: 8.6,  label: "i=2 ')' t: 2 -> 1",  sfx: 'step' },
+      { t: 11.4, label: "i=3 odd t patch",    sfx: 'chime' },
+      { t: 14.6, label: "i=4 '(' t: 2 -> 4",  sfx: 'step' },
+      { t: 17.4, label: "i=5 ')' t: 4 -> 3",  sfx: 'step' },
+      { t: 20.0, label: 'Flush res + t = 6',  sfx: 'chime' },
+      { t: 23.0, label: 'Answer: 6',          sfx: 'solved' },
+    ];
+
+    function getStepIndex(t) {
+      for (let i = STEP_START.length - 1; i >= 0; i--) {
+        if (t >= STEP_START[i]) return i;
+      }
+      return 0;
+    }
+
+    function drawInputTape(step, localP) {
+      const boxX = 76, boxY = 224, boxW = 842, boxH = 148;
+      K.roundRect(ctx, boxX, boxY, boxW, boxH, 20);
+      ctx.fillStyle = 'rgba(20,14,34,0.88)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.11)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.muted;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('INPUT STRING   s = ")()(()"', boxX + 26, boxY + 26);
+
+      const cellW = 92, cellH = 74, gap = 22;
+      const totalW = STR.length * cellW + (STR.length - 1) * gap;
+      const startX = boxX + (boxW - totalW) / 2;
+      const cy = boxY + 90;
+
+      for (let i = 0; i < STR.length; i++) {
+        const ch = STR[i];
+        const x = startX + i * (cellW + gap);
+        const isCurrent = step.idx === i;
+        const isDone = step.idx > i;
+        const baseCol = ch === '(' ? PAL.open : PAL.owed;
+        const pop = isCurrent ? 1 + 0.06 * Math.sin(Math.min(1, localP * 2.2) * Math.PI) : 1;
+
+        ctx.save();
+        ctx.translate(x + cellW / 2, cy);
+        ctx.scale(pop, pop);
+
+        K.roundRect(ctx, -cellW / 2, -cellH / 2, cellW, cellH, 14);
+        ctx.fillStyle = isCurrent
+          ? K.hexAlpha(baseCol, 0.24)
+          : isDone
+            ? 'rgba(52,211,153,0.09)'
+            : 'rgba(255,255,255,0.04)';
+        ctx.fill();
+        ctx.strokeStyle = isCurrent
+          ? baseCol
+          : isDone
+            ? 'rgba(52,211,153,0.45)'
+            : 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = isCurrent ? 3 : 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = isCurrent ? '#f8fafc' : isDone ? 'rgba(226,232,240,0.68)' : '#e2e8f0';
+        ctx.font = '700 40px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(ch, 0, -2);
+
+        // Index badge
+        ctx.fillStyle = isCurrent ? baseCol : 'rgba(148,163,184,0.7)';
+        ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.fillText(`i=${i}`, 0, 50);
+        ctx.restore();
+      }
+    }
+
+    function drawDebtChamber(step, localP) {
+      const x = 76, y = 398, w = 842, h = 256;
+      K.roundRect(ctx, x, y, w, h, 22);
+      ctx.fillStyle = 'rgba(18,13,30,0.90)';
+      ctx.fill();
+      ctx.strokeStyle = step.branch === 'odd_open' || step.branch === 'close_zero'
+        ? K.hexAlpha(PAL.insert, 0.55)
+        : 'rgba(255,255,255,0.11)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.owed;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText("CLOSING-PAREN DEBT TANK   (t = pending ')' owed)", x + 26, y + 30);
+
+      // Parity pill in top-right of chamber
+      const isOdd = step.t % 2 === 1;
+      const parityLabel = step.t === 0 ? 'EMPTY' : (isOdd ? 't % 2 = 1 (ODD)' : 't % 2 = 0 (EVEN)');
+      const parityCol = step.t === 0 ? PAL.muted : (isOdd ? PAL.insert : PAL.match);
+      const pw = Math.max(150, parityLabel.length * 10.5 + 34);
+      K.roundRect(ctx, x + w - pw - 22, y + 14, pw, 32, 16);
+      ctx.fillStyle = K.hexAlpha(parityCol, 0.16);
+      ctx.fill();
+      ctx.strokeStyle = parityCol;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(parityLabel, x + w - pw / 2 - 22, y + 31);
+
+      // Draw up to 5 slots for ')' debt tokens
+      const slotW = 88, slotH = 88, slotGap = 20;
+      const slotsCount = 4;
+      const tankW = slotsCount * slotW + (slotsCount - 1) * slotGap;
+      const tankX = x + 36;
+      const slotY = y + 78;
+
+      const animT = K.easeOut(K.seg(localP, 0.05, 0.52));
+      const shownCount = step.branch === 'flush' ? step.t : step.t;
+
+      for (let s = 0; s < slotsCount; s++) {
+        const sx = tankX + s * (slotW + slotGap);
+        K.roundRect(ctx, sx, slotY, slotW, slotH, 16);
+        ctx.fillStyle = 'rgba(255,255,255,0.03)';
+        ctx.fill();
+        ctx.setLineDash([7, 6]);
+        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        let tokenAlpha = 0;
+        let tokenCol = PAL.owed;
+        let dropOffset = 0;
+        let scale = 1;
+
+        if (step.branch === 'flush' && s < step.t) {
+          tokenAlpha = 1;
+          tokenCol = PAL.insert;
+          dropOffset = K.lerp(0, 14 * Math.sin(animT * Math.PI), animT);
+        } else if (s < step.prevT && s < step.t) {
+          tokenAlpha = 1;
+          tokenCol = PAL.owed;
+        } else if (s >= step.prevT && s < step.t) {
+          tokenAlpha = animT;
+          tokenCol = step.branch === 'even_open' ? PAL.open : PAL.owed;
+          dropOffset = K.lerp(-28, 0, animT);
+          scale = K.lerp(0.65, 1, animT);
+        } else if (s >= step.t && s < step.prevT) {
+          tokenAlpha = 1 - animT;
+          tokenCol = PAL.match;
+          dropOffset = K.lerp(0, 26, animT);
+          scale = K.lerp(1, 0.7, animT);
+        }
+
+        if (tokenAlpha > 0.02) {
+          ctx.save();
+          ctx.globalAlpha = tokenAlpha;
+          ctx.translate(sx + slotW / 2, slotY + slotH / 2 + dropOffset);
+          ctx.scale(scale, scale);
+          K.roundRect(ctx, -slotW / 2 + 6, -slotH / 2 + 6, slotW - 12, slotH - 12, 13);
+          ctx.fillStyle = K.hexAlpha(tokenCol, 0.24);
+          ctx.fill();
+          ctx.strokeStyle = tokenCol;
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '700 40px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(')', 0, -2);
+          ctx.restore();
+        }
+      }
+
+      // Live res and t counters on right side of chamber
+      const cardX = x + 492;
+      const cardY = y + 74;
+      const cardW = 152;
+      const cardH = 96;
+
+      // res card
+      K.roundRect(ctx, cardX, cardY, cardW, cardH, 16);
+      ctx.fillStyle = K.hexAlpha(PAL.insert, 0.14);
+      ctx.fill();
+      ctx.strokeStyle = step.res > step.prevRes ? PAL.insert : 'rgba(251,113,133,0.45)';
+      ctx.lineWidth = step.res > step.prevRes ? 3 : 1.5;
+      ctx.stroke();
+      ctx.fillStyle = PAL.insert;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('res', cardX + cardW / 2, cardY + 24);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 44px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(String(step.res), cardX + cardW / 2, cardY + 64);
+
+      // t card
+      const tx = cardX + cardW + 20;
+      K.roundRect(ctx, tx, cardY, cardW, cardH, 16);
+      ctx.fillStyle = K.hexAlpha(PAL.owed, 0.14);
+      ctx.fill();
+      ctx.strokeStyle = step.t !== step.prevT ? PAL.owed : 'rgba(251,191,36,0.45)';
+      ctx.lineWidth = step.t !== step.prevT ? 3 : 1.5;
+      ctx.stroke();
+      ctx.fillStyle = PAL.owed;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('t (owed)', tx + cardW / 2, cardY + 24);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 44px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(String(step.t), tx + cardW / 2, cardY + 64);
+
+      // Action explanation bar at bottom of chamber
+      K.roundRect(ctx, x + 28, y + 188, w - 56, 48, 12);
+      ctx.fillStyle = K.hexAlpha(step.noteColor, 0.14);
+      ctx.fill();
+      ctx.strokeStyle = K.hexAlpha(step.noteColor, 0.6);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(step.note, x + w / 2, y + 213);
+    }
+
+    function drawBuiltString(step, localP) {
+      const x = 76, y = 682, w = 842, h = 198;
+      K.roundRect(ctx, x, y, w, h, 20);
+      ctx.fillStyle = 'rgba(15,11,26,0.88)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.11)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.match;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('RECONSTRUCTED BALANCED STRING', x + 26, y + 28);
+
+      // Legend on right
+      ctx.textAlign = 'right';
+      ctx.fillStyle = PAL.open;
+      ctx.fillText('original', x + w - 160, y + 28);
+      ctx.fillStyle = PAL.insert;
+      ctx.fillText('inserted', x + w - 30, y + 28);
+
+      const cw = 54, ch = 64, gap = 10;
+      const maxSlots = 12;
+      const totalW = maxSlots * cw + (maxSlots - 1) * gap;
+      const sx0 = x + (w - totalW) / 2;
+      const cy = y + 98;
+
+      const anim = K.easeOut(K.seg(localP, 0.08, 0.55));
+      const prevLen = step.idx <= 0 ? 0 : STEPS[step.idx].built.length;
+      for (let i = 0; i < step.built.length; i++) {
+        const item = step.built[i];
+        const isNew = i >= prevLen;
+        const col = item.kind === 'ins' ? PAL.insert : (item.ch === '(' ? PAL.open : PAL.match);
+        const cx = sx0 + i * (cw + gap) + cw / 2;
+
+        ctx.save();
+        const a = isNew ? anim : 1;
+        ctx.globalAlpha = a;
+        const oy = isNew ? K.lerp(-18, 0, anim) : 0;
+        ctx.translate(cx, cy + oy);
+        K.roundRect(ctx, -cw / 2, -ch / 2, cw, ch, 11);
+        ctx.fillStyle = K.hexAlpha(col, item.kind === 'ins' ? 0.22 : 0.14);
+        ctx.fill();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = item.kind === 'ins' ? 2.5 : 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 30px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(item.ch, 0, -2);
+
+        if (item.kind === 'ins') {
+          ctx.fillStyle = PAL.insert;
+          ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+          ctx.fillText('+', 0, 48);
+        }
+        ctx.restore();
+      }
+
+      // Summary grouping pill at bottom when flushed
+      const insCount = step.built.filter((b) => b.kind === 'ins').length;
+      const summary = step.branch === 'flush'
+        ? "Groups: ())  ())  (())))  |  +6 inserted"
+        : `Inserted so far: ${insCount}  |  Pending ')': ${step.t}`;
+      ctx.fillStyle = step.branch === 'flush' ? PAL.match : PAL.muted;
+      ctx.font = '700 19px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(summary, x + w / 2, y + 174);
+    }
+
+    function drawRightFormulaCard(step) {
+      const x = 960, y = 710, w = 896, h = 170;
+      K.roundRect(ctx, x, y, w, h, 20);
+      ctx.fillStyle = 'rgba(15,12,28,0.88)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(251,191,36,0.28)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.accent;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('WHY  if (t % 2) res++, t++;  WORKS', x + 26, y + 30);
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 21px "Adwaita Sans", "Inter", sans-serif';
+      ctx.fillText("An odd t means one half-pair ')' is still dangling.", x + 26, y + 72);
+      ctx.fillText("Inserting ')' closes it (res++, t--), then the new '('", x + 26, y + 106);
+      ctx.fillText("adds 2 more owed ')' (t += 2)  =>  net: res++, t++!", x + 26, y + 140);
+
+      // Total pill on right corner
+      const total = step.res + step.t;
+      const label = `res+t = ${total}`;
+      const pw = Math.max(180, label.length * 14.5 + 48);
+      K.drawPill(ctx, x + w - pw / 2 - 22, y + 36, pw, 44, label, step.branch === 'flush' ? PAL.match : PAL.accent);
+    }
+
+    window.renderFrame = function (t) {
+      const tc = K.clamp(t, 0, DURATION);
+      K.drawBg(ctx, PAL);
+      K.drawHeader(ctx, {
+        lc: '1541',
+        title: 'Minimum Insertions to Balance Parentheses',
+        tag: 'GREEDY',
+        lang: 'C++',
+        accent: PAL.accent,
+      });
+
+      const si = getStepIndex(tc);
+      const step = STEPS[si];
+      const nextT = si + 1 < STEP_START.length ? STEP_START[si + 1] : OUTRO_START;
+      const localP = K.seg(tc, STEP_START[si], Math.min(nextT, STEP_START[si] + 1.8));
+
+      K.drawCaption(ctx, step.caption, step.noteColor, 1);
+      drawInputTape(step, localP);
+      drawDebtChamber(step, localP);
+      drawBuiltString(step, localP);
+
+      K.drawCodePanel(ctx, 960, 250, 896, 430, CODE, step.line, PAL.accent, 'YOUR SOLUTION  •  C++');
+      drawRightFormulaCard(step);
+
+      K.drawProgress(ctx, tc, DURATION, PAL.accent);
+
+      const outroA = K.easeOut(K.seg(tc, OUTRO_START, OUTRO_START + 0.6));
+      K.drawOutroBadge(ctx, outroA, {
+        title: 'Answer: 6 insertions',
+        subtitle: 'res = 3 during scan  +  t = 3 trailing  =  6',
+        time: 'O(n)',
+        space: 'O(1)',
+        accent: PAL.accent,
+      });
+    };
+
+    window.__SCENE_READY = true;
+    window.renderFrame(window.PREVIEW_TIME);
+  </script>
+</body>
+</html>

@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 1461 — Check All Binary Codes of Size K</title>
+<style>html,body{margin:0;background:#060c18;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#060c18',
+  bg1: '#0f172a',
+  glow: 'rgba(56,189,248,0.11)',
+  grid: 'rgba(56,189,248,0.036)',
+};
+const CYAN = '#38bdf8';
+const EMERALD = '#10b981';
+const AMBER = '#f59e0b';
+const CRIMSON = '#ef4444';
+const MUTED = '#64748b';
+
+window.SCENE_DURATION = 30;
+window.PREVIEW_TIME = 17.5;
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Guard checks pass', sfx: 'tick' },
+  { t: 3.4,  label: 'i=0: warm-up',      sfx: 'tick' },
+  { t: 6.4,  label: 'i=1: "00" NEW 1/4', sfx: 'step' },
+  { t: 9.6,  label: 'i=2: "00" DUP!',    sfx: 'error' },
+  { t: 13.0, label: 'i=3: "01" NEW 2/4', sfx: 'step' },
+  { t: 16.2, label: 'i=4: "11" NEW 3/4', sfx: 'step' },
+  { t: 19.6, label: 'i=5: "10" ALL 4/4', sfx: 'chime' },
+  { t: 25.0, label: 'Early return True', sfx: 'solved' },
+];
+
+const CODE = [
+  'n = len(s)',
+  'if k > n or (1 << k) > n - k + 1:',
+  '    return False',
+  'seen = [False] * (1 << k)',
+  'mask = (1 << k) - 1      # 0b11 (3)',
+  'hash_val = 0',
+  'found = 0',
+  'for i in range(n):',
+  '    hash_val = ((hash_val << 1) & mask) | int(s[i])',
+  '    if i >= k - 1:',
+  '        if not seen[hash_val]:',
+  '            seen[hash_val] = True',
+  '            found += 1',
+  '            if found == (1 << k):',
+  '                return True',
+  'return False',
+];
+
+const S = '00011010';
+const STEPS = [
+  { i: 0, bit: 0, prev: '00', shift: '000', dropped: '0', masked: '00', res: '00', val: 0, status: 'WARMUP', found: 0, start: 3.2,  end: 6.2 },
+  { i: 1, bit: 0, prev: '00', shift: '000', dropped: '0', masked: '00', res: '00', val: 0, status: 'NEW',    found: 1, start: 6.2,  end: 9.4 },
+  { i: 2, bit: 0, prev: '00', shift: '000', dropped: '0', masked: '00', res: '00', val: 0, status: 'DUP',    found: 1, start: 9.4,  end: 12.8 },
+  { i: 3, bit: 1, prev: '00', shift: '000', dropped: '0', masked: '00', res: '01', val: 1, status: 'NEW',    found: 2, start: 12.8, end: 16.0 },
+  { i: 4, bit: 1, prev: '01', shift: '010', dropped: '0', masked: '10', res: '11', val: 3, status: 'NEW',    found: 3, start: 16.0, end: 19.4 },
+  { i: 5, bit: 0, prev: '11', shift: '110', dropped: '1', masked: '10', res: '10', val: 2, status: 'DONE',   found: 4, start: 19.4, end: 23.0 },
+];
+
+const CODES = ['00', '01', '10', '11'];
+const FOUND_AT = [1, 3, 5, 4]; // step index i when each code becomes True
+
+function drawBitBox(x, y, size, ch, color, dimmed = false) {
+  ctx.save();
+  ctx.globalAlpha = dimmed ? 0.35 : 1;
+  K.roundRect(ctx, x, y, size, size, 10);
+  ctx.fillStyle = K.hexAlpha(color, dimmed ? 0.08 : 0.22);
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = `700 ${Math.round(size * 0.56)}px "Adwaita Mono", "Source Code Pro", monospace`;
+  ctx.fillText(ch, x + size / 2, y + size / 2 + 1);
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  const dur = window.SCENE_DURATION;
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 1461,
+    title: 'All Binary Codes of Size K',
+    tag: 'Rolling Bitmask • Sliding Window',
+    lang: 'Python3',
+    accent: CYAN,
+  });
+
+  // Resolve current step
+  let cur = null;
+  let curIdx = -1;
+  let found = 0;
+  let activeLine = 1;
+  let caption = 'Guard check: 2² = 4 codes ≤ 8 - 2 + 1 = 7 windows ✓';
+  let capColor = CYAN;
+
+  if (t < 3.2) {
+    activeLine = t < 1.6 ? 1 : 4;
+    caption = 's = "00011010", k = 2 -> need all 4 codes (00..11)';
+  } else if (t < 23.0) {
+    for (let idx = 0; idx < STEPS.length; idx++) {
+      const st = STEPS[idx];
+      if (t >= st.start && t < st.end) {
+        cur = st;
+        curIdx = idx;
+        found = st.found;
+        if (st.status === 'WARMUP') {
+          activeLine = 8;
+          caption = 'i=0: shift in bit 0 (warm-up, window size < k=2)';
+          capColor = CYAN;
+        } else if (st.status === 'NEW') {
+          activeLine = 12;
+          caption = `i=${st.i}: window "${st.res}" (${st.val}) -> NEW! found = ${st.found}/4`;
+          capColor = EMERALD;
+        } else if (st.status === 'DUP') {
+          activeLine = 10;
+          caption = `i=${st.i}: window "${st.res}" (${st.val}) -> already seen (skip)`;
+          capColor = AMBER;
+        } else if (st.status === 'DONE') {
+          activeLine = 14;
+          caption = `i=5: "10" completes 4/4! Early return True`;
+          capColor = EMERALD;
+        }
+        break;
+      }
+    }
+  } else {
+    cur = STEPS[5];
+    curIdx = 5;
+    found = 4;
+    activeLine = 14;
+    caption = 'All 4 codes found at i=5 — bits 6 & 7 never scanned!';
+    capColor = EMERALD;
+  }
+
+  K.drawCaption(ctx, caption, capColor, t < dur - 3.2 ? 1 : 0.25);
+  K.drawCodePanel(ctx, 960, 250, 896, 560, CODE, activeLine, CYAN, 'YOUR SOLUTION  •  solution.py');
+
+  // --- Left Stage x:[70..925], y:[215..920] ---
+
+  // 1. Guard & Mask Strip (y: 222..268)
+  K.drawPill(ctx, 212, 245, 260, 40, 'n=8,k=2 (2²=4)', CYAN);
+  K.drawPill(ctx, 497, 245, 232, 40, '4 ≤ 7 win ✓', EMERALD);
+  K.drawPill(ctx, 764, 245, 224, 40, 'mask = 11₂', AMBER);
+
+  // 2. Binary Tape + Sliding Window Aperture (y: 292..434)
+  ctx.save();
+  K.roundRect(ctx, 82, 286, 830, 148, 18);
+  ctx.fillStyle = 'rgba(10,18,34,0.82)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56,189,248,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('s = "00011010"   (rolling window of size k=2)', 106, 310);
+  ctx.restore();
+
+  const bW = 78;
+  const bGap = 14;
+  const bx0 = 497 - (8 * bW + 7 * bGap) / 2;
+  const by = 342;
+
+  // Smooth sliding window highlight
+  if (cur) {
+    const prevI = Math.max(0, cur.i - 1);
+    const slide = K.easeInOut(K.seg(t, cur.start, Math.min(cur.end, cur.start + 0.55)));
+    const endIdx = cur.i === 0 ? 0 : K.lerp(prevI, cur.i, slide);
+    const startIdx = cur.i === 0 ? 0 : Math.max(0, endIdx - 1);
+    const wx = bx0 + startIdx * (bW + bGap) - 7;
+    const ww = (endIdx - startIdx + 1) * bW + (endIdx - startIdx) * bGap + 14;
+    ctx.save();
+    if (cur.i === 0) ctx.setLineDash([7, 5]);
+    K.roundRect(ctx, wx, by - 8, ww, bW + 16, 14);
+    ctx.fillStyle = K.hexAlpha(capColor, 0.16);
+    ctx.fill();
+    ctx.strokeStyle = capColor;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (let i = 0; i < 8; i++) {
+    const x = bx0 + i * (bW + bGap);
+    const skipped = i >= 6 && t >= 21.0;
+    const activeBit = cur && i === cur.i;
+    const col = skipped ? MUTED : activeBit ? capColor : S[i] === '1' ? CYAN : '#475569';
+    drawBitBox(x, by, bW, S[i], col, skipped);
+
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = skipped ? '#475569' : activeBit ? capColor : '#94a3b8';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(skipped ? 'skip' : `i=${i}`, x + bW / 2, by + bW + 18);
+    ctx.restore();
+  }
+
+  // 3. Bitwise Rolling Hash Pipeline (y: 454..664)
+  ctx.save();
+  K.roundRect(ctx, 82, 456, 830, 206, 18);
+  ctx.fillStyle = 'rgba(10,18,34,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56,189,248,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('ROLLING HASH:   ((hash_val << 1) & mask) | int(s[i])', 106, 482);
+  ctx.restore();
+
+  const pStep = cur || STEPS[0];
+  const rowY = 530;
+  const sBox = 54;
+
+  // Stage A: prev << 1 (3 bits, leftmost drops)
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(`hash << 1`, 191, 514);
+  ctx.fillText('& mask (11)', 423, 514);
+  ctx.fillText(`| s[${pStep.i}] (${pStep.bit})`, 627, 514);
+  ctx.restore();
+
+  const droppedHigh = pStep.dropped === '1';
+  drawBitBox(104, rowY, sBox, pStep.shift[0], droppedHigh ? CRIMSON : MUTED, !droppedHigh);
+  drawBitBox(164, rowY, sBox, pStep.shift[1], CYAN);
+  drawBitBox(224, rowY, sBox, pStep.shift[2], MUTED);
+  if (droppedHigh) {
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = CRIMSON;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('MSB dropped', 131, 608);
+    ctx.restore();
+  }
+
+  K.drawArrow(ctx, 290, rowY + 27, 354, rowY + 27, AMBER, 3, 10);
+  // Stage B: & mask
+  drawBitBox(366, rowY, sBox, pStep.masked[0], AMBER);
+  drawBitBox(426, rowY, sBox, pStep.masked[1], AMBER);
+
+  K.drawArrow(ctx, 492, rowY + 27, 558, rowY + 27, EMERALD, 3, 10);
+  // Stage C: | bit -> result
+  drawBitBox(570, rowY, sBox, pStep.res[0], capColor);
+  drawBitBox(630, rowY, sBox, pStep.res[1], capColor);
+
+  // Result pill on right of pipeline
+  const badgeText = !cur ? 'ready' : cur.status === 'WARMUP' ? 'warm-up' : cur.status === 'DUP' ? 'DUP!' : cur.status === 'DONE' ? '4/4 DONE!' : `NEW -> ${cur.val}`;
+  K.drawPill(ctx, 804, rowY + 27, 190, 48, badgeText, !cur ? MUTED : capColor);
+
+  // Decimal readout underneath
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(
+    cur
+      ? `${pStep.prev}₂ << 1 = ${pStep.shift}₂   →   & 11₂ = ${pStep.masked}₂   →   | ${pStep.bit} = ${pStep.res}₂  (idx ${pStep.val})`
+      : 'Each new bit shifts out the oldest MSB in O(1) — no slicing!',
+    497, 636
+  );
+  ctx.restore();
+
+  // 4. LED Code Vault: seen[0..3] (y: 686..898)
+  ctx.save();
+  K.roundRect(ctx, 82, 686, 830, 212, 18);
+  ctx.fillStyle = 'rgba(10,18,34,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56,189,248,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('seen = [False, False, False, False]', 106, 712);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = found === 4 ? EMERALD : CYAN;
+  ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(`found = ${found} / 4`, 888, 712);
+  ctx.restore();
+
+  const vW = 176;
+  const vGap = 22;
+  const vx0 = 497 - (4 * vW + 3 * vGap) / 2;
+  CODES.forEach((code, idx) => {
+    const x = vx0 + idx * (vW + vGap);
+    const y = 738;
+    const isSeen = cur && cur.i >= FOUND_AT[idx];
+    const isJust = cur && cur.val === idx && cur.i >= 1;
+    const isDupFlash = isJust && cur.status === 'DUP';
+    const col = isDupFlash ? AMBER : isSeen ? EMERALD : MUTED;
+
+    ctx.save();
+    if (isSeen || isDupFlash) {
+      ctx.shadowColor = col;
+      ctx.shadowBlur = isJust ? 22 : 10;
+    }
+    K.roundRect(ctx, x, y, vW, 136, 16);
+    ctx.fillStyle = isDupFlash ? K.hexAlpha(AMBER, 0.25) : isSeen ? K.hexAlpha(EMERALD, 0.20) : 'rgba(255,255,255,0.03)';
+    ctx.fill();
+    ctx.strokeStyle = isJust ? '#f8fafc' : col;
+    ctx.lineWidth = isJust ? 3 : 2;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+
+    // LED indicator dot
+    ctx.beginPath();
+    ctx.arc(x + vW - 22, y + 22, 8, 0, Math.PI * 2);
+    ctx.fillStyle = isSeen ? (isDupFlash ? AMBER : EMERALD) : '#334155';
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`seen[${idx}]`, x + vW / 2 - 8, y + 22);
+
+    ctx.fillStyle = isSeen ? '#f8fafc' : '#64748b';
+    ctx.font = '700 40px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(code, x + vW / 2, y + 70);
+
+    ctx.fillStyle = isDupFlash ? AMBER : isSeen ? EMERALD : '#64748b';
+    ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(
+      isDupFlash ? 'DUP HIT!' : isSeen ? `True (i=${FOUND_AT[idx]})` : 'False',
+      x + vW / 2, y + 112
+    );
+    ctx.restore();
+  });
+
+  // Footer note under code panel
+  ctx.save();
+  K.roundRect(ctx, 960, 832, 896, 62, 14);
+  ctx.fillStyle = 'rgba(10,18,34,0.86)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56,189,248,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('Guard ensures 2^k ≤ n−k+1 < n, so allocating seen[] stays O(n)!', 1408, 863);
+  ctx.restore();
+
+  const outroA = K.seg(t, dur - 3.6, dur - 2.9);
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'return True',
+    subtitle: 'Found all 2² = 4 codes by index 5 (early exit)',
+    time: 'O(n)',
+    space: 'O(2^k)',
+    accent: CYAN,
+  });
+
+  K.drawProgress(ctx, t, dur, CYAN);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

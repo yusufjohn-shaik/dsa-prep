@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 1201 — Ugly Number III</title>
+<style>html,body{margin:0;background:#090b1b;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#090b1b',
+  bg1: '#121633',
+  glow: 'rgba(129,140,248,0.11)',
+  grid: 'rgba(165,180,252,0.036)',
+};
+const ACCENT = '#818cf8';
+const COL_A = '#38bdf8';
+const COL_B = '#f472b6';
+const COL_C = '#fbbf24';
+const EMERALD = '#34d399';
+const ORANGE = '#fb923c';
+
+window.SCENE_DURATION = 34;
+window.PREVIEW_TIME = 10.5;
+
+const N = 22, A = 2, B = 3, C = 5;
+const AB = 6, BC = 15, AC = 10, ABC = 30;
+const HI = 44; // min(2,3,5) * 22 = 44
+
+function statsFor(m) {
+  const ma = Math.floor(m / A);
+  const mb = Math.floor(m / B);
+  const mc = Math.floor(m / C);
+  const mab = Math.floor(m / AB);
+  const mbc = Math.floor(m / BC);
+  const mac = Math.floor(m / AC);
+  const mabc = Math.floor(m / ABC);
+  const count = ma + mb + mc - mab - mbc - mac + mabc;
+  // Strictly disjoint Venn counts
+  const abOnly = mab - mabc;
+  const bcOnly = mbc - mabc;
+  const acOnly = mac - mabc;
+  const aOnly = ma - abOnly - acOnly - mabc;
+  const bOnly = mb - abOnly - bcOnly - mabc;
+  const cOnly = mc - acOnly - bcOnly - mabc;
+  return { ma, mb, mc, mab, mbc, mac, mabc, count, aOnly, bOnly, cOnly, abOnly, bcOnly, acOnly };
+}
+
+// Exact binary search trace of user's solution
+const STEPS = [
+  { l: 1,  r: 44, m: 22, nl: 23, nr: 44, t0: 4.0,  t1: 8.2 },
+  { l: 23, r: 44, m: 33, nl: 23, nr: 33, t0: 8.2,  t1: 12.8 },
+  { l: 23, r: 33, m: 28, nl: 29, nr: 33, t0: 12.8, t1: 16.8 },
+  { l: 29, r: 33, m: 31, nl: 29, nr: 31, t0: 16.8, t1: 20.8 },
+  { l: 29, r: 31, m: 30, nl: 29, nr: 30, t0: 20.8, t1: 24.4 },
+  { l: 29, r: 30, m: 29, nl: 30, nr: 30, t0: 24.4, t1: 27.6 },
+];
+
+const CODE = [
+  'long long ab = lcm(a, b), bc = lcm(b, c);',
+  'long long ac = lcm(a, c), abc = lcm(ab, c);',
+  'long long left = 1, right = min({a,b,c})*n;',
+  'while (left < right) {',
+  '  long long mid = left + (right - left) / 2;',
+  '  long long count = mid/a + mid/b + mid/c',
+  '                  - mid/ab - mid/bc - mid/ac',
+  '                  + mid/abc;',
+  '  if (count < n) {',
+  '    left = mid + 1;',
+  '  } else {',
+  '    right = mid;',
+  '  }',
+  '}',
+  'return left;',
+];
+
+window.SCENE_BEATS = [
+  { t: 0.2,  label: 'LCM constants',    sfx: 'step' },
+  { t: 4.0,  label: 'mid=22 (cnt=16)',  sfx: 'tick' },
+  { t: 8.2,  label: 'mid=33 (abc=1)',   sfx: 'chime' },
+  { t: 12.8, label: 'mid=28 (cnt=21)',  sfx: 'tick' },
+  { t: 16.8, label: 'mid=31 (cnt=22)',  sfx: 'tick' },
+  { t: 20.8, label: 'mid=30 (cnt=22)',  sfx: 'chime' },
+  { t: 24.4, label: 'mid=29 (cnt=21)',  sfx: 'tick' },
+  { t: 27.6, label: 'Answer = 30',      sfx: 'solved' },
+];
+
+function numX(v) {
+  return 112 + ((v - 1) / (HI - 1)) * 770;
+}
+
+function drawNumberLine(l, r, m, showDone) {
+  const bx = 74, by = 222, bw = 846, bh = 148;
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 18);
+  ctx.fillStyle = 'rgba(13,16,38,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(129,140,248,0.32)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = ACCENT;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText('SEARCH [1 .. 44]', bx + 22, by + 26);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = l === r ? EMERALD : '#e2e8f0';
+  ctx.fillText(l === r ? `L = R = ${l}` : `L = ${l}    R = ${r}`, bx + bw / 2, by + 26);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = EMERALD;
+  ctx.fillText(`target n = ${N}`, bx + bw - 22, by + 26);
+
+  const ly = by + 96;
+  // Base inactive line
+  ctx.strokeStyle = 'rgba(148,163,184,0.28)';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(numX(1), ly);
+  ctx.lineTo(numX(HI), ly);
+  ctx.stroke();
+
+  // Active [l..r] glow line
+  const ax1 = numX(l), ax2 = numX(r);
+  ctx.save();
+  ctx.strokeStyle = showDone ? EMERALD : ACCENT;
+  ctx.shadowColor = showDone ? EMERALD : ACCENT;
+  ctx.shadowBlur = 12;
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(ax1, ly);
+  ctx.lineTo(Math.max(ax1 + 2, ax2), ly);
+  ctx.stroke();
+  ctx.restore();
+
+  // Ticks
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'center';
+  [1, 10, 20, 30, 40, 44].forEach((v) => {
+    const tx = numX(v);
+    ctx.strokeStyle = v === 30 && showDone ? EMERALD : 'rgba(203,213,225,0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(tx, ly - 9);
+    ctx.lineTo(tx, ly + 9);
+    ctx.stroke();
+    ctx.fillStyle = v === 30 && showDone ? EMERALD : 'rgba(148,163,184,0.75)';
+    ctx.fillText(`${v}`, tx, ly + 28);
+  });
+
+  // L & R endpoint dots (avoid crowding mid pin)
+  const drawBound = (val, col) => {
+    const x = numX(val);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(x, ly, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#090b1b';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  };
+  if (l === r) {
+    drawBound(l, EMERALD);
+  } else {
+    drawBound(l, COL_A);
+    drawBound(r, COL_B);
+  }
+
+  // mid marker pin
+  if (m >= 1 && !showDone) {
+    const mx = numX(m);
+    ctx.strokeStyle = COL_C;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(mx, by + 68);
+    ctx.lineTo(mx, ly + 14);
+    ctx.stroke();
+    ctx.fillStyle = COL_C;
+    ctx.beginPath();
+    ctx.arc(mx, ly, 9, 0, Math.PI * 2);
+    ctx.fill();
+    K.drawPill(ctx, K.clamp(mx, bx + 100, bx + bw - 100), by + 56, 176, 30, `mid = ${m}`, COL_C);
+  }
+  ctx.restore();
+}
+
+function drawVenn(m, st, showDone) {
+  const bx = 74, by = 384, bw = 846, bh = 354;
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 20);
+  ctx.fillStyle = 'rgba(13,16,38,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.11)';
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+
+  const cx = 497, cy = 552;
+  const r = 100;
+  const ca = { x: cx - 64, y: cy - 36, col: COL_A, lbl: '÷2' };
+  const cb = { x: cx + 64, y: cy - 36, col: COL_B, lbl: '÷3' };
+  const cc = { x: cx,      y: cy + 50, col: COL_C, lbl: '÷5' };
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(`DISJOINT MULTIPLES IN [1 .. ${m}]`, cx, by + 26);
+
+  // Three glowing translucent circles
+  [ca, cb, cc].forEach((c) => {
+    ctx.save();
+    ctx.fillStyle = K.hexAlpha(c.col, 0.14);
+    ctx.beginPath();
+    ctx.arc(c.x, c.y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = c.col;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.restore();
+  });
+
+  // Outer circle set labels
+  ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = COL_A; ctx.fillText('A (÷2)', ca.x - 106, ca.y - 74);
+  ctx.fillStyle = COL_B; ctx.fillText('B (÷3)', cb.x + 106, cb.y - 74);
+  ctx.fillStyle = COL_C; ctx.fillText('C (÷5)', cc.x, cc.y + 118);
+
+  // Disjoint numbers in all 7 regions
+  const drawReg = (x, y, val, col, big = false) => {
+    ctx.fillStyle = val > 0 ? col : 'rgba(148,163,184,0.45)';
+    ctx.font = `${big ? '700 28px' : '700 22px'} "Adwaita Mono", "Source Code Pro", monospace`;
+    ctx.fillText(`${val}`, x, y);
+  };
+  drawReg(cx - 98, cy - 58, st.aOnly, '#e0f2fe');
+  drawReg(cx + 98, cy - 58, st.bOnly, '#fce7f3');
+  drawReg(cx,      cy + 102, st.cOnly, '#fef3c7');
+  drawReg(cx,      cy - 68, st.abOnly, '#e2e8f0');
+  drawReg(cx - 56, cy + 26, st.acOnly, '#e2e8f0');
+  drawReg(cx + 56, cy + 26, st.bcOnly, '#e2e8f0');
+  // Center triple overlap (abc = 30)
+  ctx.save();
+  if (st.mabc > 0) {
+    ctx.fillStyle = K.hexAlpha(EMERALD, 0.32);
+    ctx.beginPath();
+    ctx.arc(cx, cy - 6, 26, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = EMERALD;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  drawReg(cx, cy - 5, st.mabc, showDone || st.mabc > 0 ? EMERALD : '#94a3b8', true);
+  ctx.restore();
+
+  // Left legend: single additions (+)
+  ctx.textAlign = 'left';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText('ADD SINGLES', bx + 24, by + 136);
+  const addRows = [
+    [`+${st.ma}`, `÷2`, COL_A],
+    [`+${st.mb}`, `÷3`, COL_B],
+    [`+${st.mc}`, `÷5`, COL_C],
+  ];
+  addRows.forEach(([v, d, col], idx) => {
+    const ry = by + 170 + idx * 34;
+    ctx.fillStyle = col;
+    ctx.fillText(`${v}  (${d})`, bx + 24, ry);
+  });
+
+  // Right legend: overlaps (- / +)
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText('FIX OVERLAPS', bx + bw - 24, by + 136);
+  const fixRows = [
+    [`-${st.mab}`, `÷6`,  '#e2e8f0'],
+    [`-${st.mbc}`, `÷15`, '#e2e8f0'],
+    [`-${st.mac}`, `÷10`, '#e2e8f0'],
+    [`+${st.mabc}`, `÷30`, st.mabc > 0 ? EMERALD : '#94a3b8'],
+  ];
+  fixRows.forEach(([v, d, col], idx) => {
+    const ry = by + 170 + idx * 34;
+    ctx.fillStyle = col;
+    ctx.fillText(`${v}  (${d})`, bx + bw - 24, ry);
+  });
+
+  ctx.restore();
+}
+
+function drawEqCard(line1, line2, col) {
+  const bx = 74, by = 752, bw = 846, bh = 104;
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 18);
+  ctx.fillStyle = 'rgba(13,16,38,0.94)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(col, 0.70);
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(line1, bx + bw / 2, by + 35);
+
+  ctx.fillStyle = col;
+  ctx.font = '700 22px "Adwaita Sans", "Inter", sans-serif';
+  ctx.fillText(line2, bx + bw / 2, by + 73);
+  ctx.restore();
+}
+
+function drawLcmStrip() {
+  const bx = 960, by = 756, bw = 896, bh = 124;
+  ctx.save();
+  K.roundRect(ctx, bx, by, bw, bh, 18);
+  ctx.fillStyle = 'rgba(11,14,32,0.92)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = ACCENT;
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('PRECOMPUTED LCM OVERLAPS  (a=2, b=3, c=5)', bx + 22, by + 26);
+
+  const items = [
+    ['ab = lcm(2,3)', '6', COL_A],
+    ['bc = lcm(3,5)', '15', COL_B],
+    ['ac = lcm(2,5)', '10', COL_C],
+    ['abc = lcm(6,5)', '30', EMERALD],
+  ];
+  const cw = 200, gap = 16;
+  items.forEach(([lbl, val, col], i) => {
+    const x = bx + 22 + i * (cw + gap), y = by + 48, h = 62;
+    K.roundRect(ctx, x, y, cw, h, 12);
+    ctx.fillStyle = K.hexAlpha(col, 0.14);
+    ctx.fill();
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(lbl, x + cw / 2, y + 20);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(val, x + cw / 2, y + 44);
+  });
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 1201,
+    title: 'Ugly Number III',
+    tag: 'Binary Search • LCM',
+    lang: 'C++',
+    accent: ACCENT,
+  });
+
+  let l = 1, r = HI, m = 22;
+  let activeCode = 0;
+  let caption = 'Find the 22nd positive integer divisible by 2, 3, or 5';
+  let decCol = ACCENT;
+  let eq1 = 'count(x) = x/2 + x/3 + x/5 - x/6 - x/15 - x/10 + x/30';
+  let eq2 = 'Inclusion-Exclusion counts multiples in [1 .. x] in O(1)';
+  let showDone = false;
+  let statusText = 'n = 22   •   a = 2, b = 3, c = 5   •   search [1 .. 44]';
+
+  if (t < 4.0) {
+    activeCode = t < 1.5 ? 0 : t < 2.8 ? 1 : 2;
+    m = 30;
+    caption = t < 2.6
+      ? 'Precompute pairwise and triple LCMs: 6, 15, 10, 30'
+      : 'Search [1 .. min(2,3,5)×22] = [1 .. 44] for smallest count >= 22';
+  } else if (t < 27.6) {
+    for (let i = 0; i < STEPS.length; i++) {
+      const s = STEPS[i];
+      if (t >= s.t0 && t < s.t1) {
+        const p = (t - s.t0) / (s.t1 - s.t0);
+        m = s.m;
+        const st = statsFor(m);
+        const low = st.count < N;
+
+        if (p < 0.25) {
+          l = s.l; r = s.r;
+          activeCode = 4;
+          decCol = COL_C;
+          caption = `Step ${i + 1}/6: mid = (${s.l} + ${s.r}) / 2 = ${m}`;
+          eq1 = `mid = ${s.l} + (${s.r} - ${s.l}) / 2 = ${m}`;
+          eq2 = 'Count unique multiples of 2, 3, or 5 in [1 .. ' + m + ']';
+        } else if (p < 0.65) {
+          l = s.l; r = s.r;
+          activeCode = p < 0.45 ? 5 : 6;
+          decCol = low ? ORANGE : EMERALD;
+          eq1 = `${st.ma}+${st.mb}+${st.mc} - ${st.mab}-${st.mbc}-${st.mac} + ${st.mabc} = ${st.count}`;
+          eq2 = m === 31
+            ? '31 is NOT ugly, yet count(31) = 22 — keep shrinking left!'
+            : (low ? `${st.count} < ${N}  →  too few multiples yet` : `${st.count} >= ${N}  →  enough multiples, tighten right`);
+          caption = st.mabc > 0
+            ? `mid=${m}: +1 adds back 30 (triple overlap) → count = ${st.count}`
+            : `mid=${m}: inclusion-exclusion gives count = ${st.count}`;
+        } else {
+          l = s.nl; r = s.nr;
+          activeCode = low ? 9 : 11;
+          decCol = low ? COL_A : COL_B;
+          eq1 = low ? `left = mid + 1 = ${s.nl}` : `right = mid = ${s.nr}`;
+          eq2 = `New range: [${s.nl} .. ${s.nr}]`;
+          caption = low
+            ? `${st.count} < ${N}: discard left → left = ${s.nl}`
+            : `${st.count} >= ${N}: keep mid → right = ${s.nr}`;
+        }
+        statusText = `step ${i + 1} / 6   •   range [${s.l} .. ${s.r}]   →   [${l} .. ${r}]`;
+        break;
+      }
+    }
+  } else {
+    showDone = true;
+    l = 30; r = 30; m = 30;
+    activeCode = 14;
+    decCol = EMERALD;
+    const st = statsFor(30);
+    eq1 = `${st.ma}+${st.mb}+${st.mc} - ${st.mab}-${st.mbc}-${st.mac} + ${st.mabc} = 22`;
+    eq2 = 'count(30) = 22 and count(29) = 21  →  return 30!';
+    caption = 'left == right == 30 — the 22nd ugly number is 30!';
+    statusText = '30 = 2×15 = 3×10 = 5×6   •   divisible by all three!';
+  }
+
+  const st = statsFor(m);
+  K.drawCaption(ctx, caption, decCol, 1);
+  drawNumberLine(l, r, m, showDone);
+  drawVenn(m, st, showDone);
+  drawEqCard(eq1, eq2, decCol);
+
+  // Bottom status line strictly inside y<=920
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = showDone ? EMERALD : '#94a3b8';
+  ctx.font = '700 18px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(statusText, 497, 886);
+  ctx.restore();
+
+  K.drawCodePanel(ctx, 960, 250, 896, 486, CODE, activeCode, ACCENT, 'YOUR SOLUTION  •  solution.cpp');
+  drawLcmStrip();
+
+  K.drawOutroBadge(ctx, K.seg(t, 30.4, 31.1), {
+    title: '22nd Ugly Number = 30',
+    subtitle: 'count(30) = 22  and  count(29) = 21  (a=2, b=3, c=5)',
+    time: 'O(log(m·n))',
+    space: 'O(1)',
+    accent: ACCENT,
+  });
+
+  K.drawProgress(ctx, t, window.SCENE_DURATION, ACCENT);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

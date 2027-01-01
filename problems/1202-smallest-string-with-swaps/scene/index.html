@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>LC 1202 — Smallest String With Swaps</title>
+<style>html,body{margin:0;background:#07131a;overflow:hidden}canvas{display:block;width:1920px;height:1080px}</style>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<script src="../../../scripts/scene_kit.js"></script>
+<script>
+const K = window.Kit;
+const ctx = K.setupCanvas();
+
+const PAL = {
+  bg0: '#07131a',
+  bg1: '#0c1f29',
+  glow: 'rgba(45,212,191,0.11)',
+  grid: 'rgba(148,163,184,0.038)',
+};
+const TEAL = '#2dd4bf';
+const CORAL = '#fb7185';
+const AMBER = '#fbbf24';
+const SKY = '#38bdf8';
+const MUTED = '#64748b';
+const INK = '#0b1620';
+
+window.SCENE_DURATION = 30;
+window.PREVIEW_TIME = 14.3;
+window.SCENE_BEATS = [
+  { t: 0.4,  label: 'Input & pairs',     sfx: 'tick' },
+  { t: 2.8,  label: 'union(0,2),(3,5)',  sfx: 'step' },
+  { t: 8.0,  label: 'union(0,3) rank=2', sfx: 'chime' },
+  { t: 10.9, label: 'union(1,4) comp 1', sfx: 'step' },
+  { t: 13.4, label: 'find(5) path halve',sfx: 'chime' },
+  { t: 17.6, label: 'Group & rev sort',  sfx: 'step' },
+  { t: 21.8, label: 'Pop min per slot',  sfx: 'tick' },
+  { t: 26.2, label: 'Result: acbedf',    sfx: 'solved' },
+];
+
+const CODE = [
+  '# DSU: path halving + union by rank',
+  'def find(x):',
+  '  while parent[x] != x:',
+  '    parent[x] = x = parent[parent[x]]',
+  '  return x',
+  'def union(x, y):',
+  '  x, y = find(x), find(y)',
+  '  if x == y: return',
+  '  if rank[x] < rank[y]: x, y = y, x',
+  '  parent[y] = x',
+  '  if rank[x] == rank[y]: rank[x] += 1',
+  'for x, y in pairs: union(x, y)',
+  'root = [find(i) for i in range(len(s))]',
+  'for r, ch in zip(root, s): letters[r].append(ch)',
+  'for c in letters.values(): c.sort(reverse=True)',
+  "return ''.join(letters[r].pop() for r in root)",
+];
+
+const S_ORIG = ['e', 'd', 'f', 'b', 'c', 'a'];
+const PAIRS = [[0, 2], [3, 5], [0, 3], [1, 4]];
+const FINAL_ROOT = [0, 1, 0, 0, 1, 0];
+const OUT_CHARS = ['a', 'c', 'b', 'e', 'd', 'f'];
+const POP_ORDER = [
+  { i: 0, r: 0, ch: 'a' },
+  { i: 1, r: 1, ch: 'c' },
+  { i: 2, r: 0, ch: 'b' },
+  { i: 3, r: 0, ch: 'e' },
+  { i: 4, r: 1, ch: 'd' },
+  { i: 5, r: 0, ch: 'f' },
+];
+
+function lerpPos(a, b, u) {
+  return { x: K.lerp(a.x, b.x, u), y: K.lerp(a.y, b.y, u) };
+}
+
+function getCompColor(node, t) {
+  if (t >= 10.9 && (node === 1 || node === 4)) return CORAL;
+  if (t >= 2.8 && (node === 0 || node === 2)) return TEAL;
+  if (t >= 5.2 && (node === 3 || node === 5)) return t >= 8.4 ? TEAL : SKY;
+  return MUTED;
+}
+
+function drawNodeCircle(x, y, r, idx, ch, color, rankVal, glowAlpha = 0) {
+  ctx.save();
+  if (glowAlpha > 0.01) {
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 24 * glowAlpha;
+  }
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = K.hexAlpha(color, 0.20);
+  ctx.fill();
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = color;
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 24px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(String(idx), x, y - 6);
+
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(`'${ch}'`, x, y + 15);
+
+  if (rankVal > 0) {
+    K.roundRect(ctx, x - 24, y - r - 23, 48, 22, 11);
+    ctx.fillStyle = K.hexAlpha(AMBER, 0.22);
+    ctx.fill();
+    ctx.strokeStyle = AMBER;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = AMBER;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`r=${rankVal}`, x, y - r - 12);
+  }
+  ctx.restore();
+}
+
+function drawTreeEdge(from, to, color, dashed = false, alpha = 1) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 1) { ctx.restore(); return; }
+  const r = 34;
+  const x1 = from.x + (dx / dist) * r;
+  const y1 = from.y + (dy / dist) * r;
+  const x2 = to.x - (dx / dist) * (r + 4);
+  const y2 = to.y - (dy / dist) * (r + 4);
+  if (dashed) ctx.setLineDash([7, 6]);
+  K.drawArrow(ctx, x1, y1, x2, y2, color, 3, 11);
+  ctx.restore();
+}
+
+function drawStackBox(x, y, w, h, title, color, items, poppedCount, showReverse, labelHighlight) {
+  ctx.save();
+  K.roundRect(ctx, x, y, w, h, 14);
+  ctx.fillStyle = 'rgba(9,19,27,0.88)';
+  ctx.fill();
+  ctx.strokeStyle = K.hexAlpha(color, labelHighlight ? 0.9 : 0.45);
+  ctx.lineWidth = labelHighlight ? 2.5 : 1.5;
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = color;
+  ctx.font = '700 17px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(title, x + 16, y + 24);
+
+  if (showReverse) {
+    ctx.textAlign = 'right';
+    ctx.fillStyle = AMBER;
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText('pop() →', x + w - 14, y + 24);
+  }
+
+  const slotW = 54;
+  const gap = 10;
+  items.forEach((ch, idx) => {
+    const isPopped = idx >= items.length - poppedCount;
+    const isTop = !isPopped && idx === items.length - poppedCount - 1;
+    const sx = x + 18 + idx * (slotW + gap);
+    const sy = y + 48;
+    ctx.save();
+    ctx.globalAlpha = isPopped ? 0.22 : 1;
+    K.roundRect(ctx, sx, sy, slotW, 52, 10);
+    ctx.fillStyle = isTop && labelHighlight ? K.hexAlpha(color, 0.34) : K.hexAlpha(color, 0.14);
+    ctx.fill();
+    ctx.strokeStyle = isTop && labelHighlight ? '#f8fafc' : color;
+    ctx.lineWidth = isTop && labelHighlight ? 2.5 : 1.8;
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 26px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ch, sx + slotW / 2, sy + 27);
+    ctx.restore();
+  });
+  ctx.restore();
+}
+
+window.renderFrame = function (t) {
+  const dur = window.SCENE_DURATION;
+  K.drawBg(ctx, PAL);
+  K.drawHeader(ctx, {
+    lc: 1202,
+    title: 'Smallest String With Swaps',
+    tag: 'DSU • Union-Find',
+    lang: 'Python3',
+    accent: TEAL,
+  });
+
+  // Determine state & caption & active code line
+  let caption = 'Swap only within connected components';
+  let capColor = TEAL;
+  let activeLine = -1;
+
+  if (t < 2.4) {
+    caption = 'Start: 6 isolated indices with pairs to connect';
+    activeLine = 11;
+  } else if (t < 5.0) {
+    caption = 'union(0, 2): rank tie -> 2 joins root 0 (rank[0]=1)';
+    activeLine = 9;
+  } else if (t < 7.6) {
+    caption = 'union(3, 5): rank tie -> 5 joins root 3 (rank[3]=1)';
+    capColor = SKY;
+    activeLine = 10;
+  } else if (t < 10.6) {
+    caption = 'union(0, 3): both rank 1 -> 3 joins 0 (rank[0]=2)';
+    capColor = AMBER;
+    activeLine = 10;
+  } else if (t < 12.9) {
+    caption = 'union(1, 4): separate component rooted at 1';
+    capColor = CORAL;
+    activeLine = 9;
+  } else if (t < 16.4) {
+    caption = 'find(5): path halving rewires parent[5] directly to 0';
+    capColor = SKY;
+    activeLine = 3;
+  } else if (t < 19.2) {
+    caption = 'Group letters by root: {0:[e,f,b,a], 1:[d,c]}';
+    activeLine = 13;
+  } else if (t < 21.4) {
+    caption = 'Sort reverse=True so .pop() yields smallest in O(1)';
+    capColor = AMBER;
+    activeLine = 14;
+  } else if (t < 25.4) {
+    caption = 'Rebuild string by popping smallest char per root[i]';
+    activeLine = 15;
+  } else {
+    caption = 'Done! "edfbca" -> "acbedf" (components stay separate)';
+    capColor = TEAL;
+    activeLine = 15;
+  }
+
+  K.drawCaption(ctx, caption, capColor, t < dur - 3.2 ? 1 : 0.25);
+
+  // Code panel (right)
+  K.drawCodePanel(ctx, 960, 250, 896, 560, CODE, activeLine, TEAL, 'YOUR SOLUTION  •  solution.py');
+
+  // --- Left stage bounds strictly inside x:[70..925], y:[215..920] ---
+
+  // 1. Input string strip s = "edfbca" (y: 222..294)
+  const tileW = 92;
+  const tileGap = 20;
+  const stripX = 497 - (6 * tileW + 5 * tileGap) / 2;
+  ctx.save();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('s =', stripX - 42, 260);
+  ctx.restore();
+
+  // Active pop index during rebuild phase
+  const popPhase = t >= 21.4 ? Math.min(6, Math.floor((t - 21.4) / 0.62) + 1) : 0;
+  const activePopIdx = t >= 21.4 && t < 25.2 ? Math.min(5, Math.floor((t - 21.4) / 0.62)) : -1;
+
+  for (let i = 0; i < 6; i++) {
+    const tx = stripX + i * (tileW + tileGap);
+    const ty = 230;
+    const c = getCompColor(i, t);
+    const hi = i === activePopIdx;
+    ctx.save();
+    K.roundRect(ctx, tx, ty, tileW, 60, 12);
+    ctx.fillStyle = hi ? K.hexAlpha(c, 0.36) : K.hexAlpha(c, 0.14);
+    ctx.fill();
+    ctx.strokeStyle = hi ? '#f8fafc' : c;
+    ctx.lineWidth = hi ? 3 : 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(String(i), tx + tileW / 2, ty - 11);
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(S_ORIG[i], tx + tileW / 2, ty + 31);
+    ctx.restore();
+  }
+
+  // Pair badges strip directly under s (y: 300..336)
+  const pLabels = ['[0,2]', '[3,5]', '[0,3]', '[1,4]'];
+  const pStarts = [2.4, 5.0, 7.6, 10.6];
+  const pEnds = [5.0, 7.6, 10.6, 12.9];
+  const pbW = 112;
+  const pbGap = 20;
+  const pbX0 = 497 - (4 * pbW + 3 * pbGap) / 2;
+  ctx.save();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('pairs:', pbX0 - 12, 319);
+  ctx.restore();
+  pLabels.forEach((lbl, idx) => {
+    const px = pbX0 + idx * (pbW + pbGap);
+    const active = t >= pStarts[idx] && t < pEnds[idx];
+    const done = t >= pEnds[idx];
+    const col = idx === 3 ? CORAL : idx === 2 ? AMBER : idx === 1 ? SKY : TEAL;
+    ctx.save();
+    K.roundRect(ctx, px, 303, pbW, 32, 16);
+    ctx.fillStyle = active ? K.hexAlpha(col, 0.30) : done ? K.hexAlpha(col, 0.14) : 'rgba(255,255,255,0.04)';
+    ctx.fill();
+    ctx.strokeStyle = active || done ? col : 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = active ? 2.5 : 1.5;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = active || done ? '#f8fafc' : '#94a3b8';
+    ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(lbl, px + pbW / 2, 319);
+    ctx.restore();
+  });
+
+  // 2. DSU Forest Box (y: 350..628)
+  ctx.save();
+  K.roundRect(ctx, 82, 350, 830, 274, 18);
+  ctx.fillStyle = 'rgba(10,24,33,0.75)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.18)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 15px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('DSU FOREST  (arrows point child → parent)', 104, 372);
+  ctx.restore();
+
+  // Compute node positions deterministically by time t
+  const rowInit = [
+    { x: 165, y: 492 },
+    { x: 298, y: 492 },
+    { x: 431, y: 492 },
+    { x: 564, y: 492 },
+    { x: 697, y: 492 },
+    { x: 830, y: 492 },
+  ];
+  const u02 = K.easeInOut(K.seg(t, 2.7, 3.8));
+  const u35 = K.easeInOut(K.seg(t, 5.2, 6.3));
+  const u03 = K.easeInOut(K.seg(t, 7.9, 9.2));
+  const u14 = K.easeInOut(K.seg(t, 10.8, 11.9));
+  const uHalve = K.easeInOut(K.seg(t, 14.5, 15.8));
+
+  const pos = rowInit.map((p) => ({ ...p }));
+  // After union(0,2)
+  pos[0] = lerpPos(pos[0], { x: 255, y: 432 }, u02);
+  pos[2] = lerpPos(pos[2], { x: 255, y: 558 }, u02);
+  // After union(3,5)
+  pos[3] = lerpPos(pos[3], { x: 525, y: 432 }, u35);
+  pos[5] = lerpPos(pos[5], { x: 525, y: 558 }, u35);
+  // After union(0,3): node 0 centered over comp 0, node 2 left, node 3 right, node 5 beneath node 3
+  pos[0] = lerpPos(pos[0], { x: 345, y: 422 }, u03);
+  pos[2] = lerpPos(pos[2], { x: 230, y: 522 }, u03);
+  pos[3] = lerpPos(pos[3], { x: 460, y: 522 }, u03);
+  pos[5] = lerpPos(pos[5], { x: 460, y: 590 }, u03);
+  // Space 5 slightly left so circle fits cleanly inside box bottom (624) and above readout (606)
+  pos[3] = lerpPos(pos[3], { x: 472, y: 478 }, u03);
+  pos[5] = lerpPos(pos[5], { x: 472, y: 558 }, u03);
+  pos[5] = lerpPos(pos[5], { x: 345, y: 542 }, uHalve);
+  pos[2] = lerpPos(pos[2], { x: 215, y: 542 }, uHalve);
+  pos[3] = lerpPos(pos[3], { x: 475, y: 542 }, uHalve);
+  // After union(1,4): coral component sits cleanly on the right
+  pos[1] = lerpPos(pos[1], { x: 745, y: 432 }, u14);
+  pos[4] = lerpPos(pos[4], { x: 745, y: 542 }, u14);
+
+  // Move node 5 right-shifted slightly during depth-2 before halving so no vertical overlap with 3
+  if (u03 > 0 && uHalve < 1) {
+    const push = (1 - uHalve) * u03;
+    pos[5].x = K.lerp(pos[5].x, 560, push);
+    pos[5].y = K.lerp(pos[5].y, 558, push);
+    pos[3].y = K.lerp(pos[3].y, 476, push);
+  }
+
+  // Draw edges
+  if (u02 > 0.1) drawTreeEdge(pos[2], pos[0], TEAL, false, u02);
+  if (u35 > 0.1) drawTreeEdge(pos[5], pos[3], t >= 8.4 ? TEAL : SKY, false, Math.max(0.15, u35 * (1 - uHalve)));
+  if (u03 > 0.1) drawTreeEdge(pos[3], pos[0], TEAL, false, u03);
+  if (u14 > 0.1) drawTreeEdge(pos[4], pos[1], CORAL, false, u14);
+
+  // Path-halving curved shortcut arrow parent[5] = parent[parent[5]] = 0
+  const showShortcut = t >= 13.3 && t < 16.4;
+  if (showShortcut) {
+    const sp = K.easeOut(K.seg(t, 13.3, 14.3));
+    ctx.save();
+    ctx.globalAlpha = sp;
+    ctx.strokeStyle = SKY;
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([9, 6]);
+    ctx.beginPath();
+    const mx = 468, my = 382;
+    ctx.moveTo(pos[5].x + 6, pos[5].y - 32);
+    ctx.quadraticCurveTo(mx + 60, my + 20, pos[0].x + 30, pos[0].y - 12);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    K.drawPill(ctx, 640, 418, 224, 38, 'parent[5] = 0', SKY);
+    ctx.restore();
+  }
+  if (uHalve > 0.1) {
+    drawTreeEdge(pos[5], pos[0], TEAL, false, uHalve);
+  }
+
+  // Ranks
+  const ranks = [
+    t >= 7.9 ? 2 : t >= 2.7 ? 1 : 0,
+    t >= 10.8 ? 1 : 0,
+    0,
+    t >= 5.2 ? 1 : 0,
+    0,
+    0,
+  ];
+  for (let i = 0; i < 6; i++) {
+    const col = getCompColor(i, t);
+    const activeGlow =
+      (i === 5 && t >= 13.0 && t < 16.0) ||
+      ((i === 0 || i === 3) && t >= 7.6 && t < 10.5) ||
+      ((i === 1 || i === 4) && t >= 10.6 && t < 12.9) ||
+      (i === activePopIdx);
+    drawNodeCircle(pos[i].x, pos[i].y, 32, i, S_ORIG[i], col, ranks[i], activeGlow ? 0.9 : 0);
+  }
+
+  // Compact parent / root readout inside bottom of DSU box
+  const parentArr = [
+    0,
+    1,
+    t >= 2.9 ? 0 : 2,
+    t >= 8.2 ? 0 : 3,
+    t >= 11.0 ? 1 : 4,
+    t >= 14.5 ? 0 : t >= 5.4 ? 3 : 5,
+  ];
+  const arrLabel = t >= 15.8 ? 'root' : 'parent';
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = t >= 15.8 ? TEAL : '#cbd5e1';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.fillText(`${arrLabel} = [${parentArr.join(', ')}]`, 270, 606);
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText('comp 0 = {0,2,3,5}   comp 1 = {1,4}', 665, 606);
+  ctx.restore();
+
+  // 3. Component Reverse-Sorted Stacks (y: 642..772)
+  const stackReveal = K.easeOut(K.seg(t, 16.4, 17.5));
+  const sorted = t >= 19.3;
+  const s0Items = sorted ? ['f', 'e', 'b', 'a'] : ['e', 'f', 'b', 'a'];
+  const s1Items = sorted ? ['d', 'c'] : ['d', 'c'];
+  const pop0 = POP_ORDER.slice(0, popPhase).filter((o) => o.r === 0).length;
+  const pop1 = POP_ORDER.slice(0, popPhase).filter((o) => o.r === 1).length;
+  const hiR = activePopIdx >= 0 ? POP_ORDER[activePopIdx].r : -1;
+
+  ctx.save();
+  ctx.globalAlpha = t >= 16.4 ? stackReveal : 0.25;
+  drawStackBox(
+    82, 646, 420, 122,
+    sorted ? "letters[0]  (rev sorted)" : "letters[0]  (collected)",
+    TEAL,
+    s0Items,
+    pop0,
+    sorted,
+    hiR === 0 || (t >= 19.2 && t < 21.4)
+  );
+  drawStackBox(
+    522, 646, 390, 122,
+    sorted ? "letters[1]  (rev sorted)" : "letters[1]  (collected)",
+    CORAL,
+    s1Items,
+    pop1,
+    sorted,
+    hiR === 1 || (t >= 19.2 && t < 21.4)
+  );
+  ctx.restore();
+
+  // 4. Reconstructed Output String Strip (y: 800..900)
+  ctx.save();
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('out =', stripX - 64, 845);
+  ctx.restore();
+
+  for (let i = 0; i < 6; i++) {
+    const tx = stripX + i * (tileW + tileGap);
+    const ty = 815;
+    const filled = i < popPhase;
+    const col = FINAL_ROOT[i] === 0 ? TEAL : CORAL;
+    const justPopped = i === activePopIdx;
+    ctx.save();
+    K.roundRect(ctx, tx, ty, tileW, 60, 12);
+    ctx.fillStyle = filled ? K.hexAlpha(col, justPopped ? 0.42 : 0.20) : 'rgba(255,255,255,0.03)';
+    ctx.fill();
+    ctx.strokeStyle = filled ? (justPopped ? '#f8fafc' : col) : 'rgba(148,163,184,0.22)';
+    ctx.lineWidth = justPopped ? 3 : 2;
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+    ctx.fillText(`r=${FINAL_ROOT[i]}`, tx + tileW / 2, ty + 76);
+
+    if (filled) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText(OUT_CHARS[i], tx + tileW / 2, ty + 31);
+    } else {
+      ctx.fillStyle = 'rgba(148,163,184,0.35)';
+      ctx.font = '600 20px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.fillText('_', tx + tileW / 2, ty + 31);
+    }
+    ctx.restore();
+  }
+
+  // Telemetry chip under code panel (x: 960..1856, y: 830..898)
+  ctx.save();
+  K.roundRect(ctx, 960, 832, 896, 62, 14);
+  ctx.fillStyle = 'rgba(9,19,27,0.86)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(45,212,191,0.28)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e2e8f0';
+  ctx.font = '600 18px "Adwaita Mono", "Source Code Pro", monospace';
+  const statusTxt = popPhase === 6
+    ? 'RESULT: "edfbca"  ->  "acbedf"   (2 independent components)'
+    : `rank = [${ranks.join(', ')}]   |   pairs = 4   |   popped = ${popPhase} / 6`;
+  ctx.fillText(statusTxt, 1408, 863);
+  ctx.restore();
+
+  // Outro badge
+  const outroA = K.seg(t, dur - 3.6, dur - 2.9);
+  K.drawOutroBadge(ctx, outroA, {
+    title: 'Output: "acbedf"',
+    subtitle: 'DSU merges swappable groups; rev-sort enables O(1) .pop()',
+    time: 'O(n log n + P·α)',
+    space: 'O(n)',
+    accent: TEAL,
+  });
+
+  K.drawProgress(ctx, t, dur, TEAL);
+};
+
+window.__SCENE_READY = true;
+window.renderFrame(window.PREVIEW_TIME);
+</script>
+</body>
+</html>

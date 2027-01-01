@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>LC 1689 — Partitioning Into Minimum Number Of Deci-Binary Numbers</title>
+  <style>
+    html, body { margin: 0; padding: 0; background: #110b08; overflow: hidden; }
+    canvas { display: block; width: 100vw; height: 100vh; object-fit: contain; }
+  </style>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+  <script src="../../../scripts/scene_kit.js"></script>
+  <script>
+    const K = window.Kit;
+    const ctx = K.setupCanvas();
+
+    const PAL = {
+      bg0: '#110b08',
+      bg1: '#241610',
+      glow: 'rgba(249,115,22,0.11)',
+      grid: 'rgba(255,255,255,0.032)',
+      brick: '#f97316',    // terracotta strata bricks
+      gold: '#facc15',     // max peak crown
+      teal: '#2dd4bf',     // horizontal layer slicer
+      muted: '#a8a29e',
+    };
+
+    // Exact 3-line solution from user's solution.py
+    const CODE = [
+      'class Solution:',
+      '    def minPartitions(self, n: str) -> int:',
+      '        return max(int(digit) for digit in n)',
+    ];
+
+    const NUM = '82734';
+    const DIGITS = [8, 2, 7, 3, 4];
+    const MAX_D = 8;
+    const LAYERS = [
+      '11111',
+      '11111',
+      '10111',
+      '10101',
+      '10100',
+      '10100',
+      '10100',
+      '10000',
+    ];
+    // Running cumulative sums bottom->top
+    const CUM_SUM = [11111, 22222, 32333, 42434, 52534, 62634, 72734, 82734];
+
+    const OUTRO_START = 22.0;
+    const DURATION = 25.8;
+
+    window.SCENE_DURATION = DURATION;
+    window.PREVIEW_TIME = 14.2; // Mid-slice showing horizontal deci-binary layer peeling into the sum ledger!
+    window.SCENE_BEATS = [
+      { t: 0.2,  label: 'Columns for "82734"', sfx: 'tick' },
+      { t: 2.2,  label: 'Scan d=8 -> max=8',   sfx: 'chime' },
+      { t: 4.8,  label: 'Scan 2,7,3,4',        sfx: 'step' },
+      { t: 7.4,  label: 'Peak bar fixed at 8', sfx: 'chime' },
+      { t: 9.8,  label: 'Peel layer 1: 11111', sfx: 'step' },
+      { t: 13.8, label: 'Peel layer 4: 10101', sfx: 'step' },
+      { t: 18.2, label: 'Layer 8 sums 82734',  sfx: 'chime' },
+      { t: 22.0, label: 'Answer: 8',           sfx: 'solved' },
+    ];
+
+    function getState(t) {
+      if (t < 2.2) {
+        return {
+          mode: 'intro', scanIdx: -1, curMax: 0, layersShown: 0, line: 1,
+          caption: 'Stack each digit of n = "82734" as 1-bricks',
+          col: PAL.brick,
+        };
+      }
+      if (t < 7.4) {
+        // Scan 5 digits across 2.2..7.4 (1.04s each)
+        const si = Math.min(4, Math.floor((t - 2.2) / 1.04));
+        const mx = Math.max(...DIGITS.slice(0, si + 1));
+        return {
+          mode: 'scan', scanIdx: si, curMax: mx, layersShown: 0, line: 2,
+          caption: `int(digit) = ${DIGITS[si]}  ->  running max = ${mx}`,
+          col: DIGITS[si] === mx && si === 0 ? PAL.gold : PAL.brick,
+        };
+      }
+      if (t < 9.8) {
+        return {
+          mode: 'peak', scanIdx: 4, curMax: 8, layersShown: 0, line: 2,
+          caption: 'Tallest column is 8 => need at least 8 layers!',
+          col: PAL.gold,
+        };
+      }
+      if (t < 19.6) {
+        // Slice 8 horizontal layers across 9.8..19.6 (1.22s each)
+        const li = Math.min(8, Math.floor((t - 9.8) / 1.225) + 1);
+        return {
+          mode: 'slice', scanIdx: -1, curMax: 8, layersShown: li, line: 2,
+          caption: `Layer ${li}: "${LAYERS[li - 1]}"  (sum = ${CUM_SUM[li - 1]})`,
+          col: PAL.teal,
+        };
+      }
+      return {
+        mode: 'done', scanIdx: -1, curMax: 8, layersShown: 8, line: 2,
+        caption: 'All 8 deci-binary layers sum to 82734!',
+        col: PAL.gold,
+      };
+    }
+
+    function drawColumns(st, t) {
+      const x = 76, y = 224, w = 842, h = 668;
+      K.roundRect(ctx, x, y, w, h, 24);
+      ctx.fillStyle = 'rgba(26,16,12,0.86)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.gold;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('DECI-BINARY STRATA   •   n = "82734"', x + 28, y + 32);
+
+      // Running max badge in top-right
+      const maxLbl = st.curMax > 0 ? `max = ${st.curMax}` : 'max = ?';
+      const mw = Math.max(150, maxLbl.length * 14.5 + 48);
+      K.drawPill(ctx, x + w - mw / 2 - 22, y + 36, mw, 40, maxLbl, st.curMax === 8 ? PAL.gold : PAL.brick);
+
+      const cols = 5;
+      const colW = 108, gap = 36;
+      const totalW = cols * colW + (cols - 1) * gap;
+      const sx0 = x + (w - totalW) / 2;
+      const baseLineY = y + 572;
+      const brickH = 44, brickGap = 10;
+      const layerPitch = brickH + brickGap;
+
+      // Subtle row index ticks on left margin (1..8)
+      ctx.fillStyle = 'rgba(168,162,158,0.65)';
+      ctx.font = '600 15px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'right';
+      for (let hIdx = 1; hIdx <= 8; hIdx++) {
+        const by = baseLineY - hIdx * layerPitch + brickGap / 2 + brickH / 2;
+        ctx.fillText(`L${hIdx}`, sx0 - 18, by);
+      }
+
+      // Dashed peak ceiling line during peak/scan/done
+      if (st.curMax > 0) {
+        const py = baseLineY - st.curMax * layerPitch + brickGap / 2;
+        ctx.save();
+        ctx.setLineDash([10, 7]);
+        ctx.strokeStyle = PAL.gold;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(sx0 - 12, py);
+        ctx.lineTo(sx0 + totalW + 12, py);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Draw each column's bricks
+      for (let c = 0; c < cols; c++) {
+        const cx = sx0 + c * (colW + gap);
+        const val = DIGITS[c];
+        const isScan = st.scanIdx === c;
+        const isMaxCol = c === 0 && st.curMax === 8;
+
+        for (let r = 1; r <= MAX_D; r++) {
+          const by = baseLineY - r * layerPitch + brickGap;
+          const activeLayer = (st.mode === 'slice' && r === st.layersShown);
+          const peeled = (st.layersShown >= r);
+
+          if (r <= val) {
+            K.roundRect(ctx, cx, by, colW, brickH, 10);
+            if (activeLayer) {
+              ctx.fillStyle = K.hexAlpha(PAL.teal, 0.34);
+              ctx.strokeStyle = PAL.teal;
+              ctx.lineWidth = 3;
+            } else if (peeled) {
+              ctx.fillStyle = K.hexAlpha(PAL.teal, 0.14);
+              ctx.strokeStyle = K.hexAlpha(PAL.teal, 0.52);
+              ctx.lineWidth = 1.6;
+            } else if (isScan) {
+              ctx.fillStyle = K.hexAlpha(PAL.gold, 0.28);
+              ctx.strokeStyle = PAL.gold;
+              ctx.lineWidth = 2.4;
+            } else if (isMaxCol && st.mode === 'peak') {
+              ctx.fillStyle = K.hexAlpha(PAL.gold, 0.26);
+              ctx.strokeStyle = PAL.gold;
+              ctx.lineWidth = 2.2;
+            } else {
+              ctx.fillStyle = K.hexAlpha(PAL.brick, 0.24);
+              ctx.strokeStyle = PAL.brick;
+              ctx.lineWidth = 1.8;
+            }
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = '700 22px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('1', cx + colW / 2, by + brickH / 2 + 1);
+          } else if (st.mode === 'slice' && r === st.layersShown) {
+            // Show subtle '0' ghost slot in the active horizontal slice!
+            K.roundRect(ctx, cx, by, colW, brickH, 10);
+            ctx.fillStyle = 'rgba(45,212,191,0.06)';
+            ctx.fill();
+            ctx.setLineDash([6, 5]);
+            ctx.strokeStyle = K.hexAlpha(PAL.teal, 0.5);
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = PAL.teal;
+            ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('0', cx + colW / 2, by + brickH / 2 + 1);
+          }
+        }
+
+        // Digit label under column
+        K.roundRect(ctx, cx + 10, baseLineY + 18, colW - 20, 56, 12);
+        ctx.fillStyle = isScan || (isMaxCol && st.mode !== 'slice')
+          ? K.hexAlpha(PAL.gold, 0.20)
+          : 'rgba(255,255,255,0.05)';
+        ctx.fill();
+        ctx.strokeStyle = isScan || (isMaxCol && st.mode !== 'slice')
+          ? PAL.gold
+          : 'rgba(255,255,255,0.16)';
+        ctx.lineWidth = isScan ? 2.6 : 1.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '700 32px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(val), cx + colW / 2, baseLineY + 47);
+      }
+
+      // Active horizontal slicer beam band
+      if (st.mode === 'slice' && st.layersShown >= 1) {
+        const sy = baseLineY - st.layersShown * layerPitch + brickGap - 5;
+        K.roundRect(ctx, sx0 - 12, sy, totalW + 24, brickH + 10, 14);
+        ctx.strokeStyle = PAL.teal;
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+      }
+    }
+
+    function drawLedgerCard(st) {
+      const x = 960, y = 488, w = 896, h = 404;
+      K.roundRect(ctx, x, y, w, h, 22);
+      ctx.fillStyle = 'rgba(22,14,11,0.92)';
+      ctx.fill();
+      ctx.strokeStyle = st.mode === 'done' ? PAL.gold : 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = st.mode === 'done' ? 2.4 : 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.teal;
+      ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('PROOF BY HORIZONTAL SLICING  (8 DECI-BINARY NUMBERS)', x + 28, y + 32);
+
+      // Two-column grid of 8 layer cards + bottom sum bar
+      const cw = 404, ch = 56, gx = 28, gy = 14;
+      for (let i = 0; i < 8; i++) {
+        const col = i < 4 ? 0 : 1;
+        const row = i % 4;
+        const lx = x + 28 + col * (cw + gx);
+        const ly = y + 62 + row * (ch + gy);
+        const shown = st.layersShown > i;
+        const active = st.mode === 'slice' && st.layersShown === i + 1;
+
+        K.roundRect(ctx, lx, ly, cw, ch, 12);
+        ctx.fillStyle = active
+          ? K.hexAlpha(PAL.teal, 0.22)
+          : shown
+            ? 'rgba(45,212,191,0.08)'
+            : 'rgba(255,255,255,0.03)';
+        ctx.fill();
+        ctx.strokeStyle = active
+          ? PAL.teal
+          : shown
+            ? 'rgba(45,212,191,0.38)'
+            : 'rgba(255,255,255,0.09)';
+        ctx.lineWidth = active ? 2.5 : 1.4;
+        ctx.stroke();
+
+        ctx.fillStyle = active ? PAL.teal : PAL.muted;
+        ctx.font = '700 16px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'left';
+        ctx.fillText(`Layer ${i + 1}`, lx + 20, ly + ch / 2);
+
+        ctx.fillStyle = shown ? '#f8fafc' : 'rgba(168,162,158,0.35)';
+        ctx.font = '700 28px "Adwaita Mono", "Source Code Pro", monospace';
+        ctx.textAlign = 'right';
+        ctx.fillText(shown ? LAYERS[i] : '-----', lx + cw - 20, ly + ch / 2 + 1);
+      }
+
+      // Sum bar
+      const sumText = st.layersShown === 0
+        ? 'Each deci-binary adds at most 1 to any digit column'
+        : `Running sum of ${st.layersShown} layer${st.layersShown > 1 ? 's' : ''}:  ${CUM_SUM[st.layersShown - 1]}`;
+      K.roundRect(ctx, x + 28, y + 340, w - 56, 46, 12);
+      ctx.fillStyle = st.mode === 'done' ? K.hexAlpha(PAL.gold, 0.20) : K.hexAlpha(PAL.brick, 0.14);
+      ctx.fill();
+      ctx.strokeStyle = st.mode === 'done' ? PAL.gold : K.hexAlpha(PAL.brick, 0.6);
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 20px "Adwaita Mono", "Source Code Pro", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(sumText, x + w / 2, y + 363);
+    }
+
+    window.renderFrame = function (t) {
+      const tc = K.clamp(t, 0, DURATION);
+      K.drawBg(ctx, PAL);
+      K.drawHeader(ctx, {
+        lc: '1689',
+        title: 'Minimum Deci-Binary Numbers',
+        tag: 'GREEDY',
+        lang: 'PYTHON3',
+        accent: PAL.brick,
+      });
+
+      const st = getState(tc);
+      K.drawCaption(ctx, st.caption, st.col, 1);
+
+      drawColumns(st, tc);
+      K.drawCodePanel(ctx, 960, 250, 896, 206, CODE, st.line, PAL.brick, 'YOUR SOLUTION  •  PYTHON3');
+      drawLedgerCard(st);
+
+      K.drawProgress(ctx, tc, DURATION, PAL.brick);
+
+      const outroA = K.easeOut(K.seg(tc, OUTRO_START, OUTRO_START + 0.6));
+      K.drawOutroBadge(ctx, outroA, {
+        title: 'Answer: 8',
+        subtitle: 'max("82734") = 8  (8 deci-binary layers)',
+        time: 'O(n)',
+        space: 'O(1)',
+        accent: PAL.gold,
+      });
+    };
+
+    window.__SCENE_READY = true;
+    window.renderFrame(window.PREVIEW_TIME);
+  </script>
+</body>
+</html>

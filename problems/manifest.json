@@ -2015,7 +2015,7 @@
     "leetcode_url": "https://leetcode.com/problems/peak-index-in-a-mountain-array/",
     "folder": "problems/0852-peak-index-in-a-mountain-array",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -2033,7 +2033,7 @@
     "leetcode_url": "https://leetcode.com/problems/score-of-parentheses/",
     "folder": "problems/0856-score-of-parentheses",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -2087,7 +2087,7 @@
     "leetcode_url": "https://leetcode.com/problems/boats-to-save-people/",
     "folder": "problems/0881-boats-to-save-people",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -2105,7 +2105,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-add-to-make-parentheses-valid/",
     "folder": "problems/0921-minimum-add-to-make-parentheses-valid",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -2285,7 +2285,7 @@
     "leetcode_url": "https://leetcode.com/problems/ugly-number-iii/",
     "folder": "problems/1201-ugly-number-iii",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -2303,7 +2303,7 @@
     "leetcode_url": "https://leetcode.com/problems/smallest-string-with-swaps/",
     "folder": "problems/1202-smallest-string-with-swaps",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -2519,7 +2519,7 @@
     "leetcode_url": "https://leetcode.com/problems/number-of-steps-to-reduce-a-number-in-binary-representation-to-one/",
     "folder": "problems/1404-number-of-steps-to-reduce-a-number-in-binary-representation-to-one",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -2537,7 +2537,7 @@
     "leetcode_url": "https://leetcode.com/problems/the-k-th-lexicographical-string-of-all-happy-strings-of-length-n/",
     "folder": "problems/1415-the-k-th-lexicographical-string-of-all-happy-strings-of-length-n",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -2573,7 +2573,7 @@
     "leetcode_url": "https://leetcode.com/problems/check-if-a-string-contains-all-binary-codes-of-size-k/",
     "folder": "problems/1461-check-if-a-string-contains-all-binary-codes-of-size-k",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -2753,7 +2753,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-swaps-to-arrange-a-binary-grid/",
     "folder": "problems/1536-minimum-swaps-to-arrange-a-binary-grid",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -2789,7 +2789,7 @@
     "leetcode_url": "https://leetcode.com/problems/minimum-insertions-to-balance-a-parentheses-string/",
     "folder": "problems/1541-minimum-insertions-to-balance-a-parentheses-string",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -2825,7 +2825,7 @@
     "leetcode_url": "https://leetcode.com/problems/find-kth-bit-in-nth-binary-string/",
     "folder": "problems/1545-find-kth-bit-in-nth-binary-string",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -2861,7 +2861,7 @@
     "leetcode_url": "https://leetcode.com/problems/maximum-non-negative-product-in-a-matrix/",
     "folder": "problems/1594-maximum-non-negative-product-in-a-matrix",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -2988,7 +2988,7 @@
     "leetcode_url": "https://leetcode.com/problems/concatenation-of-consecutive-binary-numbers/",
     "folder": "problems/1680-concatenation-of-consecutive-binary-numbers",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
@@ -3042,7 +3042,7 @@
     "leetcode_url": "https://leetcode.com/problems/partitioning-into-minimum-number-of-deci-binary-numbers/",
     "folder": "problems/1689-partitioning-into-minimum-number-of-deci-binary-numbers",
     "has_storyboard": false,
-    "has_scene": false,
+    "has_scene": true,
     "has_render": false
   },
   {
